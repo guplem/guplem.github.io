@@ -33,6 +33,10 @@
     {
       "type": "link",
       "url": "https://whatisnext.web.app/"
+    },
+    {
+      "type": "github",
+      "url": "https://github.com/guplem/Things"
     }
   ]
 }
