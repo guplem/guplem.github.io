@@ -12,7 +12,7 @@
   ],
   "image": "resources/images/projects/things.webp",
   "imageStretched": true,
-  "imageAlt": "Things app mockup",
+  "imageAlt": "Three phones showing the Things app: the active task, the task explorer and the screen to reject a task",
   "skills": [
     "Flutter/Dart",
     "Firebase",
