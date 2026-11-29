@@ -12,7 +12,7 @@
   ],
   "image": "resources/images/projects/things.webp",
   "imageStretched": true,
-  "imageAlt": "Three phones showing the Things app: the active task, the task explorer and the screen to reject a task",
+  "imageAlt": "Three phones showing the Things app: the Session Plan with the scheduled Things, the Active Thing with its Reject and Done buttons, and the screen to reject a Thing",
   "skills": [
     "Flutter/Dart",
     "Firebase",
