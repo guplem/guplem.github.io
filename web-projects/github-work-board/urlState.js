@@ -22,6 +22,8 @@ import { DEFAULT_SORT_ID, readSortId } from "./sorting.js";
 const SORT_PARAM = "sort";
 const VIEW_PARAM = "view";
 const KIND_PARAM = "kind";
+// The owner half of a repository: an account or an organization (ADR 0009).
+const OWNER_PARAM = "owner";
 const REPOSITORY_PARAM = "repo";
 const LABEL_PARAM = "label";
 // A milestone is chosen by its name, like a label (ADR 0045).
@@ -74,6 +76,7 @@ export function readStateFromSearch(search) {
     sortId: readSortId(params.get(SORT_PARAM)),
     view: readView(params.get(VIEW_PARAM)),
     kind: readKind(params.get(KIND_PARAM)),
+    owners: readList(params, OWNER_PARAM),
     repositories: readList(params, REPOSITORY_PARAM),
     labels: readList(params, LABEL_PARAM),
     milestones: readList(params, MILESTONE_PARAM),
@@ -93,6 +96,7 @@ export function buildSearch({
   sortId,
   view,
   kind,
+  owners,
   repositories,
   labels,
   milestones,
@@ -116,6 +120,9 @@ export function buildSearch({
   }
   if (chosenSort !== DEFAULT_SORT_ID) params.append(SORT_PARAM, chosenSort);
   if (chosenKind !== DEFAULT_KIND) params.append(KIND_PARAM, chosenKind);
+  for (const name of Array.isArray(owners) ? owners : []) {
+    if (typeof name === "string" && name !== "") params.append(OWNER_PARAM, name);
+  }
   for (const name of Array.isArray(repositories) ? repositories : []) {
     if (typeof name === "string" && name !== "") params.append(REPOSITORY_PARAM, name);
   }

@@ -375,6 +375,8 @@ const state = {
   // The section of Settings that is open, and in the link while it is (ADR 0048).
   section: DEFAULT_SECTION,
   kind: DEFAULT_KIND,
+  // The owners the board is narrowed to: an account or an organization.
+  owners: [],
   repositories: [],
   labels: [],
   // Chosen by name, like a label, from the filter group or a card's pill
@@ -1626,6 +1628,7 @@ function buildSegment(label, pressed, onPress) {
 
 /** The list in state that one filter menu chooses into. */
 const FILTER_LISTS = {
+  owner: "owners",
   repository: "repositories",
   reviewer: "reviewers",
   label: "labels",
@@ -1821,6 +1824,7 @@ function afterFilterChange() {
 
 function clearFilters() {
   state.kind = DEFAULT_KIND;
+  state.owners = [];
   state.repositories = [];
   state.labels = [];
   state.milestones = [];
@@ -4895,6 +4899,7 @@ function start() {
   state.view = asked.view;
   state.section = asked.section;
   state.kind = asked.kind;
+  state.owners = asked.owners;
   state.repositories = asked.repositories;
   state.labels = asked.labels;
   state.milestones = asked.milestones;

@@ -13,6 +13,7 @@ import {
   filterMenus,
   availableLabels,
   availableMilestones,
+  availableOwners,
   availableProjects,
   availableRepositories,
   availableReviewers,
@@ -20,6 +21,7 @@ import {
   filterByPerson,
   filterWorkItems,
   labelFilterTip,
+  ownerOf,
   readKind,
   repositoryFilterTip,
   toggleInList,
@@ -597,5 +599,64 @@ describe("the review row can leave out drafts", () => {
   test("counts as a filter, but not as one of the board's own", () => {
     expect(activeFilterCount({ reviewDrafts: "ready" })).toBe(1);
     expect(boardFilterCount({ reviewDrafts: "ready" })).toBe(0);
+  });
+});
+
+// An organisation is the owner half of `owner/repository`. A reader with work
+// in their own account and in one or more organisations narrows by owner
+// before they narrow by repository (ADR 0009).
+describe("by organization", () => {
+  const ACME = item({ key: "a", repository: "acme/api" });
+  const ACME_WEB = item({ key: "w", kind: "pull-request", repository: "acme/web" });
+  const all = [ISSUE, PULL, ACME, ACME_WEB];
+
+  test("reads the owner from the repository name", () => {
+    expect(ownerOf("acme/api")).toBe("acme");
+    expect(ownerOf("")).toBe("");
+    expect(ownerOf(undefined)).toBe("");
+    expect(ownerOf("no-slash")).toBe("");
+  });
+
+  test("keeps the work of any chosen owner, in every one of its repositories", () => {
+    expect(keys(filterWorkItems(all, { owners: ["acme"] }))).toEqual(["a", "w"]);
+    expect(keys(filterWorkItems(all, { owners: ["acme", "me"] }))).toEqual(["i", "p", "a", "w"]);
+  });
+
+  // An owner whose name starts another owner's name is not that owner.
+  test("matches the whole owner, not the start of it", () => {
+    expect(keys(filterWorkItems([item({ key: "x", repository: "acme-labs/api" }), ACME], { owners: ["acme"] }))).toEqual([
+      "a",
+    ]);
+  });
+
+  test("an owner and a kind means both", () => {
+    expect(keys(filterWorkItems(all, { owners: ["acme"], kind: "pull-request" }))).toEqual(["w"]);
+  });
+
+  test("lists every owner once, sorted", () => {
+    expect(availableOwners(all)).toEqual(["acme", "me"]);
+    expect(availableOwners([item({ repository: "" })])).toEqual([]);
+  });
+
+  test("counts each chosen owner as one narrowing", () => {
+    expect(activeFilterCount({ owners: ["acme", "me"] })).toBe(2);
+    expect(boardFilterCount({ owners: ["acme"] })).toBe(1);
+  });
+
+  // One owner can never narrow anything, like one repository.
+  test("the bar offers the menu only when there are two owners, first in the row", () => {
+    expect(filterMenus([ISSUE, PULL], {}).map((menu) => menu.id)).not.toContain("owner");
+    const menus = filterMenus(all, {});
+    expect(menus[0].id).toBe("owner");
+    expect(menus[0].label).toBe("Organization");
+    expect(menus[0].options).toEqual([
+      { key: "acme", text: "acme", chosen: false, matches: 2 },
+      { key: "me", text: "me", chosen: false, matches: 2 },
+    ]);
+  });
+
+  test("a chosen owner keeps its menu, so the choice can be undone", () => {
+    const menu = filterMenus([ISSUE], { owners: ["me"] }).find((one) => one.id === "owner");
+    expect(menu.count).toBe(1);
   });
 });

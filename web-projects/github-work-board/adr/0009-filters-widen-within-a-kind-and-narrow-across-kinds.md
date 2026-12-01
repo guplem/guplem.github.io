@@ -6,7 +6,8 @@ One list holding issues and pull requests, from every repository a person can
 reach, across their own account and their organisations, is long. Sorting
 reorders it; it never shortens it. Three questions come up often enough to be
 worth a control: *only issues*, *only this repository*, *only the things tagged
-this way*.
+this way*. A fourth came later: *only this organization*, for a reader whose
+tokens reach their own account and one or more organisations.
 
 Two decisions have to be made before any of it can be built, and both are easy
 to get wrong in a way nobody notices until the board is empty.
@@ -23,7 +24,7 @@ clicks a second label almost always means "and also show me these".
 **Within one kind of filter, the chosen values widen. Across the kinds, each one
 narrows.**
 
-- Two labels means *either*. Two repositories means *either*. So do two milestones, and two projects (ADR 0051).
+- Two labels means *either*. Two repositories means *either*. So do two organizations. So do two milestones, and two projects (ADR 0051).
 - A kind and a repository chosen together means *both must hold*.
 
 That is what a person means by clicking, and it is the only combination in which
@@ -33,11 +34,11 @@ adding a second chip inside a group can never shrink the list.
 from the repositories the items are actually in, the label chips from the labels
 they actually carry, and the milestone chips from the milestones they are in
 (ADR 0045), and the project chips from the projects they are in (ADR 0051). A filter that can only ever empty the board is noise, so the
-repository group stays hidden until there are at least two, and the label, milestone and project groups
+organization and repository groups stay hidden until there are at least two, and the label, milestone and project groups
 until there is at least one.
 
 **The chosen filters live in the address bar**, beside the view and the sort
-order (root ADR 0006), as one parameter per item: `?kind=issue&repo=me%2Fa&label=bug`.
+order (root ADR 0006), as one parameter per item: `?kind=issue&owner=acme&repo=me%2Fa&label=bug`.
 A comma-separated value would break on the first label containing a comma. The
 kind ids are permanent, like the sort ids and the view names, and
 `invariants.test.js` pins them together with the fact that `issue` and
@@ -64,6 +65,13 @@ else.
 **A filtered board is shareable and survives a reload.** "Everything tagged
 `urgent` in this repository" is a link, which is the main thing `localStorage`
 could not have given.
+
+**An organization is the owner half of `owner/repository`.** It costs no call:
+the board reads it from the repository name that every item already carries. The
+menu says "Organization" because that is what a reader looks for, and it also
+lists the reader's own account, which is an owner too. It matches the whole
+owner, so `acme` never takes in `acme-labs`, and it sits first in the bar
+because it is the widest filter.
 
 **Values take room, more with more repositories.** A person in twenty
 repositories gets twenty values. The filters therefore sit in one bar, with
