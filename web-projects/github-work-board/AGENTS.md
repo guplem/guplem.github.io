@@ -58,7 +58,7 @@ It is the short procedure for all of the above.
 | `tooltip.js` | Yes | Where a tooltip goes, and how long a pointer rests first (ADR 0033) |
 | `titles.js` | Yes | A title split from the change it announces, and the icon for each kind (ADR 0021) |
 | `stacks.js` | Yes | Which pull request sits on which, the order a stack merges in for the board and for the review row (ADR 0016), and where each one sits in it (with a letter on a level that branches), with the bottom's name, and which stack each card lights up with (ADR 0020, ADR 0027) |
-| `filters.js` | Yes | Narrowing by kind, repository, label, milestone, project, issue field, blocking state (`blockingStates`, ADR 0052) and person, the review row's draft switch (`filterReviewDrafts`), the menus the filter bar offers (`filterMenus`, with a card count `matches` on each option and a `hint`) and the count of chosen values (ADR 0009, ADR 0028, ADR 0045, ADR 0047, ADR 0049, ADR 0051, ADR 0052) |
+| `filters.js` | Yes | Narrowing by kind, organization (`ownerOf`, the owner half of `owner/repository`), repository, label, milestone, project, issue field, blocking state (`blockingStates`, ADR 0052) and person, the review row's draft switch (`filterReviewDrafts`), the menus the filter bar offers (`filterMenus`, with a card count `matches` on each option and a `hint`) and the count of chosen values (ADR 0009, ADR 0028, ADR 0045, ADR 0047, ADR 0049, ADR 0051, ADR 0052) |
 | `fields.js` | Yes | The issue fields set on an issue, read from the answer the board already has: their words, which of them a filter offers, and narrowing by them (ADR 0047) |
 | `settingsSections.js` | Yes | The sections of Settings with their permanent ids, the section each sub-screen goes back to, and the written list of settings the search finds (ADR 0048) |
 | `cardParts.js` | Yes | The parts of a card the reader can hide in Settings, with their permanent ids (ADR 0047) |
@@ -837,5 +837,5 @@ private notes, sorting, the filters and the settings screen are built.
 Still to come, roughly in this order: dragging a card instead of choosing its
 column from a dropdown, custom tags, and a "what's next" queue, which the
 blocked marking and the columns now make answerable. Every new view state goes in the address bar
-beside `view`, `section`, `sort`, `kind`, `repo`, `label`, `milestone`, `project`, `field`, `blocking`, `assignee`, `reviewer` and `reviews`, and the tokens never do.
+beside `view`, `section`, `sort`, `kind`, `owner`, `repo`, `label`, `milestone`, `project`, `field`, `blocking`, `assignee`, `reviewer` and `reviews`, and the tokens never do.
 The find box is the one exception, on purpose (ADR 0038).

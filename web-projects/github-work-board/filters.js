@@ -1,4 +1,4 @@
-// Narrowing the list: by kind, by repository, by label, by milestone, by
+// Narrowing the list: by kind, by organization, by repository, by label, by milestone, by
 // project, by issue field (`fields.js`), by blocking, and by person.
 //
 // Two rules, and they pull in opposite directions on purpose:
@@ -115,10 +115,22 @@ export function blockingStates(items, links) {
   return states;
 }
 
+/**
+ * The owner half of `owner/repository`: the account or the organisation the
+ * work lives in. An empty string when the name has no owner.
+ */
+export function ownerOf(repository) {
+  if (typeof repository !== "string") return "";
+  const slash = repository.indexOf("/");
+  return slash > 0 ? repository.slice(0, slash) : "";
+}
+
 /** The items still worth showing. The list handed in is not changed or reordered. */
-export function filterWorkItems(items, { kind, repositories, labels, milestones, projects, fields, blocking, links } = {}) {
+export function filterWorkItems(items, { kind, owners, repositories, labels, milestones, projects, fields, blocking, links } = {}) {
   const list = Array.isArray(items) ? items : [];
   const wantedKind = readKind(kind);
+  // The whole owner, so `acme` never takes in `acme-labs`.
+  const wantedOwners = new Set(asList(owners));
   const wantedRepositories = new Set(asList(repositories));
   const wantedLabels = new Set(asList(labels));
   // By name, across repositories, the way a label is chosen (ADR 0045).
@@ -133,6 +145,7 @@ export function filterWorkItems(items, { kind, repositories, labels, milestones,
   // fields narrow (ADR 0047).
   return filterByFields(list, fields).filter((item) => {
     if (wantedKind !== DEFAULT_KIND && item?.kind !== wantedKind) return false;
+    if (wantedOwners.size > 0 && !wantedOwners.has(ownerOf(item?.repository))) return false;
     if (wantedRepositories.size > 0 && !wantedRepositories.has(item?.repository)) return false;
     if (wantedLabels.size > 0) {
       const carried = Array.isArray(item?.labels) ? item.labels : [];
@@ -205,6 +218,11 @@ export function availableRepositories(items) {
   return sortedUnique(list.map((item) => item?.repository).filter((name) => typeof name === "string" && name !== ""));
 }
 
+/** Every owner the list's repositories belong to, each once. */
+export function availableOwners(items) {
+  return sortedUnique(availableRepositories(items).map(ownerOf).filter((name) => name !== ""));
+}
+
 /** Every label the list carries, each once. */
 export function availableLabels(items) {
   const list = Array.isArray(items) ? items : [];
@@ -250,6 +268,7 @@ export function toggleInList(list, value) {
  */
 export function activeFilterCount({
   kind,
+  owners,
   repositories,
   labels,
   milestones,
@@ -263,6 +282,7 @@ export function activeFilterCount({
   return (
     (readKind(kind) === DEFAULT_KIND ? 0 : 1) +
     (readReviewDrafts(reviewDrafts) === DEFAULT_REVIEW_DRAFTS ? 0 : 1) +
+    asList(owners).length +
     asList(repositories).length +
     asList(labels).length +
     asList(milestones).length +
@@ -288,14 +308,14 @@ export function boardFilterCount(chosen = {}) {
  * The menus the filter bar offers, one per kind of filter, built from what the
  * list actually holds (ADR 0009, ADR 0049).
  *
- * A repository or a reviewer is offered only when there are two to choose
+ * An organization, a repository or a reviewer is offered only when there are two to choose
  * between, because one can never narrow anything; a label, a milestone, a
  * project or an issue field is offered from one, because it narrows the work that lacks it.
  * A menu the reader chose from always stays, so a choice can be seen and
  * undone. Each option says whether it is chosen, and `count` is how many are.
  *
  * @param items the board's work items
- * @param chosen the reader's filters: `repositories`, `reviewers`, `labels`,
+ * @param chosen the reader's filters: `owners`, `repositories`, `reviewers`, `labels`,
  *   `milestones`, `projects`, `fields` and `blocking`, each a list of keys,
  *   and `links`, the relationships the blocking menu reads (ADR 0052)
  */
@@ -328,6 +348,10 @@ export function filterMenus(items, chosen) {
         )
       : [];
   return [
+    // First, because it is the widest: one organization holds many repositories.
+    ...menu("owner", "Organization", "organizations", plain(availableOwners(list)), picked.owners, 2, (key) =>
+      filterWorkItems(list, { owners: [key] }),
+    ),
     ...menu("repository", "Repository", "repositories", plain(availableRepositories(list)), picked.repositories, 2, (key) =>
       filterWorkItems(list, { repositories: [key] }),
     ),

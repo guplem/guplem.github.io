@@ -9,6 +9,7 @@ const DEFAULTS = {
   sortId: DEFAULT_SORT_ID,
   view: DEFAULT_VIEW,
   kind: DEFAULT_KIND,
+  owners: [],
   repositories: [],
   labels: [],
   milestones: [],
@@ -104,6 +105,12 @@ describe("readStateFromSearch", () => {
     });
   });
 
+  // The owner of the work, one parameter each, like a repository (ADR 0009).
+  test("round-trips the chosen organizations", () => {
+    expect(buildSearch({ owners: ["acme", "me"] })).toBe("?owner=acme&owner=me");
+    expect(readStateFromSearch("?owner=acme&owner=me")).toEqual({ ...DEFAULTS, owners: ["acme", "me"] });
+  });
+
   // One parameter per milestone, never a comma-joined value (ADR 0009).
   test("writes one parameter per chosen milestone", () => {
     expect(buildSearch({ milestones: ["Sprint 12", "v1, final"] })).toBe("?milestone=Sprint+12&milestone=v1%2C+final");
@@ -166,6 +173,7 @@ describe("buildSearch", () => {
       sortId: "title",
       view: "board",
       kind: "issue",
+      owners: ["acme"],
       repositories: ["me/a"],
       labels: ["bug"],
       milestones: ["Sprint 12"],

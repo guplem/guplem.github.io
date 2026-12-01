@@ -21,7 +21,8 @@ heading.** `filters.js` holds the rules, and `app.js` draws them.
 - **A segmented switch picks the kind.** It reads All, Issues, Pull
   requests. "All" is the absence of a kind filter, so it is not a chip and
   narrows nothing.
-- **Each kind of filter is one dropdown button.** The kinds are Repository,
+- **Each kind of filter is one dropdown button.** The kinds are Organization
+  (ADR 0009), Repository,
   Reviewer, Label, Milestone, Project (ADR 0051), one per issue field, and
   Blocking (ADR 0052). A press opens one
   shared popover, `#filter-menu`, in the top layer (ADR 0012). It holds one
