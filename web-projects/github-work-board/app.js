@@ -98,8 +98,10 @@ import {
 } from "./approval.js";
 import {
   DEFAULT_KIND,
+  DEFAULT_REVIEW_APPROVALS,
   DEFAULT_REVIEW_DRAFTS,
   KIND_FILTERS,
+  REVIEW_APPROVAL_FILTERS,
   REVIEW_DRAFT_FILTERS,
   activeFilterCount,
   availableAssignees,
@@ -111,6 +113,7 @@ import {
   boardFilterCount,
   filterByPerson,
   filterMenus,
+  filterReviewApprovals,
   filterReviewDrafts,
   filterWorkItems,
   labelFilterTip,
@@ -220,7 +223,15 @@ import {
   projectLinkTip,
   readProjectsAnswer,
 } from "./projects.js";
-import { initialsOf, otherPeople, othersBadge, othersHeading, personLabel } from "./people.js";
+import {
+  APPROVED_PATHS,
+  initialsOf,
+  otherPeople,
+  othersApproved,
+  othersBadge,
+  othersHeading,
+  personLabel,
+} from "./people.js";
 import {
   HIGH,
   LOW,
@@ -396,6 +407,9 @@ const state = {
   reviewers: [],
   // Whether the review row leaves out the drafts: "all" or "ready".
   reviewDrafts: DEFAULT_REVIEW_DRAFTS,
+  // Whether the review row leaves out approved work: "all", "not-mine" (what
+  // the reader approved) or "none" (what anybody approved).
+  reviewApprovals: DEFAULT_REVIEW_APPROVALS,
   // Which filter menu is open, and the button that opened it (ADR 0049).
   filterMenuId: null,
   filterMenuAnchor: null,
@@ -1392,6 +1406,9 @@ function renderLoading() {
   element("review-draft-filters").replaceChildren(
     ...REVIEW_DRAFT_FILTERS.map((one) => buildSkeletonSegment(one.label, state.reviewDrafts === one.id)),
   );
+  element("review-approval-filters").replaceChildren(
+    ...REVIEW_APPROVAL_FILTERS.map((one) => buildSkeletonSegment(one.label, state.reviewApprovals === one.id)),
+  );
 
   const shownColumns = COLUMNS.filter((column) => readAreaShown(state.board, column.id));
   const columns = element("board-columns");
@@ -1583,6 +1600,12 @@ function buildOthersBadge(item, inReviewRow) {
   const badge = document.createElement("span");
   badge.className = "badge badge-outline badge-others";
   badge.textContent = words;
+  // In the review row, a green check says somebody else already approved.
+  // The tooltip below names who.
+  if (inReviewRow && othersApproved(item, state.readers)) {
+    badge.classList.add("badge-others-approved");
+    badge.append(drawIcon(APPROVED_PATHS));
+  }
   // Focusable, so a keyboard reaches the list too (ADR 0033).
   badge.tabIndex = 0;
   const heading = othersHeading(others.length, { inReviewRow });
@@ -1688,6 +1711,16 @@ function renderFilters() {
     ...REVIEW_DRAFT_FILTERS.map((one) =>
       buildSegment(one.label, state.reviewDrafts === one.id, () => {
         state.reviewDrafts = one.id;
+        afterFilterChange();
+      }),
+    ),
+  );
+
+  // Every review, or only the ones the reader, or anybody, has not approved.
+  element("review-approval-filters").replaceChildren(
+    ...REVIEW_APPROVAL_FILTERS.map((one) =>
+      buildSegment(one.label, state.reviewApprovals === one.id, () => {
+        state.reviewApprovals = one.id;
         afterFilterChange();
       }),
     ),
@@ -1834,6 +1867,7 @@ function clearFilters() {
   state.assignees = [];
   state.reviewers = [];
   state.reviewDrafts = DEFAULT_REVIEW_DRAFTS;
+  state.reviewApprovals = DEFAULT_REVIEW_APPROVALS;
   afterFilterChange();
 }
 
@@ -2992,7 +3026,11 @@ function renderBoard() {
   const queued = sortWorkItems(
     search
       ? reviewsNotOnBoard
-      : filterReviewDrafts(filterByPerson(reviewsNotOnBoard, state.assignees, "assignees"), state.reviewDrafts),
+      : filterReviewApprovals(
+          filterReviewDrafts(filterByPerson(reviewsNotOnBoard, state.assignees, "assignees"), state.reviewDrafts),
+          state.reviewApprovals,
+          state.readers,
+        ),
     reviewSortId(state.sortId),
     hasNote,
   );
@@ -4909,6 +4947,7 @@ function start() {
   state.assignees = asked.assignees;
   state.reviewers = asked.reviewers;
   state.reviewDrafts = asked.reviewDrafts;
+  state.reviewApprovals = asked.reviewApprovals;
   state.doneRange = asked.doneRange;
   renderFilters();
   const sortField = element("sort");

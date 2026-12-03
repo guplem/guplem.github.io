@@ -67,6 +67,17 @@ export function askedToLookAgain(reviews, requests) {
   return asked.length > 0 && asked.every((login) => waiting.has(login));
 }
 
+/**
+ * The logins whose latest verdict in `latestOpinionatedReviews.nodes` is an
+ * approval. The review row hides work by it, and the "+N" mark wears a check.
+ */
+export function approverLogins(reviews) {
+  return (Array.isArray(reviews) ? reviews : [])
+    .filter((review) => isPlainObject(review) && review.state === "APPROVED")
+    .map((review) => review.author?.login)
+    .filter((login) => typeof login === "string" && login !== "");
+}
+
 /** How many of `latestOpinionatedReviews.nodes` are an approval. */
 export function countApprovals(reviews) {
   return (Array.isArray(reviews) ? reviews : []).filter((review) => isPlainObject(review) && review.state === "APPROVED")
@@ -132,6 +143,9 @@ function readLink(value) {
     // the repository's own count is met, and that count is not readable with
     // the permissions this board asks for (ADR 0011).
     approvals: countApprovals(value.latestOpinionatedReviews?.nodes),
+    // Who those approvals are from. The review row can hide what the reader,
+    // or anybody, already approved.
+    approvedBy: approverLogins(value.latestOpinionatedReviews?.nodes),
     // Everybody in the review, and what each of them is doing about it. The
     // card draws them so the reader can see who is blocking it and who they
     // can chase (ADR 0028).
@@ -324,6 +338,7 @@ export function applyPullRequestState(items, byId) {
       defaultBranch: self.defaultBranch,
       askedAgain: self.askedAgain,
       approvals: self.approvals,
+      approvedBy: self.approvedBy,
       reviewers: self.reviewers,
       reviewedByReader: self.reviewedByReader,
     };

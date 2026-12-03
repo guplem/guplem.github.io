@@ -2,9 +2,13 @@ import { describe, expect, test } from "bun:test";
 import {
   BLOCKING_FILTERS,
   DEFAULT_KIND,
+  DEFAULT_REVIEW_APPROVALS,
   DEFAULT_REVIEW_DRAFTS,
+  REVIEW_APPROVAL_FILTERS,
   REVIEW_DRAFT_FILTERS,
+  filterReviewApprovals,
   filterReviewDrafts,
+  readReviewApprovals,
   readReviewDrafts,
   KIND_FILTERS,
   activeFilterCount,
@@ -599,6 +603,52 @@ describe("the review row can leave out drafts", () => {
   test("counts as a filter, but not as one of the board's own", () => {
     expect(activeFilterCount({ reviewDrafts: "ready" })).toBe(1);
     expect(boardFilterCount({ reviewDrafts: "ready" })).toBe(0);
+  });
+});
+
+// The review row can hide what is already approved: by the reader, to see only
+// what still waits on their verdict, or by anybody, to start with the reviews
+// nobody has cleared yet.
+describe("the review row can leave out approved work", () => {
+  const fresh = { key: "a", kind: "pull-request", approvedBy: [] };
+  const mine = { key: "b", kind: "pull-request", approvedBy: ["GuPlem"] };
+  const theirs = { key: "c", kind: "pull-request", approvedBy: ["ana"] };
+  const readers = ["guplem"];
+
+  test("shows every pull request by default", () => {
+    expect(DEFAULT_REVIEW_APPROVALS).toBe("all");
+    expect(filterReviewApprovals([fresh, mine, theirs], DEFAULT_REVIEW_APPROVALS, readers)).toEqual([fresh, mine, theirs]);
+  });
+
+  test("'not-mine' leaves out what the reader approved, in any case of the login", () => {
+    expect(filterReviewApprovals([mine, theirs, fresh], "not-mine", readers)).toEqual([theirs, fresh]);
+  });
+
+  test("'none' leaves out what anybody approved, and keeps the order", () => {
+    expect(filterReviewApprovals([theirs, fresh, mine], "none", readers)).toEqual([fresh]);
+  });
+
+  // An item the board knows nothing about yet has no approvals to hide it by.
+  test("an item with no approval list stays", () => {
+    const bare = { key: "d", kind: "pull-request" };
+    expect(filterReviewApprovals([bare], "none", readers)).toEqual([bare]);
+    expect(filterReviewApprovals(null, "none", readers)).toEqual([]);
+  });
+
+  // The choice travels in the link, so an id is never renamed.
+  test("these are the choices, and an id is never renamed", () => {
+    expect(REVIEW_APPROVAL_FILTERS.map((one) => one.id)).toEqual(["all", "not-mine", "none"]);
+  });
+
+  test("an unknown choice reads as the default", () => {
+    expect(readReviewApprovals("nonsense")).toBe("all");
+    expect(readReviewApprovals(undefined)).toBe("all");
+    expect(readReviewApprovals("none")).toBe("none");
+  });
+
+  test("counts as a filter, but not as one of the board's own", () => {
+    expect(activeFilterCount({ reviewApprovals: "none" })).toBe(1);
+    expect(boardFilterCount({ reviewApprovals: "not-mine" })).toBe(0);
   });
 });
 

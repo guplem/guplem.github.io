@@ -15,7 +15,14 @@
 // back button should return to.
 
 import { DEFAULT_RANGE, isDefaultRange, readRange } from "./doneRange.js";
-import { DEFAULT_KIND, DEFAULT_REVIEW_DRAFTS, readKind, readReviewDrafts } from "./filters.js";
+import {
+  DEFAULT_KIND,
+  DEFAULT_REVIEW_APPROVALS,
+  DEFAULT_REVIEW_DRAFTS,
+  readKind,
+  readReviewApprovals,
+  readReviewDrafts,
+} from "./filters.js";
 import { DEFAULT_SECTION, readSection } from "./settingsSections.js";
 import { DEFAULT_SORT_ID, readSortId } from "./sorting.js";
 
@@ -48,6 +55,9 @@ const REVIEWER_PARAM = "reviewer";
 // Whether the review row leaves out the drafts: `reviews=ready`. Permanent,
 // because it travels in saved links.
 const REVIEW_DRAFTS_PARAM = "reviews";
+// Whether the review row leaves out approved work: `approved=not-mine` or
+// `approved=none`. Permanent, because it travels in saved links.
+const REVIEW_APPROVALS_PARAM = "approved";
 // Which section of Settings is open. Written only while Settings is, because
 // it means nothing anywhere else (ADR 0048).
 const SECTION_PARAM = "section";
@@ -86,6 +96,7 @@ export function readStateFromSearch(search) {
     assignees: readList(params, ASSIGNEE_PARAM),
     reviewers: readList(params, REVIEWER_PARAM),
     reviewDrafts: readReviewDrafts(params.get(REVIEW_DRAFTS_PARAM)),
+    reviewApprovals: readReviewApprovals(params.get(REVIEW_APPROVALS_PARAM)),
     doneRange: readRange(params.get(DONE_PARAM) ?? DEFAULT_RANGE),
     section: readSection(params.get(SECTION_PARAM)),
   };
@@ -106,6 +117,7 @@ export function buildSearch({
   assignees,
   reviewers,
   reviewDrafts,
+  reviewApprovals,
   doneRange,
   section,
 } = {}) {
@@ -151,6 +163,9 @@ export function buildSearch({
 
   if (readReviewDrafts(reviewDrafts) !== DEFAULT_REVIEW_DRAFTS) {
     params.append(REVIEW_DRAFTS_PARAM, readReviewDrafts(reviewDrafts));
+  }
+  if (readReviewApprovals(reviewApprovals) !== DEFAULT_REVIEW_APPROVALS) {
+    params.append(REVIEW_APPROVALS_PARAM, readReviewApprovals(reviewApprovals));
   }
 
   if (!isDefaultRange(doneRange)) params.append(DONE_PARAM, readRange(doneRange));

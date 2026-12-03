@@ -53,8 +53,8 @@
   <!-- Which pull request published this file. Never hand-edit: written by
        `bun scripts/generateDeployStamp.js` and checked on every pull request. -->
   <!-- BEGIN GENERATED:DEPLOY -->
-  <meta name="deploy-pull-request" content="452" />
-  <meta name="deploy-date" content="2026-12-01T08:58:18.000Z" />
+  <meta name="deploy-pull-request" content="453" />
+  <meta name="deploy-date" content="2026-12-03T12:06:13.000Z" />
 <!-- END GENERATED:DEPLOY -->
   <link rel="stylesheet" href="../cloud-storage/cloudSettingsPanel.css" />
   <link rel="stylesheet" href="style.css" />
@@ -470,6 +470,10 @@
             <!-- Every review, or only the ones that are not drafts. -->
             <div class="review-draft-group" id="review-draft-group">
               <div class="segmented" id="review-draft-filters" role="group" aria-label="Drafts"></div>
+            </div>
+            <!-- Every review, or only the ones the reader, or anybody, has not approved. -->
+            <div class="review-approval-group" id="review-approval-group">
+              <div class="segmented" id="review-approval-filters" role="group" aria-label="Approvals"></div>
             </div>
           </div>
           <p id="reviews-empty" class="column-empty" hidden>No review waiting for you matches these filters.</p>
