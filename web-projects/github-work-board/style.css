@@ -2877,6 +2877,19 @@ button.issue-repo[aria-pressed="true"] {
   color: hsl(var(--foreground));
 }
 
+/* Somebody other than the reader already approved: a green check after the
+ * count. `.badge` is inline-flex, so the space between them is a gap. */
+.badge-others-approved {
+  gap: 0.2rem;
+  border-color: hsl(var(--success) / 0.6);
+}
+
+.badge-others-approved .icon {
+  width: 0.85rem;
+  height: 0.85rem;
+  stroke: hsl(var(--success));
+}
+
 .badge-others:focus-visible {
   outline: 2px solid hsl(var(--ring));
   outline-offset: 2px;

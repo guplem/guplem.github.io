@@ -88,7 +88,10 @@ export function reviewPeople(requests, reviews) {
   for (const node of Array.isArray(requests?.nodes) ? requests.nodes : []) {
     const person = readPerson(node?.requestedReviewer);
     if (!person) continue;
-    byLogin.set(person.login, { ...person, state: ASKED });
+    // GitHub still counts an approval after the author asks again, so the
+    // tooltip says so rather than "has not reviewed yet".
+    const approvedBefore = byLogin.get(person.login)?.state === APPROVED;
+    byLogin.set(person.login, approvedBefore ? { ...person, state: ASKED, approvedBefore } : { ...person, state: ASKED });
   }
 
   const found = [...byLogin.values()];
@@ -100,6 +103,7 @@ export function personLabel(person, state = "") {
   const who = text(person?.name) || text(person?.login);
   if (who === "") return "";
   if (state === CHANGES_REQUESTED) return `${who} asked for changes`;
+  if (state === ASKED && person?.approvedBefore === true) return `${who} approved, and was asked to look again`;
   if (state === ASKED) return `${who} has not reviewed yet`;
   if (state === APPROVED) return `${who} approved`;
   return who;
@@ -133,10 +137,28 @@ export function otherPeople(item, { inReviewRow = false, readers = [] } = {}) {
   });
 }
 
+/** The check the "+N" mark wears when another reviewer approved, as SVG paths. */
+export const APPROVED_PATHS = ["M20 6 9 17l-5-5"];
+
 /** The mark on a card: "+2" for two others, nothing when the reader is alone. */
 export function othersBadge(others) {
   const count = Array.isArray(others) ? others.length : 0;
   return count > 0 ? `+${count}` : "";
+}
+
+/**
+ * Whether somebody other than the reader already approved this pull request.
+ * The review row's "+N" mark wears a green check then. It reads `approvedBy`,
+ * every login whose latest verdict is an approval, so a person asked to look
+ * again still counts, as they do on GitHub.
+ */
+export function othersApproved(item, readers = []) {
+  const approvers = Array.isArray(item?.approvedBy) ? item.approvedBy : [];
+  const reader = new Set((Array.isArray(readers) ? readers : []).map((login) => text(login).toLowerCase()));
+  return approvers.some((login) => {
+    const lower = text(login).toLowerCase();
+    return lower !== "" && !reader.has(lower);
+  });
 }
 
 /** The first line of the tooltip on that mark, which also names it. */

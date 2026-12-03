@@ -57,6 +57,45 @@ export function filterReviewDrafts(items, choice) {
   return list.filter((item) => item?.isDraft !== true);
 }
 
+/**
+ * Whether the review row shows the work already approved. Named in links, so
+ * an id is never changed. "not-mine" leaves out what the reader approved, so
+ * only the work still waiting on their verdict stays. "none" leaves out what
+ * anybody approved, so the reviews nobody has cleared come first.
+ */
+export const DEFAULT_REVIEW_APPROVALS = "all";
+
+export const REVIEW_APPROVAL_FILTERS = [
+  { id: "all", label: "All" },
+  { id: "not-mine", label: "Not approved by me" },
+  { id: "none", label: "No approvals" },
+];
+
+const KNOWN_REVIEW_APPROVALS = new Set(REVIEW_APPROVAL_FILTERS.map((one) => one.id));
+
+/** One of the approval choices above, whatever was asked for. */
+export function readReviewApprovals(value) {
+  return typeof value === "string" && KNOWN_REVIEW_APPROVALS.has(value) ? value : DEFAULT_REVIEW_APPROVALS;
+}
+
+/**
+ * The review row's pull requests, with the approved ones left out when the
+ * reader asked. Order is kept. A login matches in any case, as on GitHub.
+ *
+ * @param readers the logins the reader signed in with
+ */
+export function filterReviewApprovals(items, choice, readers = []) {
+  const list = Array.isArray(items) ? items : [];
+  const chosen = readReviewApprovals(choice);
+  if (chosen === DEFAULT_REVIEW_APPROVALS) return [...list];
+  const reader = new Set((Array.isArray(readers) ? readers : []).map((login) => String(login).toLowerCase()));
+  return list.filter((item) => {
+    const approvers = (Array.isArray(item?.approvedBy) ? item.approvedBy : []).map((login) => String(login).toLowerCase());
+    if (chosen === "none") return approvers.length === 0;
+    return !approvers.some((login) => reader.has(login));
+  });
+}
+
 function asList(value) {
   return Array.isArray(value) ? value.filter((one) => typeof one === "string" && one !== "") : [];
 }
@@ -278,10 +317,12 @@ export function activeFilterCount({
   assignees,
   reviewers,
   reviewDrafts,
+  reviewApprovals,
 } = {}) {
   return (
     (readKind(kind) === DEFAULT_KIND ? 0 : 1) +
     (readReviewDrafts(reviewDrafts) === DEFAULT_REVIEW_DRAFTS ? 0 : 1) +
+    (readReviewApprovals(reviewApprovals) === DEFAULT_REVIEW_APPROVALS ? 0 : 1) +
     asList(owners).length +
     asList(repositories).length +
     asList(labels).length +
@@ -297,11 +338,17 @@ export function activeFilterCount({
 /**
  * How many of the board's own narrowings are in force.
  *
- * The assignee control and the draft choice narrow the review row, not the
- * board, so the count on the filter bar leaves them out (ADR 0049).
+ * The assignee control, the draft choice and the approval choice narrow the
+ * review row, not the board, so the count on the filter bar leaves them out
+ * (ADR 0049).
  */
 export function boardFilterCount(chosen = {}) {
-  return activeFilterCount({ ...chosen, assignees: [], reviewDrafts: DEFAULT_REVIEW_DRAFTS });
+  return activeFilterCount({
+    ...chosen,
+    assignees: [],
+    reviewDrafts: DEFAULT_REVIEW_DRAFTS,
+    reviewApprovals: DEFAULT_REVIEW_APPROVALS,
+  });
 }
 
 /**

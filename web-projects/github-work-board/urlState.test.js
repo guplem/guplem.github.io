@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { DEFAULT_RANGE } from "./doneRange.js";
-import { DEFAULT_KIND, DEFAULT_REVIEW_DRAFTS } from "./filters.js";
+import { DEFAULT_KIND, DEFAULT_REVIEW_APPROVALS, DEFAULT_REVIEW_DRAFTS } from "./filters.js";
 import { DEFAULT_SECTION } from "./settingsSections.js";
 import { DEFAULT_SORT_ID } from "./sorting.js";
 import { DEFAULT_VIEW, VIEWS, buildSearch, readStateFromSearch } from "./urlState.js";
@@ -19,6 +19,7 @@ const DEFAULTS = {
   assignees: [],
   reviewers: [],
   reviewDrafts: DEFAULT_REVIEW_DRAFTS,
+  reviewApprovals: DEFAULT_REVIEW_APPROVALS,
   doneRange: DEFAULT_RANGE,
   section: DEFAULT_SECTION,
 };
@@ -183,6 +184,7 @@ describe("buildSearch", () => {
       assignees: ["ana"],
       reviewers: ["leo"],
       reviewDrafts: "ready",
+      reviewApprovals: "none",
       doneRange: "2026-09-15..2026-09-19",
       section: DEFAULT_SECTION,
     };
@@ -270,5 +272,19 @@ describe("the review row's draft choice", () => {
   test("the default is left out of the link", () => {
     expect(buildSearch({ ...DEFAULTS, reviewDrafts: "all" })).toBe("");
     expect(readStateFromSearch("?reviews=whatever").reviewDrafts).toBe("all");
+  });
+});
+
+describe("the review row's approval choice", () => {
+  // `?approved=not-mine` or `?approved=none`. The name is permanent, because
+  // it travels in saved links.
+  test("round-trips as `approved=`", () => {
+    expect(buildSearch({ ...DEFAULTS, reviewApprovals: "not-mine" })).toBe("?approved=not-mine");
+    expect(readStateFromSearch("?approved=none")).toEqual({ ...DEFAULTS, reviewApprovals: "none" });
+  });
+
+  test("the default is left out of the link", () => {
+    expect(buildSearch({ ...DEFAULTS, reviewApprovals: "all" })).toBe("");
+    expect(readStateFromSearch("?approved=whatever").reviewApprovals).toBe("all");
   });
 });

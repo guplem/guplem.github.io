@@ -6,6 +6,7 @@ import {
   initialsOf,
   otherPeople,
   othersBadge,
+  othersApproved,
   othersHeading,
   personLabel,
   readPerson,
@@ -103,6 +104,15 @@ describe("reviewPeople", () => {
   test("somebody asked again is waiting on, not blocking", () => {
     const people = reviewPeople(asked("ivan"), reviewed(["ivan", "CHANGES_REQUESTED"]));
     expect(people.map((one) => [one.login, one.state])).toEqual([["ivan", ASKED]]);
+  });
+
+  // An approval still counts on GitHub after the author asks the same person
+  // to look again, so the tooltip must not say they never reviewed.
+  test("somebody who approved and was asked again keeps that approval in mind", () => {
+    const [ana] = reviewPeople(asked("ana"), reviewed(["ana", "APPROVED"]));
+    expect(ana.state).toBe(ASKED);
+    expect(ana.approvedBefore).toBe(true);
+    expect(personLabel(ana, ana.state)).toBe("ana approved, and was asked to look again");
   });
 
   // The reader looks at this to decide what to do next. What blocks them comes
@@ -217,6 +227,25 @@ describe("othersBadge", () => {
   test("a plus and how many others", () => {
     expect(othersBadge([{ login: "ana" }])).toBe("+1");
     expect(othersBadge([{ login: "ana" }, { login: "leo" }, { login: "max" }])).toBe("+3");
+  });
+});
+
+// The "+N" mark in the review row wears a green check when somebody other than
+// the reader already approved. A review someone else cleared may wait less.
+describe("othersApproved", () => {
+  test("true when another reviewer's latest verdict is an approval", () => {
+    expect(othersApproved({ approvedBy: ["ana"] }, ["guplem"])).toBe(true);
+  });
+
+  // The mark is about the others, so the reader's own approval does not count.
+  test("the reader's own approval does not count, in any case of the login", () => {
+    expect(othersApproved({ approvedBy: ["GuPlem"] }, ["guplem"])).toBe(false);
+    expect(othersApproved({ approvedBy: [] }, ["guplem"])).toBe(false);
+  });
+
+  test("never throws", () => {
+    expect(othersApproved(null, null)).toBe(false);
+    expect(othersApproved({ approvedBy: "ana" }, [])).toBe(false);
   });
 });
 

@@ -305,6 +305,27 @@ describe("the people in a pull request's review (ADR 0028)", () => {
     expect(none.approvals).toBe(0);
   });
 
+  // The review row can hide what the reader, or anybody, already approved.
+  // `approvedBy` holds every login whose latest verdict is an approval, also
+  // when that person was asked to look again: GitHub still counts it.
+  test("says who approved, by login", () => {
+    const links = normalizeRelationships(
+      graph({
+        latestOpinionatedReviews: {
+          nodes: [
+            { state: "APPROVED", author: { login: "ana" } },
+            { state: "CHANGES_REQUESTED", author: { login: "ivan" } },
+            { state: "APPROVED", author: null },
+          ],
+        },
+      }),
+    );
+    const [item] = applyPullRequestState([{ key: "PR_1", kind: "pull-request" }], links);
+    expect(item.approvedBy).toEqual(["ana"]);
+    const [none] = applyPullRequestState([{ key: "PR_1", kind: "pull-request" }], normalizeRelationships(graph({})));
+    expect(none.approvedBy).toEqual([]);
+  });
+
   // The review row puts a pull request the reader already reviewed above one
   // they never opened (ADR 0042). The query counts the reader's own submitted
   // reviews, a plain comment included, which `latestOpinionatedReviews` leaves out.
