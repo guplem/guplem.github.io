@@ -217,19 +217,22 @@ h1 {
 
 /* The bar carries the page's own background, pinned to the viewport exactly as
    the body's is, so the two line up at every scroll position. A gradient of a
-   flat colour cannot do that: it shows as a paler rectangle over the washes. */
+   flat colour cannot do that: it shows as a paler rectangle over the washes.
+   The fade stays inside the bar's own bottom padding. If it reached below the
+   bar, it would paint over the line under the input (the "No unit is called"
+   warning) while the page is not scrolled. */
 .field-wrap::before {
   content: "";
   position: absolute;
-  inset: 0 0 -14px;
+  inset: 0;
   z-index: -1;
   background:
     radial-gradient(1100px 600px at 15% -10%, var(--bg-wash-a), transparent 60%),
     radial-gradient(900px 500px at 90% 5%, var(--bg-wash-b), transparent 55%),
     var(--bg);
   background-attachment: fixed;
-  mask-image: linear-gradient(#000 calc(100% - 14px), transparent);
-  -webkit-mask-image: linear-gradient(#000 calc(100% - 14px), transparent);
+  mask-image: linear-gradient(#000 calc(100% - 0.75rem), transparent);
+  -webkit-mask-image: linear-gradient(#000 calc(100% - 0.75rem), transparent);
 }
 
 .field {
