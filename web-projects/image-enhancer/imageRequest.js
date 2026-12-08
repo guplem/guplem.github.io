@@ -8,7 +8,7 @@
 // Pure: the fetch lives in `openRouterClient.js`.
 
 /** The request body for one enhancement. Options the model does not take are left out. */
-export function buildImageRequest({ model, prompt, imageDataUrl, resolution, aspectRatio, quality }) {
+export function buildImageRequest({ model, prompt, imageDataUrl, resolution, aspectRatio, quality, background = null, outputFormat = null }) {
   const body = {
     model,
     prompt,
@@ -19,6 +19,8 @@ export function buildImageRequest({ model, prompt, imageDataUrl, resolution, asp
   if (resolution) body.resolution = resolution;
   if (aspectRatio) body.aspect_ratio = aspectRatio;
   if (quality) body.quality = quality;
+  if (background) body.background = background;
+  if (outputFormat) body.output_format = outputFormat;
   return body;
 }
 

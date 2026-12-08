@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { DEFAULT_PREFS, forgetApiKey, normalisePrefs, readApiKey, readPrefs, saveApiKey, savePrefs } from "./settings.js";
-import { DEFAULT_MODEL } from "./models.js";
+import { DEFAULT_CUTOUT_MODEL, DEFAULT_MODEL } from "./models.js";
 
 function memoryStorage() {
   const map = new Map();
@@ -64,5 +64,15 @@ describe("the preferences", () => {
 
   test("nothing stored reads as the defaults", () => {
     expect(readPrefs(memoryStorage())).toEqual(DEFAULT_PREFS);
+  });
+});
+
+describe("the cut-out model is a choice of its own", () => {
+  test("defaults to the recommended cut-out model", () => {
+    expect(DEFAULT_PREFS.cutoutModel).toBe(DEFAULT_CUTOUT_MODEL);
+  });
+  test("survives a round trip, and a blank one falls back", () => {
+    expect(normalisePrefs({ cutoutModel: "a/b" }).cutoutModel).toBe("a/b");
+    expect(normalisePrefs({ cutoutModel: " " }).cutoutModel).toBe(DEFAULT_CUTOUT_MODEL);
   });
 });

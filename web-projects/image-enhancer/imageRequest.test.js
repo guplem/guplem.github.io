@@ -64,3 +64,16 @@ describe("uploadScale: how much to shrink a photo before it is sent", () => {
     expect(uploadScale(0, 0)).toBe(1);
   });
 });
+
+describe("buildImageRequest for a cut-out", () => {
+  test("asks for a transparent PNG when the model takes both options", () => {
+    const body = buildImageRequest({ model: "m/x", prompt: "Cut", imageDataUrl: PHOTO, resolution: null, aspectRatio: null, quality: null, background: "transparent", outputFormat: "png" });
+    expect(body.background).toBe("transparent");
+    expect(body.output_format).toBe("png");
+  });
+  test("sends neither when they are not given", () => {
+    const body = buildImageRequest({ model: "m/x", prompt: "Fix", imageDataUrl: PHOTO, resolution: null, aspectRatio: null, quality: null });
+    expect("background" in body).toBe(false);
+    expect("output_format" in body).toBe(false);
+  });
+});

@@ -4,7 +4,7 @@
   "date": "2026",
   "title": "Image Enhancer",
   "description": [
-    "*Image Enhancer* sends a photo to an **AI image model** with one instruction: upscale it, fix its lighting, restore it, or anything written by hand. A before/after slider and a full-size viewer show the result pixel for pixel.",
+    "*Image Enhancer* sends a photo to an **AI image model** with one instruction: upscale it, fix its lighting, **remove its background**, restore it, or anything written by hand. A before/after slider and a full-size viewer show the result pixel for pixel.",
     "I set the bar: one click for the full-quality file, and a **print-ready download** resized to a paper size at 300 DPI, with the DPI written into the file. Bring your own **OpenRouter** key; the page has no server."
   ],
   "skills": ["Vibe Coded", "AI Integration", "API Integration", "UI/UX"],
