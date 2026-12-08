@@ -11,6 +11,7 @@
 // a sentence and brings its own escaping. That is why no escaping helper
 // appears anywhere else in this file: there is nothing to escape.
 
+import { colorFormats, parseColorQuery, swatchOf } from "./color.js";
 import { convert, convertAll } from "./convert.js";
 import { fetchRates } from "./dataSource.js";
 import { readStamp, renderDeployLine } from "./deployStamp.js";
@@ -28,7 +29,10 @@ const ROWS_SHOWN = 8;
 /** How long the typing has to stop before a conversion counts as one worth remembering. */
 const REMEMBER_AFTER_MS = 1400;
 /** The lines the empty state offers, each one a shape the parser understands. */
-const EXAMPLES = ["100 km", `5'10"`, "20 °C", "1 1/2 cup", "100 USD", "1 GB", "7 l/100km", "180 lb"];
+const EXAMPLES = ["100 km", `5'10"`, "20 °C", "1 1/2 cup", "100 USD", "1 GB", "7 l/100km", "180 lb", "#ff8800"];
+/** The colour chip that sits beside the categories. Colours are not a category in `units.js`. */
+const COLOR_SAMPLE = "#3a86ff";
+const COLOR_HUE = 300;
 
 const el = (id) => document.getElementById(id);
 const dom = {
@@ -291,6 +295,81 @@ function renderResults(parsed) {
 }
 
 /* -------------------------------------------------------------------------- */
+/* Colours                                                                    */
+/* -------------------------------------------------------------------------- */
+
+/**
+ * A colour is not a unit, so it has its own short path through the page. The
+ * line is read by `color.js` before the unit parser sees it, and the answers
+ * are the same colour in every notation, under one swatch.
+ */
+function buildColorRow(row, { card = false } = {}) {
+  const main = element("button", card ? "target-card" : "row-main");
+  main.type = "button";
+  main.setAttribute("aria-label", say("ui.copyValue", { value: row.text }));
+  main.addEventListener("click", () => copyText(row.text, say("ui.copied", { value: row.text })));
+
+  const headline = element("span", "value-line");
+  headline.append(element("span", "value value-color", row.text));
+  headline.append(element("span", "sym", row.label));
+  main.append(headline);
+  const about = element("div", "about");
+  about.append(element("span", "about-note", say(`color.${row.id}`)));
+  main.append(about);
+  if (card) return main;
+
+  const item = element("li", "row");
+  item.append(main);
+  const swap = element("button", "row-swap");
+  swap.type = "button";
+  swap.setAttribute("aria-label", say("ui.useAsSource", { unit: row.label }));
+  swap.append(icon("M7 7h10l-3-3m3 3-3 3M17 17H7l3-3m-3 3 3 3"));
+  swap.addEventListener("click", () => {
+    setQuery(row.text);
+    toast(say("ui.swapped", { unit: row.label }));
+  });
+  item.append(swap);
+  return item;
+}
+
+function renderColor(parsed) {
+  const rows = colorFormats(parsed.color);
+  const source = rows.find((row) => row.id === parsed.sourceId) ?? rows[0];
+
+  dom.reading.className = "reading";
+  dom.reading.replaceChildren();
+  const SLOT = String.fromCharCode(1);
+  const [before, after = ""] = say("ui.reading", { amount: SLOT }).split(SLOT);
+  dom.reading.append(document.createTextNode(before));
+  dom.reading.append(element("strong", null, say("ui.colorAmount", { format: source.label })));
+  dom.reading.append(document.createTextNode(after));
+  dom.reading.hidden = false;
+
+  dom.resultsHeading.textContent = `${say("ui.results")} · ${say("ui.colorCategory")}`;
+
+  // The swatch sits on a checkerboard, so a transparent colour shows as one.
+  const swatch = element("div", "color-swatch");
+  swatch.setAttribute("role", "img");
+  swatch.setAttribute("aria-label", `${say("ui.colorPreview")}: ${rows[0].text}`);
+  const paint = element("span", "color-swatch-paint");
+  paint.style.background = swatchOf(parsed.color);
+  swatch.append(paint);
+  dom.targetSlot.replaceChildren(swatch);
+
+  let rest = rows;
+  const chosen = parsed.targetId ? rows.find((row) => row.id === parsed.targetId) : null;
+  if (chosen) {
+    dom.targetSlot.append(buildColorRow(chosen, { card: true }));
+    rest = rows.filter((row) => row !== chosen);
+  }
+  dom.rows.replaceChildren(...rest.map((row) => buildColorRow(row)));
+  dom.showAll.hidden = true;
+  dom.ratesNote.hidden = true;
+  dom.results.hidden = false;
+  dom.prompt.hidden = true;
+}
+
+/* -------------------------------------------------------------------------- */
 /* Suggestions                                                                */
 /* -------------------------------------------------------------------------- */
 
@@ -409,6 +488,7 @@ function renderChips() {
     ...CATEGORIES.map((category) =>
       buildChip(category.name[lang] ?? category.name.en, () => setQuery(category.sample), { hue: category.hue }),
     ),
+    buildChip(say("ui.colorCategory"), () => setQuery(COLOR_SAMPLE), { hue: COLOR_HUE }),
   );
 
   const recents = readRecents(storage);
@@ -431,8 +511,8 @@ function setQuery(text) {
 }
 
 /** Keep the address bar showing what is on screen, so the link can be shared. */
-function updateUrl(parsed) {
-  const search = buildSearch({ q: parsed.raw, to: parsed.targetId ?? linkedTarget, lang });
+function updateUrl(parsed, to = parsed.targetId ?? linkedTarget) {
+  const search = buildSearch({ q: parsed.raw, to, lang });
   const next = `${location.pathname}${search}${location.hash}`;
   if (next !== `${location.pathname}${location.search}${location.hash}`) history.replaceState(null, "", next);
 }
@@ -447,9 +527,33 @@ function scheduleRemember(parsed) {
   }, REMEMBER_AFTER_MS);
 }
 
+/**
+ * The line as a colour, or null when it should be read as units.
+ * A whole-line colour name beats a fuzzy unit guess (`pink` is not a pint), but
+ * never a unit written out in full; `color.test.js` pins that no name is one.
+ */
+function colorLine(parsed) {
+  const color = parseColorQuery(dom.query.value);
+  if (!color) return null;
+  if (color.sourceId === "name" && parsed.unitId && matchesExactly(unitById(parsed.unitId), parsed.unitQuery)) return null;
+  return color;
+}
+
 function render() {
   const parsed = parseQuery(dom.query.value);
   dom.clear.hidden = dom.query.value === "";
+  const color = colorLine(parsed);
+  if (color) {
+    renderColor(color);
+    closeSuggestions();
+    updateUrl(parsed, null);
+    clearTimeout(rememberTimer);
+    rememberTimer = setTimeout(() => {
+      rememberConversion(storage, { q: parsed.raw, to: null });
+      renderChips();
+    }, REMEMBER_AFTER_MS);
+    return;
+  }
   renderReading(parsed);
   renderResults(parsed);
   renderSuggestions(parsed);

@@ -60,8 +60,8 @@ export const MESSAGES = {
     es: "Ninguna unidad se llama «{text}».",
   },
   "ui.noUnitHint": {
-    en: "Try km, kg, °C, GB, mph or USD.",
-    es: "Prueba con km, kg, °C, GB, mph o USD.",
+    en: "Try km, kg, °C, GB, mph, USD or a colour like #ff8800.",
+    es: "Prueba con km, kg, °C, GB, mph, USD o un color como #ff8800.",
   },
   "ui.needUnit": { en: "Now add a unit.", es: "Ahora añade una unidad." },
 
@@ -82,6 +82,21 @@ export const MESSAGES = {
     es: "No hay cambios en directo, así que estos vienen de la copia incluida en la página el {date}.",
   },
   "ui.ratesSource": { en: "Source: {name}", es: "Fuente: {name}" },
+
+  // --- colours ---------------------------------------------------------------
+  // A colour is not a unit, so it has its own words. `color.<id>` describes one
+  // notation from COLOR_FORMATS in `color.js`, under its short label.
+  "ui.colorCategory": { en: "Colour", es: "Color" },
+  "ui.colorAmount": { en: "a {format} colour", es: "un color {format}" },
+  "ui.colorPreview": { en: "Preview of the colour", es: "Muestra del color" },
+  "color.hex": { en: "Hexadecimal, for CSS and design tools", es: "Hexadecimal, para CSS y herramientas de diseño" },
+  "color.rgb": { en: "Red, green, blue", es: "Rojo, verde, azul" },
+  "color.hsl": { en: "Hue, saturation, lightness", es: "Tono, saturación, luminosidad" },
+  "color.hsv": { en: "Hue, saturation, value (also called HSB)", es: "Tono, saturación, valor (también llamado HSB)" },
+  "color.hwb": { en: "Hue, whiteness, blackness", es: "Tono, blancura, negrura" },
+  "color.cmyk": { en: "Cyan, magenta, yellow, black, for print (a simple estimate)", es: "Cian, magenta, amarillo, negro, para imprenta (una estimación simple)" },
+  "color.oklch": { en: "Perceptual lightness, chroma, hue", es: "Luminosidad perceptual, croma, tono" },
+  "color.name": { en: "CSS colour name", es: "Nombre de color CSS" },
 
   // --- footer -----------------------------------------------------------------
   "ui.privacy": {

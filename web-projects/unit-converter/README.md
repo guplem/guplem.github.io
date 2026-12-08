@@ -8,6 +8,7 @@ Type an amount and a unit. Every unit it can be appears at once. There is no cat
 - **Every answer at once.** The whole category is converted and listed, most useful first, so most conversions need no target at all.
 - **Pick a target when you want one.** Write `100 km to mi` (or `a mi` in Spanish) and that answer gets its own card at the top.
 - **17 kinds of measurement**: length, weight, temperature, volume, data size, time, speed, currency, area, energy, power, pressure, data rate, fuel economy, angle, frequency and force.
+- **Colours.** Type `#ff8800`, `rgb(255 136 0 / 50%)`, `hsl(32, 100%, 50%)`, `cmyk(...)`, `oklch(...)` or a CSS name like `rebeccapurple`, and the page shows a swatch and the colour in HEX, RGB, HSL, HSV, HWB, CMYK, OKLCH and its CSS name. `#ff8800 to hsl` puts HSL on top.
 - **59 currencies with live exchange rates**, and a copy built into the page for when the rates cannot be fetched. The page always says which of the two you are looking at.
 - **A second reading where it helps.** `5.8399 ft` also reads `5′ 10.1″`, `0.75 in` also reads `3/4″`, and `1.5 h` also reads `1 h 30 min`.
 - **Tap a number to copy it**, without the thousands separators, so it pastes straight into a spreadsheet.
@@ -46,6 +47,10 @@ bun test
 | `$100`, `100$`, `€50` | a currency sign, before or after |
 | `-40 C`, `20°C`, `98.6 F` | a temperature |
 | `100 km to mi`, `100 km in mi`, `100 km a mi`, `100 km -> mi` | with a target |
+| `#f80`, `#ff8800`, `ff8800`, `0xff8800` | a colour in hex |
+| `rgb(255, 136, 0)`, `hsl(32 100% 50% / 0.5)`, `255, 136, 0` | a colour as a function or three channels |
+| `rebeccapurple`, `pink` | a CSS colour name |
+| `#ff8800 to cmyk` | a colour with a target |
 
 ## URL Parameters
 
@@ -62,6 +67,7 @@ bun test
 | `units.js` | Every unit and category: names in both languages, aliases, factors, and the bundled exchange-rate snapshot |
 | `convert.js` | Converting one value, converting it into every unit of its category, and the order the answers come back in |
 | `parse.js` | Reading one typed line into an amount, a unit and a target |
+| `color.js` | Reading a colour in any notation and writing it in all of them |
 | `search.js` | Finding the unit a person means from the few letters they typed |
 | `format.js` | Writing the numbers, including money and the second reading under a value |
 | `rates.js` | Reading a rate table out of what an exchange-rate service sends |

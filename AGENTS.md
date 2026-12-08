@@ -239,6 +239,7 @@ Reference a project ADR with its project so the number is unambiguous (path, or 
 | [unit-converter 0001](web-projects/unit-converter/adr/0001-one-input-box-instead-of-pickers.md) | One input box carries the whole interface; no category picker, no dropdowns |
 | [unit-converter 0002](web-projects/unit-converter/adr/0002-answer-every-unit-ordered-by-usefulness.md) | Answer every compatible unit at once, ordered by commonness plus readability |
 | [unit-converter 0003](web-projects/unit-converter/adr/0003-live-rates-over-a-bundled-snapshot.md) | Live exchange rates over a bundled snapshot, and always say which is in use |
+| [unit-converter 0004](web-projects/unit-converter/adr/0004-colours-take-their-own-path.md) | Colours take their own path beside the units, read before the unit parser |
 | [akwaaba-monsters 0001](web-projects/akwaaba-monsters/adr/0001-draw-and-play-everything-from-code.md) | Draw every picture from code, not from image files |
 | [akwaaba-monsters 0002](web-projects/akwaaba-monsters/adr/0002-one-versioned-save-additive-only.md) | One versioned save document, only ever added to, so a save survives new areas |
 | [akwaaba-monsters 0003](web-projects/akwaaba-monsters/adr/0003-an-area-is-one-file.md) | An area is one file, and adding one changes no engine code |

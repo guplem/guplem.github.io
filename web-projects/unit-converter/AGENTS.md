@@ -13,6 +13,7 @@ A unit converter with one input box and no dropdowns. A person types an amount a
 | `units.js` | Yes (data) | Every unit and category. Names in both languages, aliases, factors, `rank`, and the bundled exchange-rate snapshot |
 | `convert.js` | Yes | One conversion, the whole-category conversion, and `readabilityPenalty`, which decides the order of the answers (ADR 0002) |
 | `parse.js` | Yes | One typed line into an amount, a unit and a target |
+| `color.js` | Yes | Colours: reads one in any notation (hex, rgb, hsl, hsv, hwb, cmyk, oklch, CSS name) and writes it in all of them (ADR 0004) |
 | `search.js` | Yes | The unit a person means from the few letters they typed |
 | `format.js` | Yes | Writing the numbers: significant digits, money, and the second reading under a value |
 | `rates.js` | Yes | Reading a rate table out of what a service sends (ADR 0003) |
@@ -25,6 +26,8 @@ A unit converter with one input box and no dropdowns. A person types an amount a
 
 Data flow: `app.js` → `parse.parseQuery` → `search.bestUnit` → `convert.convertAll` → `format.formatValue` → elements.
 
+A colour takes a side path: `app.js` asks `color.parseColorQuery` first, and when it answers, `color.colorFormats` gives the rows and the unit path does not run.
+
 ## Non-obvious conventions and gotchas
 
 - **`app.js` never writes `innerHTML`.** Every string reaches the screen through `textContent`, so there is nothing to escape. The one exception is the deploy line, which needs a link inside a sentence and carries its own escaper. Keep it that way: a new `innerHTML` here is a new escaping bug.
@@ -36,6 +39,7 @@ Data flow: `app.js` → `parse.parseQuery` → `search.bestUnit` → `convert.co
 - **A currency's factor is a fallback, not the truth.** `units.js` carries a dated snapshot so the page answers with no network at all. `rates.js` replaces it when live rates arrive, and the note under the answers always says which of the two is in use. Never present a snapshot rate as today's.
 - **Rates come in as "units per euro" and the engine wants "worth in euros".** `rates.js` inverts them. Getting that backwards produces prices that look plausible and are wrong, so `rates.test.js` pins it in both directions.
 - **`format.js` changes its rule with the size of the number** (whole numbers stay whole, big numbers drop their decimals, money goes to the cent). Read the comment at the top before touching it: each rule is there because the obvious single rule broke a real case.
+- **A colour is not a unit.** It never goes into `units.js` or `CATEGORIES`, and the "Colour" chip is added by `app.js`. A whole-line CSS colour name beats a fuzzy unit guess (`pink` is not a pint). `color.test.js` fails if a name is ever the exact name of a unit. Bare hex needs six or eight digits and a letter, so `123456` stays a number.
 - **The second reading (`formatCompound`) stays quiet by default.** It appears only when it says something the first line did not. A `6′ 0″` under `6 ft` is clutter.
 
 ## Tests
@@ -53,3 +57,4 @@ cd web-projects/unit-converter && bun test
 | [0001](adr/0001-one-input-box-instead-of-pickers.md) | One input box carries the whole interface; no category picker, no dropdowns |
 | [0002](adr/0002-answer-every-unit-ordered-by-usefulness.md) | Answer every compatible unit at once, ordered by commonness plus readability |
 | [0003](adr/0003-live-rates-over-a-bundled-snapshot.md) | Live exchange rates over a bundled snapshot, and always say which is in use |
+| [0004](adr/0004-colours-take-their-own-path.md) | Colours take their own path beside the units, read before the unit parser |

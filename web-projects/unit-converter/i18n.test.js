@@ -7,6 +7,7 @@
 
 import { describe, expect, test } from "bun:test";
 import { DEFAULT_LANGUAGE, LANGUAGES, LANGUAGE_CODES, MESSAGES, pickLanguage, sayIn, t } from "./i18n.js";
+import { COLOR_FORMATS } from "./color.js";
 import { CATEGORIES, UNITS } from "./units.js";
 
 /** The `{name}` slots in one sentence. */
@@ -102,5 +103,9 @@ describe("pickLanguage", () => {
     expect(pickLanguage(null, ["fr-FR", "de"])).toBe("en");
     expect(pickLanguage(null, [])).toBe("en");
     expect(pickLanguage(null)).toBe("en");
+  });
+
+  test("every colour format is described in the catalogue", () => {
+    for (const format of COLOR_FORMATS) expect(MESSAGES[`color.${format.id}`]).toBeDefined();
   });
 });
