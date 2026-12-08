@@ -1,9 +1,10 @@
 // The only file in this project that touches the network, and it talks to one
 // host: openrouter.ai. The key is sent here and nowhere else.
 //
-// Three calls:
+// Four calls:
 //   - `checkKey()`        GET  /api/v1/auth/key       (is the key good, how much is used)
 //   - `listImageModels()` GET  /api/v1/images/models  (the image catalogue, needs no key)
+//   - `modelPricing()`    GET  /api/v1/images/models/{id}/endpoints (one model's prices, needs no key)
 //   - `enhanceImage()`    POST /api/v1/images         (one edited image; body from `imageRequest.js`)
 //
 // Every call answers with the same shape and never throws:
@@ -12,7 +13,8 @@
 // the reader pressed Cancel.
 //
 // Browser CORS was checked on 2026-12-08: OpenRouter answers
-// `Access-Control-Allow-Origin: *` on `/api/v1/images` and `/api/v1/images/models`,
+// `Access-Control-Allow-Origin: *` on `/api/v1/images`, `/api/v1/images/models`
+// and `/api/v1/images/models/{id}/endpoints`,
 // and its preflight allows the Authorization, HTTP-Referer and X-Title headers.
 
 const API = "https://openrouter.ai";
@@ -68,6 +70,12 @@ export function checkKey(apiKey) {
 /** Every image model OpenRouter serves. Needs no key. */
 export function listImageModels() {
   return call({ path: "/api/v1/images/models", timeoutMs: 30000 });
+}
+
+/** One model's endpoints with their price rows (read by `pricing.js`). Needs no key. */
+export function modelPricing(modelId) {
+  const path = String(modelId).split("/").map(encodeURIComponent).join("/");
+  return call({ path: `/api/v1/images/models/${path}/endpoints`, timeoutMs: 20000 });
 }
 
 /** Send one enhancement. Image models can take a few minutes at 4K. */

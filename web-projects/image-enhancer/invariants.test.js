@@ -38,6 +38,13 @@ describe("the key lives in this browser and goes to OpenRouter only", () => {
     for (const name of sourceFiles) expect(read(name)).not.toMatch(/history\.(push|replace)State|URLSearchParams/);
   });
 
+  test("the classic upscale sends nothing: its two files import only the resampler", () => {
+    for (const name of ["resample.js", "resampleWorker.js"]) {
+      const imports = [...read(name).matchAll(/from\s+["']([^"']+)["']/g)].map((match) => match[1]);
+      expect(imports.filter((path) => path !== "./resample.js")).toEqual([]);
+    }
+  });
+
   test("the page loads no third-party script, because it holds a key", () => {
     const html = read("index.html");
     const sources = [...html.matchAll(/<script[^>]*\bsrc="([^"]+)"/g)].map((match) => match[1]);

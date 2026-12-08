@@ -49,8 +49,8 @@
   <!-- Which pull request published this file. Never hand-edit: written by
        `bun scripts/generateDeployStamp.js` and checked on every pull request. -->
   <!-- BEGIN GENERATED:DEPLOY -->
-  <meta name="deploy-pull-request" content="457" />
-  <meta name="deploy-date" content="2026-12-08T20:45:30.000Z" />
+  <meta name="deploy-pull-request" content="458" />
+  <meta name="deploy-date" content="2026-12-08T21:18:00.000Z" />
 <!-- END GENERATED:DEPLOY -->
   <link rel="stylesheet" href="style.css" />
 </head>
@@ -154,15 +154,40 @@
         </label>
       </section>
 
-      <section class="card">
+      <section class="card" id="model-card">
         <h2><span class="step">2</span>Model</h2>
+        <div class="segmented wide" id="priority" role="group" aria-label="What matters most">
+          <button type="button" data-priority="quality">Best result</button>
+          <button type="button" data-priority="balanced">Best value</button>
+          <button type="button" data-priority="cost">Lowest cost</button>
+        </div>
+        <p class="hint guide-task" id="guide-task"></p>
         <div class="models" id="models" role="radiogroup" aria-label="Recommended models"></div>
+        <button id="compare-models-button" class="button ghost small compare-models" type="button">Compare every model: scores, prices, sizes</button>
         <details class="all-models" id="all-models">
           <summary>Choose any other image model</summary>
           <input id="model-search" type="search" placeholder="Search models" aria-label="Search models" autocomplete="off" />
           <select id="model-select" size="7" aria-label="All image models"></select>
           <p class="hint" id="catalogue-note">Loading the model list from OpenRouter…</p>
         </details>
+      </section>
+
+      <section class="card" id="classic-card" hidden>
+        <h2><span class="step">2</span>Size</h2>
+        <p class="card-lead">Classic upscaling adds pixels with Lanczos resampling, the method photo editors use. It runs in this browser: free, private and repeatable. It invents no detail, so it will not fix blur.</p>
+        <label class="field-label" id="factor-label">Enlarge by</label>
+        <div class="segmented wide" role="group" aria-labelledby="factor-label">
+          <button type="button" data-factor="2">2×</button>
+          <button type="button" data-factor="3">3×</button>
+          <button type="button" data-factor="4">4×</button>
+        </div>
+        <label class="field-label" id="sharpen-label">Sharpen</label>
+        <div class="segmented wide" role="group" aria-labelledby="sharpen-label">
+          <button type="button" data-sharpen="off">Off</button>
+          <button type="button" data-sharpen="light">Light</button>
+          <button type="button" data-sharpen="strong">Strong</button>
+        </div>
+        <div class="export-summary" id="classic-summary"></div>
       </section>
 
       <div id="error" class="error" role="alert" hidden></div>
@@ -178,7 +203,7 @@
         <p class="hint card-lead">The button above the photo saves the full-quality file in one click. Use these options to resize it for paper or change the format.</p>
         <p class="field-label">Size</p>
         <div class="segmented wide" role="group" aria-label="Size">
-          <button type="button" data-size="original">AI pixels</button>
+          <button type="button" data-size="original">Result pixels</button>
           <button type="button" data-size="print">Print size</button>
         </div>
 
@@ -233,6 +258,43 @@
     </p>
     <p><a href="../">All web projects</a></p>
   </footer>
+
+  <dialog id="guide-dialog" class="dialog guide-dialog" aria-labelledby="guide-title">
+    <div class="guide-head">
+      <div>
+        <h2 id="guide-title">Compare models</h2>
+        <p class="dialog-lead" id="guide-lead"></p>
+      </div>
+      <button id="guide-close" class="button ghost small" type="button">Close</button>
+    </div>
+    <div class="guide-controls">
+      <div class="segmented" id="guide-priority" role="group" aria-label="What matters most">
+        <button type="button" data-priority="quality">Best result</button>
+        <button type="button" data-priority="balanced">Best value</button>
+        <button type="button" data-priority="cost">Lowest cost</button>
+      </div>
+      <input id="guide-search" type="search" placeholder="Search models" aria-label="Search models" autocomplete="off" />
+    </div>
+    <div class="guide-scroll">
+      <table class="guide-table">
+        <thead>
+          <tr>
+            <th scope="col"><button type="button" data-sort="name">Model</button></th>
+            <th scope="col"><button type="button" data-sort="score">Editing score</button></th>
+            <th scope="col"><button type="button" data-sort="price">Price per photo</button></th>
+            <th scope="col"><button type="button" data-sort="size">Largest size</button></th>
+            <th scope="col"><button type="button" data-sort="date">Released</button></th>
+            <th scope="col"><span class="visually-hidden">Choose</span></th>
+          </tr>
+        </thead>
+        <tbody id="guide-body"></tbody>
+      </table>
+    </div>
+    <details class="guide-help">
+      <summary>How to read this table</summary>
+      <p class="hint guide-source" id="guide-source"></p>
+    </details>
+  </dialog>
 
   <dialog id="key-dialog" class="dialog" aria-labelledby="key-title">
     <form method="dialog" id="key-form">

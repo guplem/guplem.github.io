@@ -9,7 +9,6 @@ import {
   bestResolution,
   nearestAspectRatio,
   readImageCatalogue,
-  recommendedEntries,
   resolutionValue,
   supportsTransparency,
 } from "./models.js";
@@ -55,6 +54,12 @@ describe("readImageCatalogue", () => {
     expect(catalogue[1].resolutions).toEqual([]);
   });
 
+  test("reads when OpenRouter added the model, as a date", () => {
+    const [pro, gpt] = readImageCatalogue({ data: [{ ...PRO, created: 1781754054 }, GPT] });
+    expect(pro.created).toBe("2026-06-18");
+    expect(gpt.created).toBe(null);
+  });
+
   test("sorts by name and skips batch variants", () => {
     const batch = { ...PRO, id: "google/gemini-3-pro-image:batch", name: "AAA batch" };
     const catalogue = readImageCatalogue({ data: [PRO, GPT, batch] });
@@ -79,14 +84,6 @@ describe("the recommended models", () => {
       expect(pick.why.length).toBeLessThan(60);
       expect(FALLBACK_CATALOGUE.some((model) => model.id === pick.id)).toBe(true);
     }
-  });
-
-  test("recommendedEntries keeps the order and drops a model the catalogue no longer has", () => {
-    const entries = recommendedEntries([GPT, PRO].map((row) => readImageCatalogue({ data: [row] })[0]));
-    expect(entries.map((entry) => entry.model.id)).toEqual(
-      RECOMMENDED_MODELS.map((pick) => pick.id).filter((id) => id === PRO.id || id === GPT.id),
-    );
-    expect(entries[0].why.length).toBeGreaterThan(0);
   });
 });
 
@@ -183,10 +180,5 @@ describe("transparency", () => {
   test("the photo recommendations are models that cannot cut out, so the lists stay apart", () => {
     const cutoutIds = new Set(CUTOUT_MODELS.map((pick) => pick.id));
     for (const pick of RECOMMENDED_MODELS) expect(cutoutIds.has(pick.id)).toBe(false);
-  });
-
-  test("recommendedEntries gives the list for the task", () => {
-    const entries = recommendedEntries(FALLBACK_CATALOGUE, "cutout");
-    expect(entries.map((entry) => entry.model.id)).toEqual(CUTOUT_MODELS.map((pick) => pick.id));
   });
 });

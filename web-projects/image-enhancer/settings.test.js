@@ -76,3 +76,30 @@ describe("the cut-out model is a choice of its own", () => {
     expect(normalisePrefs({ cutoutModel: " " }).cutoutModel).toBe(DEFAULT_CUTOUT_MODEL);
   });
 });
+
+describe("the model guide and the classic upscale choices", () => {
+  test("default to the best-value pick, followed until the reader picks a model", () => {
+    expect(DEFAULT_PREFS.priority).toBe("balanced");
+    expect(DEFAULT_PREFS.autoModel).toBe(true);
+    expect(DEFAULT_PREFS.autoCutoutModel).toBe(true);
+  });
+
+  test("the cut-out follows the guide on its own: picking a photo model leaves it alone", () => {
+    const prefs = normalisePrefs({ autoModel: false });
+    expect(prefs.autoModel).toBe(false);
+    expect(prefs.autoCutoutModel).toBe(true);
+    expect(normalisePrefs({ autoCutoutModel: false }).autoCutoutModel).toBe(false);
+  });
+
+  test("default to a 2x upscale with light sharpening", () => {
+    expect(DEFAULT_PREFS.classicFactor).toBe(2);
+    expect(DEFAULT_PREFS.classicSharpen).toBe("light");
+  });
+
+  test("keep good values and drop bad ones", () => {
+    const good = normalisePrefs({ priority: "cost", autoModel: false, classicFactor: 4, classicSharpen: "off" });
+    expect([good.priority, good.autoModel, good.classicFactor, good.classicSharpen]).toEqual(["cost", false, 4, "off"]);
+    const bad = normalisePrefs({ priority: "free", autoModel: "no", classicFactor: 7, classicSharpen: "max" });
+    expect([bad.priority, bad.autoModel, bad.classicFactor, bad.classicSharpen]).toEqual(["balanced", true, 2, "light"]);
+  });
+});

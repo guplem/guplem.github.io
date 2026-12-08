@@ -74,3 +74,32 @@ describe("the remove-background preset", () => {
     expect(prompt).toContain("Additional instructions: Keep the dog's leash");
   });
 });
+
+describe("the classic upscale preset", () => {
+  test("runs in this browser, with no model and no prompt", () => {
+    const classic = presetById("classic");
+    expect(classic.id).toBe("classic");
+    expect(classic.local).toBe(true);
+    expect(classic.prompt).toBe("");
+  });
+
+  test("it is the only local preset", () => {
+    expect(PRESETS.filter((preset) => preset.local).map((preset) => preset.id)).toEqual(["classic"]);
+  });
+});
+
+describe("the task each preset asks the model guide about", () => {
+  test("upscaling presets need 4K, the cut-out needs transparency, the rest are edits", () => {
+    expect(presetById("enhance").guideTask).toBe("upscale");
+    expect(presetById("print").guideTask).toBe("upscale");
+    expect(presetById("cutout").guideTask).toBe("cutout");
+    for (const id of ["lighting", "restore", "denoise", "custom"]) expect(presetById(id).guideTask).toBe("edit");
+  });
+
+  test("every model preset names a task, and the local one names none", () => {
+    for (const preset of PRESETS) {
+      if (preset.local) expect(preset.guideTask).toBeUndefined();
+      else expect(["upscale", "edit", "cutout"]).toContain(preset.guideTask);
+    }
+  });
+});

@@ -24,10 +24,13 @@ import {
   bestResolution,
   nearestAspectRatio,
   readImageCatalogue,
-  recommendedEntries,
+  resolutionValue,
   supportsTransparency,
 } from "./models.js";
-import { checkKey, enhanceImage, listImageModels } from "./openRouterClient.js";
+import { BENCHMARK, costFor, editScore, recommend } from "./modelGuide.js";
+import { checkKey, enhanceImage, listImageModels, modelPricing } from "./openRouterClient.js";
+import { estimateCost, readEndpointPricing } from "./pricing.js";
+import { classicPlan } from "./resample.js";
 import { PRESETS, buildPrompt, presetById } from "./presets.js";
 import { PAPER_SIZES, exportPlan, printDimensions, stretchVerdict } from "./printSize.js";
 import {
@@ -54,6 +57,8 @@ const state = {
   view: "before",
   running: null,
   timer: null,
+  prices: new Map(), // model id -> price rows from OpenRouter; [] when they could not be read
+  picks: [], // the model guide's ranking for the current task and priority
 };
 
 // ---------- Small helpers ----------
@@ -118,7 +123,15 @@ const currentResult = () => state.results[state.current] ?? null;
 /** Removing a background needs a model that returns transparency, so that task keeps its own model choice. */
 const cutoutTask = () => state.prefs.preset === "cutout";
 const modelField = () => (cutoutTask() ? "cutoutModel" : "model");
+/** Whether this task's model still follows the guide's top pick. */
+const autoField = () => (cutoutTask() ? "autoCutoutModel" : "autoModel");
+/** The classic upscale runs here, in the browser, with no model. */
+const classicTask = () => Boolean(presetById(state.prefs.preset).local);
+/** What the model guide ranks for: "upscale", "edit" or "cutout". */
+const guideTask = () => presetById(state.prefs.preset).guideTask ?? "edit";
 const currentModel = () => {
+  // Until the reader picks a model, the model is the guide's top pick.
+  if (state.prefs[autoField()] && state.picks.length > 0) return state.picks[0].model;
   const id = state.prefs[modelField()];
   return (
     state.catalogue.find((model) => model.id === id) ?? {
@@ -133,6 +146,66 @@ const currentModel = () => {
     }
   );
 };
+
+// ---------- Prices and the model guide ----------
+
+/** Megapixels of the photo as it is sent (after the upload shrink). */
+function sentMegapixels() {
+  if (!state.source) return 1;
+  const scale = uploadScale(state.source.width, state.source.height);
+  return (state.source.width * scale * state.source.height * scale) / 1_000_000;
+}
+
+/** What one run with this model costs: OpenRouter's price, else the benchmark's. */
+function costOf(model) {
+  const rows = state.prices.get(model.id);
+  const estimate = rows
+    ? estimateCost(model.id, rows, {
+        resolution: bestResolution(model),
+        quality: bestQuality(model),
+        // A model with no resolution option answers near the photo's own size.
+        outputMegapixels: (model.resolutions ?? []).length ? null : Math.min(4, sentMegapixels()),
+        inputMegapixels: sentMegapixels(),
+      })
+    : null;
+  return costFor(model.id, estimate);
+}
+
+function formatCost(cost) {
+  if (cost.usd === null) return "price not listed";
+  const digits = cost.usd < 0.1 ? 3 : 2;
+  return `${cost.approximate ? "≈ " : ""}$${cost.usd.toFixed(digits)}`;
+}
+
+const formatMonth = (yearMonth) => {
+  if (!yearMonth) return "";
+  const [year, month] = yearMonth.split("-").map(Number);
+  return new Date(Date.UTC(year, month - 1, 1)).toLocaleDateString("en", { month: "short", year: "numeric", timeZone: "UTC" });
+};
+
+/** Rank the catalogue again for the current task, priority, photo and prices. */
+function refreshPicks() {
+  const costs = {};
+  for (const model of state.catalogue) costs[model.id] = costOf(model);
+  state.picks = recommend(state.catalogue, { task: guideTask(), priority: state.prefs.priority, costs });
+}
+
+/** Reads every model's prices, six at a time. They need no key. */
+async function loadPrices() {
+  const queue = state.catalogue.map((model) => model.id).filter((id) => !state.prices.has(id));
+  const worker = async () => {
+    while (queue.length > 0) {
+      const id = queue.shift();
+      const answer = await modelPricing(id);
+      state.prices.set(id, answer.ok ? readEndpointPricing(answer.data) : []);
+    }
+  };
+  await Promise.all(Array.from({ length: 6 }, worker));
+  refreshPicks();
+  renderModels();
+  updateEnhanceState();
+  if (element("guide-dialog").open) renderGuide();
+}
 
 // ---------- The key ----------
 
@@ -229,7 +302,10 @@ function syncPresets() {
       ? "For example: keep only the person on the left, keep the dog's leash"
       : "For example: warmer tones, keep the background soft";
   // The cut-out always sends its own rules, so the switch would do nothing there.
-  element("faithful-toggle").hidden = cutoutTask();
+  element("faithful-toggle").hidden = cutoutTask() || classicTask();
+  // The classic upscale reads no words.
+  element("instructions-label").hidden = classicTask();
+  element("instructions").hidden = classicTask();
 }
 
 function choosePreset(id) {
@@ -239,13 +315,22 @@ function choosePreset(id) {
   if (preset.exportMode === "fit" && state.prefs.exportMode === "original") state.prefs.exportMode = "fit";
   persist();
   syncPresets();
+  refreshPicks();
   renderModels();
   renderExport();
   updateEnhanceState();
   if (preset.id === "custom") element("instructions").focus();
 }
 
-function modelCard(model, why) {
+/** One line of facts for a model: its editing score, its price and its release month. */
+function modelStats(model) {
+  const score = editScore(model.id);
+  const parts = [score ? `Score ${score.elo}` : "Not scored yet", formatCost(costOf(model))];
+  if (score) parts.push(formatMonth(score.released));
+  return parts.join(" · ");
+}
+
+function modelCard(model, pick) {
   const { provider, name } = splitName(model);
   const button = document.createElement("button");
   button.type = "button";
@@ -256,10 +341,12 @@ function modelCard(model, why) {
   button.innerHTML = `
     <span class="option-provider"></span>
     <span class="option-row"><span class="option-title"></span><span class="badge" hidden></span></span>
-    <span class="option-sub"></span>`;
+    <span class="option-sub"></span>
+    <span class="option-stats"></span>`;
   button.querySelector(".option-provider").textContent = provider;
   button.querySelector(".option-title").textContent = name;
-  button.querySelector(".option-sub").textContent = why;
+  button.querySelector(".option-sub").textContent = pick ? pick.reason : "Your choice";
+  button.querySelector(".option-stats").textContent = modelStats(model);
   if (best) {
     const badge = button.querySelector(".badge");
     badge.hidden = false;
@@ -269,11 +356,29 @@ function modelCard(model, why) {
   return button;
 }
 
+const TASK_NOTES = {
+  upscale: "Upscaling suggests only models that return 4K.",
+  edit: "Ranked by blind-vote editing scores and OpenRouter prices.",
+  cutout: "Only models that return a real transparent background.",
+};
+
 function renderModels() {
-  const entries = recommendedEntries(state.catalogue, state.prefs.preset);
-  const cards = entries.map((entry) => modelCard(entry.model, entry.why));
-  if (!entries.some((entry) => entry.model.id === currentModel().id)) {
-    cards.unshift(modelCard(currentModel(), "Your choice"));
+  const classic = classicTask();
+  element("model-card").hidden = classic;
+  element("classic-card").hidden = !classic;
+  if (classic) {
+    renderClassic();
+    return;
+  }
+  for (const button of element("priority").children) {
+    button.setAttribute("aria-pressed", String(button.dataset.priority === state.prefs.priority));
+  }
+  element("guide-task").textContent = state.prefs[autoField()]
+    ? TASK_NOTES[guideTask()]
+    : "You picked a model. Press a priority to let the guide choose again.";
+  const cards = state.picks.map((pick) => modelCard(pick.model, pick));
+  if (!state.picks.some((pick) => pick.model.id === currentModel().id)) {
+    cards.unshift(modelCard(currentModel(), null));
   }
   element("models").replaceChildren(...cards);
   syncModels();
@@ -322,8 +427,20 @@ function renderModelSelect() {
       : `${count} models on OpenRouter take a photo as input. A badge shows the largest size a model returns.`;
 }
 
+function choosePriority(id) {
+  state.prefs.priority = id;
+  // Choosing a priority hands the choice of model back to the guide.
+  state.prefs[autoField()] = true;
+  persist();
+  refreshPicks();
+  renderModels();
+  updateEnhanceState();
+  if (element("guide-dialog").open) renderGuide();
+}
+
 function chooseModel(id) {
   state.prefs[modelField()] = id;
+  state.prefs[autoField()] = false;
   persist();
   renderModels();
   updateEnhanceState();
@@ -335,8 +452,10 @@ async function loadCatalogue() {
     state.catalogue = readImageCatalogue(result.data);
     state.catalogueLive = state.catalogue !== FALLBACK_CATALOGUE;
   }
+  refreshPicks();
   renderModels();
   updateEnhanceState();
+  loadPrices();
 }
 
 // ---------- The photo ----------
@@ -383,6 +502,8 @@ function setSource(source) {
   showError("");
   element("dropzone").hidden = true;
   element("viewer").hidden = false;
+  refreshPicks();
+  renderModels();
   renderViewer();
   updateEnhanceState();
 }
@@ -449,7 +570,8 @@ function renderFacts() {
     rows.push(["Result", `${formatPixels(result.width, result.height)} (${factor.toFixed(1)}×) · ${formatPrint(result.width, result.height, dpi)} at ${dpi} DPI`]);
     const { name } = splitName(result.model);
     const extra = [name, formatSeconds(result.elapsedMs)];
-    if (result.costUsd !== null) extra.push(`$${result.costUsd.toFixed(3)}`);
+    if (result.preset === "classic") extra.push("free, in this browser");
+    else if (result.costUsd !== null) extra.push(`$${result.costUsd.toFixed(3)}`);
     rows.push(["Made with", extra.join(" · ")]);
     if (result.cutout === "photo") rows.push(["Cut-out", "your original pixels, inside the model's outline"]);
     if (result.cutout === "model") rows.push(["Cut-out", "drawn by the model, which changed the subject a little"]);
@@ -510,23 +632,37 @@ function updateEnhanceState() {
   const best = bestResolution(model);
   if (state.running) return;
   button.disabled = !state.source;
-  element("enhance-label").textContent = currentResult() ? "Enhance again" : "Enhance";
+  element("enhance-label").textContent = enhanceLabel(false);
   if (!state.source) note.textContent = "Add a photo to start.";
+  else if (classicTask()) note.textContent = "Runs in this browser. Free, and the photo stays here.";
   else if (!state.apiKey) note.textContent = "You will be asked for your OpenRouter key first.";
-  else note.textContent = `${splitName(model).name}${best ? ` at ${best}` : ""}. Uses your OpenRouter credit.`;
+  else {
+    const cost = costOf(model);
+    const price = cost.usd === null ? "" : ` · ${formatCost(cost)} a run`;
+    note.textContent = `${splitName(model).name}${best ? ` at ${best}` : ""}${price}. Uses your OpenRouter credit.`;
+  }
+}
+
+function enhanceLabel(working) {
+  const verb = classicTask() ? "Upscale" : "Enhance";
+  if (working) return classicTask() ? "Upscaling…" : "Enhancing…";
+  return currentResult() ? `${verb} again` : verb;
 }
 
 function setWorking(on, modelName = "") {
   element("working").hidden = !on;
   element("enhance-button").disabled = on || !state.source;
-  element("enhance-label").textContent = on ? "Enhancing…" : currentResult() ? "Enhance again" : "Enhance";
+  element("enhance-label").textContent = enhanceLabel(on);
   clearInterval(state.timer);
   if (on) {
     const started = performance.now();
-    element("working-title").textContent = `Enhancing with ${modelName}`;
+    const local = classicTask();
+    element("working-title").textContent = local ? "Upscaling in this browser" : `Enhancing with ${modelName}`;
     const tick = () => {
       const seconds = Math.round((performance.now() - started) / 1000);
-      element("working-sub").textContent = `${seconds} s · large images can take a minute or two`;
+      element("working-sub").textContent = local
+        ? `${seconds} s · a large picture takes a few seconds`
+        : `${seconds} s · large images can take a minute or two`;
     };
     tick();
     state.timer = setInterval(tick, 1000);
@@ -536,6 +672,10 @@ function setWorking(on, modelName = "") {
 async function runEnhance() {
   if (!state.source || state.running) return;
   showError("");
+  if (classicTask()) {
+    await runClassic();
+    return;
+  }
   if (!state.apiKey) {
     openKeyDialog("Add your OpenRouter key to enhance the photo. It stays in this browser.");
     return;
@@ -614,6 +754,272 @@ async function runEnhance() {
   element("compare").style.setProperty("--pos", "50%");
   renderViewer();
   updateEnhanceState();
+}
+
+// ---------- Classic upscale ----------
+
+/** The model a classic result names, so the facts and history read like the others. */
+const CLASSIC_MODEL = {
+  id: "classic/lanczos",
+  name: "Classic: Lanczos upscale",
+  description: "",
+  resolutions: [],
+  aspectRatios: [],
+  qualities: [],
+  backgrounds: [],
+  outputFormats: [],
+};
+
+function renderClassic() {
+  for (const button of document.querySelectorAll("[data-factor]")) {
+    button.setAttribute("aria-pressed", String(Number(button.dataset.factor) === state.prefs.classicFactor));
+  }
+  for (const button of document.querySelectorAll("[data-sharpen]")) {
+    button.setAttribute("aria-pressed", String(button.dataset.sharpen === state.prefs.classicSharpen));
+  }
+  const box = element("classic-summary");
+  const source = state.source;
+  if (!source) {
+    box.textContent = "Add a photo to see the size it will have.";
+    return;
+  }
+  const plan = classicPlan(source.width, source.height, state.prefs.classicFactor);
+  const dpi = state.prefs.dpi;
+  box.innerHTML = "<strong></strong><span></span>";
+  box.querySelector("strong").textContent = formatPixels(plan.width, plan.height);
+  box.querySelector("span").textContent = plan.capped
+    ? `${plan.factor}×, the largest this page makes (36 megapixels) · ${formatPrint(plan.width, plan.height, dpi)} at ${dpi} DPI`
+    : `${formatPrint(plan.width, plan.height, dpi)} at ${dpi} DPI`;
+}
+
+function setupClassicControls() {
+  for (const button of document.querySelectorAll("[data-factor]")) {
+    button.addEventListener("click", () => {
+      state.prefs.classicFactor = Number(button.dataset.factor);
+      persist();
+      renderClassic();
+    });
+  }
+  for (const button of document.querySelectorAll("[data-sharpen]")) {
+    button.addEventListener("click", () => {
+      state.prefs.classicSharpen = button.dataset.sharpen;
+      persist();
+      renderClassic();
+    });
+  }
+}
+
+/** Sends the photo's pixels to the worker and waits for the upscaled ones. */
+function upscaleInWorker(pixels, width, height, signal) {
+  return new Promise((resolve) => {
+    const worker = new Worker(new URL("./resampleWorker.js", import.meta.url), { type: "module" });
+    const finish = (answer) => {
+      worker.terminate();
+      resolve(answer);
+    };
+    signal.addEventListener("abort", () => finish({ ok: false, message: "cancelled" }));
+    worker.onmessage = (event) => finish(event.data);
+    worker.onerror = () => finish({ ok: false, message: "The upscale stopped. The picture may be too large for this browser." });
+    const buffer = pixels.buffer;
+    worker.postMessage(
+      { buffer, width, height, factor: state.prefs.classicFactor, sharpen: state.prefs.classicSharpen },
+      [buffer],
+    );
+  });
+}
+
+async function runClassic() {
+  const source = state.source;
+  const controller = new AbortController();
+  state.running = controller;
+  setWorking(true);
+  const started = performance.now();
+  // Let the busy card paint before the pixels are read.
+  await new Promise((resolve) => requestAnimationFrame(() => setTimeout(resolve, 0)));
+  let answer;
+  let opaque = true;
+  try {
+    const img = await loadImage(source.src);
+    const width = img.naturalWidth;
+    const height = img.naturalHeight;
+    const pixels = pixelsAt(img, width, height);
+    for (let index = 3; index < pixels.length; index += 4) {
+      if (pixels[index] < 255) {
+        opaque = false;
+        break;
+      }
+    }
+    answer = await upscaleInWorker(pixels, width, height, controller.signal);
+  } catch {
+    answer = { ok: false, message: "This browser could not read the photo's pixels." };
+  }
+  state.running = null;
+  setWorking(false);
+  if (!answer.ok) {
+    if (answer.message !== "cancelled") showError(answer.message);
+    updateEnhanceState();
+    return;
+  }
+  const canvas = document.createElement("canvas");
+  canvas.width = answer.width;
+  canvas.height = answer.height;
+  canvas.getContext("2d").putImageData(new ImageData(new Uint8ClampedArray(answer.buffer), answer.width, answer.height), 0, 0);
+  // A photo stays JPEG at a high quality; a picture with transparency stays PNG.
+  const src = opaque ? canvas.toDataURL("image/jpeg", 0.95) : canvas.toDataURL("image/png");
+  if (src.length < 100) {
+    showError("This browser cannot hold a picture this large. Try a smaller factor.");
+    updateEnhanceState();
+    return;
+  }
+  if (!opaque) {
+    state.prefs.format = "png";
+    persist();
+  }
+  state.results.push({
+    id: state.results.length + 1,
+    src,
+    width: answer.width,
+    height: answer.height,
+    cutout: null,
+    model: CLASSIC_MODEL,
+    preset: "classic",
+    costUsd: 0,
+    elapsedMs: Math.round(performance.now() - started),
+    source,
+  });
+  state.current = state.results.length - 1;
+  state.view = "compare";
+  element("compare-range").value = "50";
+  element("compare").style.setProperty("--pos", "50%");
+  renderViewer();
+  updateEnhanceState();
+}
+
+// ---------- The model guide dialog ----------
+
+const guide = { sort: "rank", descending: false };
+
+function guideRows() {
+  const task = guideTask();
+  const query = element("guide-search").value.trim().toLowerCase();
+  const pickRank = new Map(state.picks.map((pick, index) => [pick.model.id, index + 1]));
+  const rows = state.catalogue
+    .filter((model) => task !== "cutout" || supportsTransparency(model))
+    .filter((model) => !query || `${model.name} ${model.id}`.toLowerCase().includes(query))
+    .map((model) => {
+      const score = editScore(model.id);
+      const cost = costOf(model);
+      return {
+        model,
+        score: score?.elo ?? null,
+        released: score?.released ?? null,
+        cost,
+        size: resolutionValue(bestResolution(model) ?? ""),
+        pick: pickRank.get(model.id) ?? null,
+      };
+    });
+  const value = {
+    rank: (row) => row.pick ?? 100 + (2000 - (row.score ?? 0)) / 10000,
+    name: (row) => row.model.name,
+    score: (row) => -(row.score ?? -1),
+    price: (row) => row.cost.usd ?? Infinity,
+    size: (row) => -row.size,
+    date: (row) => -(row.released ? Number(row.released.replace("-", "")) : 0),
+  }[guide.sort];
+  rows.sort((a, b) => {
+    const x = value(a);
+    const y = value(b);
+    const order = typeof x === "string" ? x.localeCompare(y) : x - y;
+    return guide.descending ? -order : order;
+  });
+  return rows;
+}
+
+function renderGuide() {
+  const task = guideTask();
+  const label = presetById(state.prefs.preset).label;
+  element("guide-lead").textContent = `For “${label}”. ${TASK_NOTES[task]} The suggested models are marked; the one in use is highlighted.`;
+  for (const button of element("guide-priority").children) {
+    button.setAttribute("aria-pressed", String(button.dataset.priority === state.prefs.priority));
+  }
+  for (const button of document.querySelectorAll(".guide-table [data-sort]")) {
+    button.setAttribute("aria-sort", button.dataset.sort === guide.sort ? (guide.descending ? "descending" : "ascending") : "none");
+  }
+  const current = currentModel().id;
+  const fourK = task === "upscale";
+  element("guide-body").replaceChildren(
+    ...guideRows().map((row) => {
+      const tr = document.createElement("tr");
+      if (row.model.id === current) tr.className = "current";
+      const { provider, name } = splitName(row.model);
+      tr.innerHTML = `
+        <td><span class="guide-name"></span><span class="guide-provider"></span></td>
+        <td class="num"></td>
+        <td class="num"></td>
+        <td></td>
+        <td></td>
+        <td><button type="button" class="button ghost small">Use</button></td>`;
+      const cells = tr.children;
+      cells[0].querySelector(".guide-name").textContent = name;
+      cells[0].querySelector(".guide-provider").textContent = row.pick ? `${provider} · suggested #${row.pick}` : provider;
+      cells[1].textContent = row.score === null ? "–" : String(row.score);
+      cells[2].textContent = row.cost.usd === null ? "–" : `${formatCost(row.cost)}${row.cost.source === "benchmark" ? " †" : ""}`;
+      const size = bestResolution(row.model);
+      cells[3].textContent = size ?? "model's own";
+      if (fourK && row.size < 4) cells[3].classList.add("muted");
+      cells[4].textContent = row.released ? formatMonth(row.released) : (row.model.created ?? "–").slice(0, 7);
+      const use = cells[5].querySelector("button");
+      use.disabled = row.model.id === current;
+      use.textContent = row.model.id === current ? "In use" : "Use";
+      use.addEventListener("click", () => {
+        chooseModel(row.model.id);
+        renderGuide();
+      });
+      return tr;
+    }),
+  );
+  element("guide-source").innerHTML = "";
+  const source = element("guide-source");
+  const link = document.createElement("a");
+  link.href = BENCHMARK.url;
+  link.target = "_blank";
+  link.rel = "noopener noreferrer";
+  link.textContent = BENCHMARK.name;
+  source.append(
+    "Editing score: Elo from blind votes between two edits of the same photo, on the ",
+    link,
+    ` (${BENCHMARK.version}, read on ${BENCHMARK.readOn}). 100 points apart means the higher model wins about 64% of the votes. ` +
+      "It measures photo editing in general, so treat it as a ranking, not a promise. “–” means it has not measured the model. " +
+      "Price: one run at the size this page asks for, from OpenRouter's price list. ≈ marks an estimate. " +
+      "† is the benchmark's own price for one image at the model's default size, shown where OpenRouter prices the model per token; a larger image costs more. " +
+      "Released: the month the benchmark lists, or else the day OpenRouter added the model.",
+  );
+}
+
+function setupGuide() {
+  const dialog = element("guide-dialog");
+  element("compare-models-button").addEventListener("click", () => {
+    renderGuide();
+    dialog.showModal();
+  });
+  element("guide-close").addEventListener("click", () => dialog.close());
+  dialog.addEventListener("click", (event) => {
+    if (event.target === dialog) dialog.close();
+  });
+  element("guide-search").addEventListener("input", renderGuide);
+  for (const button of document.querySelectorAll(".guide-table [data-sort]")) {
+    button.addEventListener("click", () => {
+      if (guide.sort === button.dataset.sort) guide.descending = !guide.descending;
+      else {
+        guide.sort = button.dataset.sort;
+        guide.descending = false;
+      }
+      renderGuide();
+    });
+  }
+  for (const box of [element("priority"), element("guide-priority")]) {
+    for (const button of box.children) button.addEventListener("click", () => choosePriority(button.dataset.priority));
+  }
 }
 
 // ---------- Background removal ----------
@@ -777,13 +1183,15 @@ function renderExport() {
     note.dataset.verdict = verdict;
     note.textContent =
       verdict === "good"
-        ? "✓ Sharp: the AI result has enough pixels for this size."
+        ? "✓ Sharp: the result has enough pixels for this size."
         : verdict === "ok"
           ? `✓ Stretched ${plan.scale.toFixed(1)}×: still crisp at arm's length.`
           : `Stretched ${plan.scale.toFixed(1)}×: may look soft up close. Pick a smaller paper or a lower DPI.`;
     children.push(note);
   }
   summary.replaceChildren(...children);
+  // The classic upscale's size line shows the print size at the DPI chosen here.
+  if (classicTask()) renderClassic();
 }
 
 /** Draw the result at the planned size, halving in steps when it shrinks a lot. */
@@ -1097,6 +1505,7 @@ function setupRadioKeys(container) {
 
 function start() {
   renderKeyPill();
+  refreshPicks();
   renderPresets();
   renderModels();
   setupExportControls();
@@ -1104,6 +1513,8 @@ function start() {
   setupDropAndPaste();
   setupKeyDialog();
   setupLightbox();
+  setupClassicControls();
+  setupGuide();
   setupRadioKeys(element("presets"));
   setupRadioKeys(element("models"));
 

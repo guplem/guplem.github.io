@@ -10,6 +10,8 @@ import { projectKey, readJson, removeKey, writeJson } from "../cloud-storage/loc
 import { DEFAULT_CUTOUT_MODEL, DEFAULT_MODEL } from "./models.js";
 import { PAPER_SIZES } from "./printSize.js";
 import { PRESETS } from "./presets.js";
+import { PRIORITIES } from "./modelGuide.js";
+import { SHARPEN_LEVELS } from "./resample.js";
 
 const PROJECT = "image-enhancer";
 
@@ -22,6 +24,7 @@ export const STORAGE_KEYS = {
 export const DPI_CHOICES = [150, 240, 300, 600];
 export const EXPORT_MODES = ["original", "fit", "fill"];
 export const FORMATS = ["jpeg", "png"];
+export const CLASSIC_FACTORS = [2, 3, 4];
 
 export const DEFAULT_PREFS = {
   model: DEFAULT_MODEL,
@@ -34,6 +37,13 @@ export const DEFAULT_PREFS = {
   customHeightCm: 30,
   dpi: 300,
   format: "jpeg",
+  // The model guide: what to optimise for, and whether each task's model follows its top pick.
+  priority: "balanced",
+  autoModel: true,
+  autoCutoutModel: true,
+  // The classic upscale.
+  classicFactor: 2,
+  classicSharpen: "light",
 };
 
 /** The storage a browser gives this page, or null. */
@@ -83,6 +93,11 @@ export function normalisePrefs(raw) {
     customHeightCm: positive(value.customHeightCm, DEFAULT_PREFS.customHeightCm, 500),
     dpi: positive(value.dpi, DEFAULT_PREFS.dpi, 2400),
     format: pick("format", FORMATS),
+    priority: pick("priority", PRIORITIES.map((priority) => priority.id)),
+    autoModel: typeof value.autoModel === "boolean" ? value.autoModel : DEFAULT_PREFS.autoModel,
+    autoCutoutModel: typeof value.autoCutoutModel === "boolean" ? value.autoCutoutModel : DEFAULT_PREFS.autoCutoutModel,
+    classicFactor: pick("classicFactor", CLASSIC_FACTORS),
+    classicSharpen: pick("classicSharpen", Object.keys(SHARPEN_LEVELS)),
   };
 }
 
