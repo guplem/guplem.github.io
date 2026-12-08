@@ -8,7 +8,7 @@ Enhance a photo with an AI image model on OpenRouter: upscale it, fix its lighti
 
 1. Add your OpenRouter key (the button at the top right). It stays in your browser. The classic upscale needs no key.
 2. Drop a photo, paste it, or choose a file.
-3. Pick a task, say what matters most (best result, best value or lowest cost), then press **Enhance**.
+3. Pick a task, say what matters most (best result, best value or lowest cost), then press the main button. It names the task, for example **Remove background**.
 4. Compare before and after, open **Full size** to check the detail, and press **Download full quality**.
 
 ## Features

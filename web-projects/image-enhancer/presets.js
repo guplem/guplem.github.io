@@ -22,6 +22,7 @@ export const CUTOUT_RULES =
 
 /**
  * Each preset: what it does, and the prompt it sends.
+ * `action` names the main button for this task, and `working` replaces it while the task runs.
  * `exportMode` is the download size the preset selects: "original" or "fit" (print).
  * `guideTask` is what the model guide ranks for (modelGuide.js): "upscale" needs
  * a model that reaches 4K. `local` marks the classic upscale, which runs in this
@@ -30,6 +31,8 @@ export const CUTOUT_RULES =
 export const PRESETS = [
   {
     id: "enhance",
+    action: "Enhance",
+    working: "Enhancing…",
     guideTask: "upscale",
     label: "Enhance & upscale",
     summary: "Sharper detail and more pixels, same photo",
@@ -40,6 +43,8 @@ export const PRESETS = [
   },
   {
     id: "lighting",
+    action: "Fix lighting",
+    working: "Fixing the lighting…",
     guideTask: "edit",
     label: "Fix lighting",
     summary: "Balanced exposure, shadows and white balance",
@@ -51,6 +56,8 @@ export const PRESETS = [
   },
   {
     id: "print",
+    action: "Prepare for print",
+    working: "Preparing for print…",
     guideTask: "upscale",
     label: "Print-ready",
     summary: "Maximum resolution, exported at 300 DPI for paper",
@@ -61,6 +68,8 @@ export const PRESETS = [
   },
   {
     id: "classic",
+    action: "Upscale",
+    working: "Upscaling…",
     label: "Classic upscale",
     summary: "No AI: free, private, more pixels only",
     exportMode: "original",
@@ -69,6 +78,8 @@ export const PRESETS = [
   },
   {
     id: "cutout",
+    action: "Remove background",
+    working: "Removing the background…",
     guideTask: "cutout",
     label: "Remove background",
     summary: "Transparent PNG of the main subject",
@@ -82,6 +93,8 @@ export const PRESETS = [
   },
   {
     id: "restore",
+    action: "Restore photo",
+    working: "Restoring…",
     guideTask: "edit",
     label: "Restore old photo",
     summary: "Remove scratches, dust, fading and stains",
@@ -92,6 +105,8 @@ export const PRESETS = [
   },
   {
     id: "denoise",
+    action: "Clean up photo",
+    working: "Cleaning up…",
     guideTask: "edit",
     label: "Clean low-light shot",
     summary: "Remove noise and blur from a dark photo",
@@ -102,6 +117,8 @@ export const PRESETS = [
   },
   {
     id: "custom",
+    action: "Apply edit",
+    working: "Editing…",
     guideTask: "edit",
     label: "Custom",
     summary: "Write your own instruction",

@@ -49,8 +49,8 @@
   <!-- Which pull request published this file. Never hand-edit: written by
        `bun scripts/generateDeployStamp.js` and checked on every pull request. -->
   <!-- BEGIN GENERATED:DEPLOY -->
-  <meta name="deploy-pull-request" content="458" />
-  <meta name="deploy-date" content="2026-12-08T21:18:00.000Z" />
+  <meta name="deploy-pull-request" content="459" />
+  <meta name="deploy-date" content="2026-12-08T21:19:11.000Z" />
 <!-- END GENERATED:DEPLOY -->
   <link rel="stylesheet" href="style.css" />
 </head>
@@ -83,7 +83,7 @@
           <p class="dropzone-title">Drop a photo here</p>
           <p class="dropzone-sub">or paste it with <kbd>Ctrl</kbd>+<kbd>V</kbd></p>
           <button id="choose-button" class="button primary" type="button">Choose a photo</button>
-          <p class="dropzone-note">JPEG, PNG or WebP. The photo is sent only to OpenRouter, and only when you press Enhance.</p>
+          <p class="dropzone-note">JPEG, PNG or WebP. The photo is sent only to OpenRouter, and only when you start an AI task.</p>
         </div>
         <input id="file-input" type="file" accept="image/*" hidden />
       </div>
@@ -124,7 +124,7 @@
             <div id="working" class="working" hidden>
               <div class="working-card" role="status" aria-live="polite">
                 <span class="spinner" aria-hidden="true"></span>
-                <p class="working-title" id="working-title">Enhancing…</p>
+                <p class="working-title" id="working-title">Working…</p>
                 <p class="working-sub" id="working-sub">Large images can take a minute or two.</p>
                 <button id="cancel-button" class="button ghost small" type="button">Cancel</button>
               </div>
@@ -144,7 +144,7 @@
     <aside class="panel" aria-label="Settings">
       <section class="card">
         <h2><span class="step">1</span>What should it do?</h2>
-        <div class="presets" id="presets" role="radiogroup" aria-label="Enhancement"></div>
+        <div class="presets" id="presets" role="radiogroup" aria-label="Task"></div>
         <label class="field-label" for="instructions" id="instructions-label">Extra instructions <span class="optional">optional</span></label>
         <textarea id="instructions" rows="3" placeholder="For example: warmer tones, keep the background soft"></textarea>
         <label class="toggle" id="faithful-toggle">
@@ -238,7 +238,7 @@
         <div class="export-summary" id="export-summary"></div>
 
         <button id="download-button" class="button primary" type="button">Download with these options</button>
-        <button id="reuse-button" class="button ghost" type="button">Enhance this result again</button>
+        <button id="reuse-button" class="button ghost" type="button">Edit this result again</button>
       </section>
     </aside>
   </main>
