@@ -12,7 +12,7 @@ Image Enhancer sends one photo and one instruction to an OpenRouter image model,
 | `openRouterClient.js` | The only file that calls `fetch`, and only `openrouter.ai` |
 | `imageRequest.js` | The Images API body, the reading of its answer, and how much to shrink a photo before it is sent |
 | `models.js` | Reads the image catalogue (with the day OpenRouter added each model), the two fallback lists of defaults, the best resolution and the nearest aspect ratio |
-| `modelGuide.js` | The benchmark table (`EDIT_SCORES`, with its source and the day it was read), the cost to show for a model, and `recommend()`, which ranks the catalogue for a task and a priority |
+| `modelGuide.js` | The benchmark table (`EDIT_SCORES`, with its source and the day it was read), the hand picks (`HAND_PICKS`), the cost to show for a model, and `recommend()`, which ranks the catalogue for a task and a priority |
 | `pricing.js` | Reads a model's price rows and estimates one run: per image, per token (Google's published token counts), or per megapixel |
 | `resample.js` | The classic upscale: Lanczos-3 resizing with alpha weighting, an unsharp mask, and the size plan under 36 megapixels |
 | `resampleWorker.js` | Runs `resample.js` off the main thread; the only worker |
@@ -35,6 +35,7 @@ Image Enhancer sends one photo and one instruction to an OpenRouter image model,
 - **Remove a background only with a model that lists `"transparent"` in its `background` option.** The task keeps its own saved model (`cutoutModel`), and its model list shows only those models. Send `background: "transparent"`, and `output_format: "png"` when the model lists it.
 - **Keep the photo's pixels when the cut-out lines up.** `maskFits` compares the solid part of the cut-out with the photo at a small size. When it fits, the result is the photo at its full size with the model's transparency (`applyMask`). Otherwise the model's own cut-out stays, and the page says that the model changed the subject. See ADR 0002.
 - **Never store a photo or a result.** They are megabytes each (root ADR 0007).
+- **A model with no score can still be suggested, only as a hand pick.** `HAND_PICKS` in `modelGuide.js` holds models tried by hand on a real photo, each with its task, a reason and the day it was tried. A hand pick shows first for "Best result" and after the ranked models otherwise, always labelled "tried by hand". Never estimate a score for it from its price, its name or a sibling model.
 - **Never invent a benchmark score or a price.** A score comes only from the table in `modelGuide.js`, which names its source and the day it was read. A model it lacks shows "Not scored yet". A price comes from OpenRouter's price rows (`pricing.js`); where those cannot be turned into a figure, the benchmark's measured price is shown and marked. See ADR 0003.
 - **An upscale is only suggested with a model that lists 4K.** A model that answers at 1K makes no print larger. Its price is ranked only from OpenRouter's own rows, because the benchmark measured a small image.
 - **Until the reader picks a model, the model is the guide's top pick.** `autoModel` (photo tasks) and `autoCutoutModel` (the cut-out) say so; picking a model clears the flag for that task, and pressing a priority sets it again.

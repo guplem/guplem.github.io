@@ -64,6 +64,21 @@ export const EDIT_SCORES = {
   "black-forest-labs/flux.2-klein-4b": { elo: 939, released: "2026-01", usdPerImage: 0.015 },
 };
 
+/**
+ * Models the benchmark has not scored, tried by hand on a real photo and kept
+ * for one task. A hand pick never gets an invented score: it shows as "tried by
+ * hand", first for the best result and after the ranked models otherwise.
+ * Add one only after a real run gave a result worth recommending.
+ */
+export const HAND_PICKS = [
+  {
+    id: "sourceful/riverflow-v2.6-pro",
+    task: "cutout",
+    reason: "Tried by hand: an excellent, clean cut-out",
+    triedOn: "2026-12-08",
+  },
+];
+
 export const PRIORITIES = [
   { id: "quality", label: "Best result" },
   { id: "balanced", label: "Best value" },
@@ -108,10 +123,23 @@ const ordinal = (n) => (n === 1 ? "" : n === 2 ? "2nd " : n === 3 ? "3rd " : `${
  * An upscale keeps only models that list a 4K resolution: a model that answers
  * at 1K makes no print larger.
  * `costs` maps a model id to the result of costFor. Returns the best picks,
- * each with { model, elo, rank, cost, value, reason }.
+ * each with { model, elo, rank, cost, value, reason }, plus the task's hand picks
+ * (HAND_PICKS) marked `handPicked`, with no score.
  */
 export function recommend(catalogue, { task = "edit", priority = "balanced", costs = {}, limit = 4 } = {}) {
   const ids = new Set(catalogue.map((model) => model.id));
+  const handPicks = HAND_PICKS.filter((pick) => pick.task === task && !editScore(pick.id))
+    .map((pick) => ({ pick, model: catalogue.find((model) => model.id === pick.id) }))
+    .filter((entry) => entry.model)
+    .map(({ pick, model }) => ({
+      model,
+      elo: null,
+      rank: null,
+      cost: costs[model.id] ?? { usd: null, approximate: true, source: null },
+      value: null,
+      handPicked: true,
+      reason: pick.reason,
+    }));
   const eligible = catalogue.filter(
     (model) =>
       editScore(model.id) &&
@@ -119,7 +147,7 @@ export function recommend(catalogue, { task = "edit", priority = "balanced", cos
       (task !== "cutout" || supportsTransparency(model)) &&
       (task !== "upscale" || reachesFourK(model)),
   );
-  if (eligible.length === 0) return [];
+  if (eligible.length === 0) return handPicks.slice(0, limit);
 
   const byScore = [...eligible].sort((a, b) => editScore(b.id).elo - editScore(a.id).elo);
   const rankOf = new Map(byScore.map((model, index) => [model.id, index + 1]));
@@ -139,10 +167,9 @@ export function recommend(catalogue, { task = "edit", priority = "balanced", cos
     return { model, elo, rank: rankOf.get(model.id), cost, value };
   });
 
-  const picks = rows
-    .filter((row) => row.value !== null)
-    .sort((a, b) => b.value - a.value)
-    .slice(0, limit);
+  const ranked = rows.filter((row) => row.value !== null).sort((a, b) => b.value - a.value);
+  const room = Math.max(0, limit - handPicks.length);
+  const picks = ranked.slice(0, room);
 
   for (const row of picks) {
     if (priority === "quality") {
@@ -153,5 +180,6 @@ export function recommend(catalogue, { task = "edit", priority = "balanced", cos
       row.reason = row === picks[0] ? "Best score for its price" : "Good score for its price";
     }
   }
-  return picks;
+  // A hand pick leads the best result, and follows the ranking otherwise.
+  return (priority === "quality" ? [...handPicks, ...picks] : [...picks, ...handPicks]).slice(0, limit);
 }
