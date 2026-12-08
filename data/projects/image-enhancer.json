@@ -1,0 +1,18 @@
+{
+  "$schema": "../schemas/project.schema.json",
+  "types": ["Web"],
+  "date": "2026",
+  "title": "Image Enhancer",
+  "description": [
+    "*Image Enhancer* sends a photo to an **AI image model** with one instruction: upscale it, fix its lighting, restore it, or anything written by hand. A before/after slider and a full-size viewer show the result pixel for pixel.",
+    "I set the bar: one click for the full-quality file, and a **print-ready download** resized to a paper size at 300 DPI, with the DPI written into the file. Bring your own **OpenRouter** key; the page has no server."
+  ],
+  "skills": ["Vibe Coded", "AI Integration", "API Integration", "UI/UX"],
+  "image": "resources/images/projects/imageEnhancer.webp",
+  "imageStretched": true,
+  "imageAlt": "Headline \"Fix the light. Print it at 300 DPI.\" above a before/after slider of a poolside sunset photo: dark and soft on the left, bright and sharp on the right, with an A4 300 DPI size and a Download full quality button",
+  "links": [
+    { "url": "web-projects/image-enhancer/" },
+    { "type": "github", "url": "https://github.com/guplem/guplem.github.io/tree/main/web-projects/image-enhancer" }
+  ]
+}
