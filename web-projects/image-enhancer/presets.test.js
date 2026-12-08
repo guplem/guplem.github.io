@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { FAITHFUL_RULES, PRESETS, buildPrompt, presetById } from "./presets.js";
+import { CUTOUT_RULES, FAITHFUL_RULES, PRESETS, buildPrompt, presetById } from "./presets.js";
 
 describe("PRESETS", () => {
   test("every preset has a unique id, a label and a one-line summary", () => {
@@ -49,5 +49,28 @@ describe("buildPrompt", () => {
 
   test("without the rules a preset prompt is only the preset", () => {
     expect(buildPrompt({ presetId: "restore", extra: "", faithful: false })).toBe(presetById("restore").prompt);
+  });
+});
+
+describe("the remove-background preset", () => {
+  test("asks for a transparent background", () => {
+    expect(presetById("cutout").background).toBe("transparent");
+  });
+
+  test("the other presets ask for no background", () => {
+    for (const preset of PRESETS.filter((item) => item.id !== "cutout")) expect(preset.background).toBeUndefined();
+  });
+
+  test("its prompt names the main subject and transparency", () => {
+    const prompt = buildPrompt({ presetId: "cutout", extra: "", faithful: true });
+    expect(prompt).toMatch(/main subject/i);
+    expect(prompt).toMatch(/transparent/i);
+  });
+
+  test("it uses its own rules, because the general ones forbid removing anything", () => {
+    const prompt = buildPrompt({ presetId: "cutout", extra: "Keep the dog's leash", faithful: true });
+    expect(prompt).toContain(CUTOUT_RULES);
+    expect(prompt).not.toContain(FAITHFUL_RULES);
+    expect(prompt).toContain("Additional instructions: Keep the dog's leash");
   });
 });

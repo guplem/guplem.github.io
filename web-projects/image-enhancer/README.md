@@ -1,6 +1,6 @@
 # Image Enhancer
 
-Enhance a photo with an AI image model on OpenRouter: upscale it, fix its lighting, restore it, or follow your own instruction, then download it at full quality or sized for print at 300 DPI.
+Enhance a photo with an AI image model on OpenRouter: upscale it, fix its lighting, remove its background, restore it, or follow your own instruction, then download it at full quality or sized for print at 300 DPI.
 
 ## Try it
 
@@ -13,7 +13,8 @@ Enhance a photo with an AI image model on OpenRouter: upscale it, fix its lighti
 
 ## Features
 
-- **Six tasks**: enhance and upscale, fix lighting, print-ready, restore an old photo, clean a low-light shot, or a custom instruction. Extra instructions can be added to any task.
+- **Seven tasks**: enhance and upscale, fix lighting, print-ready, remove the background, restore an old photo, clean a low-light shot, or a custom instruction. Extra instructions can be added to any task.
+- **Background removal that finds the subject**: the model keeps the main subject (a person, an animal, a product, with what it holds or wears) and makes the rest transparent. When its cut-out lines up with your photo, the page keeps your own pixels at full resolution and takes only the outline from the model. The task has its own list of models that return real transparency.
 - **Keeps the photo the same photo**: a switch adds rules that tell the model not to add, move or restyle anything.
 - **Recommended models, or any model**: a short hand-picked list, plus every OpenRouter image model that takes a photo as input, searchable. Each model is asked for its largest size (up to 4K) and the aspect ratio nearest the photo.
 - **Full-quality preview**: a before/after slider, and a full-screen viewer with fit or 1:1 pixels, drag to move, and before/after at the same spot.

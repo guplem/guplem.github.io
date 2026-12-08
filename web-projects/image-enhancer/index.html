@@ -6,7 +6,7 @@
   <meta name="color-scheme" content="light dark" />
   <meta name="theme-color" content="#f6f7fb" media="(prefers-color-scheme: light)" />
   <meta name="theme-color" content="#0b0d12" media="(prefers-color-scheme: dark)" />
-  <meta name="description" content="Enhance a photo with AI image models: upscale it for a 300 DPI print, fix bad lighting, restore an old photo, or write your own instruction. Bring your own OpenRouter key." />
+  <meta name="description" content="Enhance a photo with AI image models: upscale it for a 300 DPI print, fix bad lighting, remove the background, restore an old photo, or write your own instruction. Bring your own OpenRouter key." />
   <title>Image Enhancer · Upscale, relight and print-ready photos with AI · Guillem Poy</title>
   <link rel="canonical" href="https://triunitystudios.com/web-projects/image-enhancer/" />
   <!-- Search-engine and link-preview data, from data/projects/. Never hand-edit:
@@ -14,7 +14,7 @@
   <!-- BEGIN GENERATED:WEB-PROJECT-META -->
   <meta property="og:type" content="website" />
   <meta property="og:title" content="Image Enhancer" />
-  <meta property="og:description" content="Image Enhancer sends a photo to an AI image model with one instruction: upscale it, fix its lighting, restore it, or anything written by hand. A before/after slider and a full-size viewer show the result pixel for pixel." />
+  <meta property="og:description" content="Image Enhancer sends a photo to an AI image model with one instruction: upscale it, fix its lighting, remove its background, restore it, or anything written by hand. A before/after slider and a full-size viewer show the result pixel for pixel." />
   <meta property="og:url" content="https://triunitystudios.com/web-projects/image-enhancer/" />
   <meta property="og:image" content="https://triunitystudios.com/resources/images/projects/imageEnhancer.webp" />
   <meta property="og:image:alt" content="Headline &quot;Fix the light. Print it at 300 DPI.&quot; above a before/after slider of a poolside sunset photo: dark and soft on the left, bright and sharp on the right, with an A4 300 DPI size and a Download full quality button" />
@@ -25,7 +25,7 @@
     "@type": "WebApplication",
     "name": "Image Enhancer",
     "url": "https://triunitystudios.com/web-projects/image-enhancer/",
-    "description": "Image Enhancer sends a photo to an AI image model with one instruction: upscale it, fix its lighting, restore it, or anything written by hand. A before/after slider and a full-size viewer show the result pixel for pixel.",
+    "description": "Image Enhancer sends a photo to an AI image model with one instruction: upscale it, fix its lighting, remove its background, restore it, or anything written by hand. A before/after slider and a full-size viewer show the result pixel for pixel.",
     "image": "https://triunitystudios.com/resources/images/projects/imageEnhancer.webp",
     "applicationCategory": "UtilitiesApplication",
     "operatingSystem": "Any",
@@ -147,7 +147,7 @@
         <div class="presets" id="presets" role="radiogroup" aria-label="Enhancement"></div>
         <label class="field-label" for="instructions" id="instructions-label">Extra instructions <span class="optional">optional</span></label>
         <textarea id="instructions" rows="3" placeholder="For example: warmer tones, keep the background soft"></textarea>
-        <label class="toggle">
+        <label class="toggle" id="faithful-toggle">
           <input type="checkbox" id="faithful" checked />
           <span class="toggle-track" aria-hidden="true"></span>
           <span>Keep everything else exactly as it is</span>
@@ -221,7 +221,7 @@
   <footer class="footer">
     <p class="about">
       Image Enhancer sends your photo to an AI image model on OpenRouter with an instruction: upscale it, fix its lighting,
-      restore it, or anything you write. The download can be resized to a paper size at 300 DPI, with the DPI written into the file.
+      remove its background, restore it, or anything you write. The download can be resized to a paper size at 300 DPI, with the DPI written into the file.
     </p>
     <p>Everything runs in your browser. The only server this page talks to is openrouter.ai, with your own key.</p>
     <p id="deploy-line" class="deploy-line"></p>

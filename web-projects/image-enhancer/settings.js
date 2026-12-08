@@ -7,7 +7,7 @@
 // browser, and it is the only file that names `localStorage`.
 
 import { projectKey, readJson, removeKey, writeJson } from "../cloud-storage/localStore.js";
-import { DEFAULT_MODEL } from "./models.js";
+import { DEFAULT_CUTOUT_MODEL, DEFAULT_MODEL } from "./models.js";
 import { PAPER_SIZES } from "./printSize.js";
 import { PRESETS } from "./presets.js";
 
@@ -25,6 +25,7 @@ export const FORMATS = ["jpeg", "png"];
 
 export const DEFAULT_PREFS = {
   model: DEFAULT_MODEL,
+  cutoutModel: DEFAULT_CUTOUT_MODEL,
   preset: PRESETS[0].id,
   faithful: true,
   exportMode: "original",
@@ -70,8 +71,10 @@ const positive = (value, fallback, max) => {
 export function normalisePrefs(raw) {
   const value = raw && typeof raw === "object" ? raw : {};
   const pick = (field, allowed) => (allowed.includes(value[field]) ? value[field] : DEFAULT_PREFS[field]);
+  const text = (field) => (typeof value[field] === "string" && value[field].trim() ? value[field].trim() : DEFAULT_PREFS[field]);
   return {
-    model: typeof value.model === "string" && value.model.trim() ? value.model.trim() : DEFAULT_PREFS.model,
+    model: text("model"),
+    cutoutModel: text("cutoutModel"),
     preset: pick("preset", PRESETS.map((preset) => preset.id)),
     faithful: typeof value.faithful === "boolean" ? value.faithful : DEFAULT_PREFS.faithful,
     exportMode: pick("exportMode", EXPORT_MODES),

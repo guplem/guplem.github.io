@@ -14,6 +14,7 @@
 import { readStamp, renderDeployLine } from "./deployStamp.js";
 import { escapeHtml, say } from "./deployText.js";
 import { withDpi } from "./dpiMetadata.js";
+import { applyMask, maskFits, transparentShare } from "./cutout.js";
 import { explainFailure } from "./errors.js";
 import { dataUrlToBytes, downloadName, extensionFor } from "./files.js";
 import { buildImageRequest, readImageResponse, uploadScale } from "./imageRequest.js";
@@ -24,6 +25,7 @@ import {
   nearestAspectRatio,
   readImageCatalogue,
   recommendedEntries,
+  supportsTransparency,
 } from "./models.js";
 import { checkKey, enhanceImage, listImageModels } from "./openRouterClient.js";
 import { PRESETS, buildPrompt, presetById } from "./presets.js";
@@ -113,15 +115,24 @@ function persist() {
 }
 
 const currentResult = () => state.results[state.current] ?? null;
-const currentModel = () =>
-  state.catalogue.find((model) => model.id === state.prefs.model) ?? {
-    id: state.prefs.model,
-    name: state.prefs.model,
-    description: "",
-    resolutions: [],
-    aspectRatios: [],
-    qualities: [],
-  };
+/** Removing a background needs a model that returns transparency, so that task keeps its own model choice. */
+const cutoutTask = () => state.prefs.preset === "cutout";
+const modelField = () => (cutoutTask() ? "cutoutModel" : "model");
+const currentModel = () => {
+  const id = state.prefs[modelField()];
+  return (
+    state.catalogue.find((model) => model.id === id) ?? {
+      id,
+      name: id,
+      description: "",
+      resolutions: [],
+      aspectRatios: [],
+      qualities: [],
+      backgrounds: cutoutTask() ? ["transparent"] : [],
+      outputFormats: [],
+    }
+  );
+};
 
 // ---------- The key ----------
 
@@ -214,7 +225,11 @@ function syncPresets() {
     : 'Extra instructions <span class="optional">optional</span>';
   element("instructions").placeholder = custom
     ? "For example: make it look like golden hour, remove the person on the left"
-    : "For example: warmer tones, keep the background soft";
+    : cutoutTask()
+      ? "For example: keep only the person on the left, keep the dog's leash"
+      : "For example: warmer tones, keep the background soft";
+  // The cut-out always sends its own rules, so the switch would do nothing there.
+  element("faithful-toggle").hidden = cutoutTask();
 }
 
 function choosePreset(id) {
@@ -224,6 +239,7 @@ function choosePreset(id) {
   if (preset.exportMode === "fit" && state.prefs.exportMode === "original") state.prefs.exportMode = "fit";
   persist();
   syncPresets();
+  renderModels();
   renderExport();
   updateEnhanceState();
   if (preset.id === "custom") element("instructions").focus();
@@ -254,9 +270,9 @@ function modelCard(model, why) {
 }
 
 function renderModels() {
-  const entries = recommendedEntries(state.catalogue);
+  const entries = recommendedEntries(state.catalogue, state.prefs.preset);
   const cards = entries.map((entry) => modelCard(entry.model, entry.why));
-  if (!entries.some((entry) => entry.model.id === state.prefs.model)) {
+  if (!entries.some((entry) => entry.model.id === currentModel().id)) {
     cards.unshift(modelCard(currentModel(), "Your choice"));
   }
   element("models").replaceChildren(...cards);
@@ -266,18 +282,19 @@ function renderModels() {
 
 function syncModels() {
   for (const button of element("models").children) {
-    const checked = button.dataset.model === state.prefs.model;
+    const checked = button.dataset.model === currentModel().id;
     button.setAttribute("aria-checked", String(checked));
     button.tabIndex = checked ? 0 : -1;
   }
-  element("model-select").value = state.prefs.model;
+  element("model-select").value = currentModel().id;
 }
 
 function renderModelSelect() {
   const query = element("model-search").value.trim().toLowerCase();
   const select = element("model-select");
   const groups = new Map();
-  for (const model of state.catalogue) {
+  const usable = cutoutTask() ? state.catalogue.filter(supportsTransparency) : state.catalogue;
+  for (const model of usable) {
     const haystack = `${model.name} ${model.id}`.toLowerCase();
     if (query && !haystack.includes(query)) continue;
     const { provider, name } = splitName(model);
@@ -296,15 +313,17 @@ function renderModelSelect() {
     children.push(group);
   }
   select.replaceChildren(...children);
-  select.value = state.prefs.model;
-  const count = state.catalogue.length;
-  element("catalogue-note").textContent = state.catalogueLive
-    ? `${count} models on OpenRouter take a photo as input. A badge shows the largest size a model returns.`
-    : "Showing a short built-in list: the live list from OpenRouter could not be loaded.";
+  select.value = currentModel().id;
+  const count = usable.length;
+  element("catalogue-note").textContent = !state.catalogueLive
+    ? "Showing a short built-in list: the live list from OpenRouter could not be loaded."
+    : cutoutTask()
+      ? `${count} models on OpenRouter can return a transparent background.`
+      : `${count} models on OpenRouter take a photo as input. A badge shows the largest size a model returns.`;
 }
 
 function chooseModel(id) {
-  state.prefs.model = id;
+  state.prefs[modelField()] = id;
   persist();
   renderModels();
   updateEnhanceState();
@@ -432,6 +451,8 @@ function renderFacts() {
     const extra = [name, formatSeconds(result.elapsedMs)];
     if (result.costUsd !== null) extra.push(`$${result.costUsd.toFixed(3)}`);
     rows.push(["Made with", extra.join(" · ")]);
+    if (result.cutout === "photo") rows.push(["Cut-out", "your original pixels, inside the model's outline"]);
+    if (result.cutout === "model") rows.push(["Cut-out", "drawn by the model, which changed the subject a little"]);
   }
   facts.replaceChildren(
     ...rows.map(([label, value]) => {
@@ -538,6 +559,8 @@ async function runEnhance() {
     resolution: bestResolution(model),
     aspectRatio: nearestAspectRatio(model, source.width, source.height),
     quality: bestQuality(model),
+    background: cutoutTask() ? "transparent" : null,
+    outputFormat: cutoutTask() && (model.outputFormats ?? []).includes("png") ? "png" : null,
   });
   const controller = new AbortController();
   state.running = controller;
@@ -566,11 +589,19 @@ async function runEnhance() {
     updateEnhanceState();
     return;
   }
+  let finished = { src: read.src, width: img.naturalWidth, height: img.naturalHeight, cutout: null };
+  if (cutoutTask()) {
+    finished = await finishCutout(img, read.src, source);
+    // A transparent picture needs PNG: JPEG has no transparency.
+    state.prefs.format = "png";
+    persist();
+  }
   state.results.push({
     id: state.results.length + 1,
-    src: read.src,
-    width: img.naturalWidth,
-    height: img.naturalHeight,
+    src: finished.src,
+    width: finished.width,
+    height: finished.height,
+    cutout: finished.cutout,
     model,
     preset: state.prefs.preset,
     costUsd: read.costUsd,
@@ -583,6 +614,53 @@ async function runEnhance() {
   element("compare").style.setProperty("--pos", "50%");
   renderViewer();
   updateEnhanceState();
+}
+
+// ---------- Background removal ----------
+
+/** The pixels of an image drawn at a size, as an RGBA array. */
+function pixelsAt(img, width, height) {
+  const canvas = document.createElement("canvas");
+  canvas.width = width;
+  canvas.height = height;
+  const context = canvas.getContext("2d", { willReadFrequently: true });
+  context.imageSmoothingQuality = "high";
+  context.drawImage(img, 0, 0, width, height);
+  return context.getImageData(0, 0, width, height).data;
+}
+
+/**
+ * Turn the model's answer into the cut-out to keep. When the model's subject
+ * lines up with the photo, keep the photo's own pixels at full size and take
+ * only the transparency from the model (see `cutout.js`).
+ */
+async function finishCutout(aiImg, aiSrc, source) {
+  const asIs = { src: aiSrc, width: aiImg.naturalWidth, height: aiImg.naturalHeight, cutout: "model" };
+  const width = 160;
+  const height = Math.max(1, Math.round(width * (source.height / source.width)));
+  if (transparentShare(pixelsAt(aiImg, width, height)) < 0.005) {
+    showError("The model returned no transparent background. Try another model from the list.");
+    return { ...asIs, cutout: null };
+  }
+  const sameShape = Math.abs(Math.log((aiImg.naturalWidth / aiImg.naturalHeight) / (source.width / source.height))) < 0.02;
+  let original;
+  try {
+    original = await loadImage(source.src);
+  } catch {
+    return asIs;
+  }
+  if (!sameShape || !maskFits(pixelsAt(original, width, height), pixelsAt(aiImg, width, height)).fits) return asIs;
+
+  const canvas = document.createElement("canvas");
+  canvas.width = source.width;
+  canvas.height = source.height;
+  const context = canvas.getContext("2d");
+  const photo = pixelsAt(original, source.width, source.height);
+  const mask = pixelsAt(aiImg, source.width, source.height);
+  context.putImageData(new ImageData(applyMask(photo, mask), source.width, source.height), 0, 0);
+  const blob = await new Promise((resolve) => canvas.toBlob(resolve, "image/png"));
+  if (!blob) return asIs;
+  return { src: await readAsDataUrl(blob), width: source.width, height: source.height, cutout: "photo" };
 }
 
 // ---------- Export ----------
@@ -685,6 +763,13 @@ function renderExport() {
   const line = document.createElement("div");
   line.textContent = `Prints at ${formatPrint(plan.width, plan.height, plan.dpi)} at ${plan.dpi} DPI${plan.crop ? ", edges cropped" : ""}. The DPI is written into the file.`;
   const children = [strong, line];
+  if (result.cutout && state.prefs.format === "jpeg") {
+    const warn = document.createElement("div");
+    warn.className = "verdict";
+    warn.dataset.verdict = "soft";
+    warn.textContent = "JPEG has no transparency: the background becomes white. Pick PNG to keep it transparent.";
+    children.push(warn);
+  }
   if (print) {
     const verdict = stretchVerdict(plan.scale);
     const note = document.createElement("div");
@@ -702,7 +787,7 @@ function renderExport() {
 }
 
 /** Draw the result at the planned size, halving in steps when it shrinks a lot. */
-function renderToCanvas(img, plan) {
+function renderToCanvas(img, plan, background = null) {
   const crop = plan.crop ?? { x: 0, y: 0, width: img.naturalWidth, height: img.naturalHeight };
   let canvas = document.createElement("canvas");
   canvas.width = crop.width;
@@ -721,6 +806,10 @@ function renderToCanvas(img, plan) {
   out.width = plan.width;
   out.height = plan.height;
   const context = out.getContext("2d");
+  if (background) {
+    context.fillStyle = background;
+    context.fillRect(0, 0, plan.width, plan.height);
+  }
   context.imageSmoothingEnabled = true;
   context.imageSmoothingQuality = "high";
   context.drawImage(canvas, 0, 0, plan.width, plan.height);
@@ -770,8 +859,9 @@ async function download() {
   try {
     const plan = currentPlan();
     const img = await loadImage(result.src);
-    const canvas = renderToCanvas(img, plan);
     const type = state.prefs.format === "png" ? "image/png" : "image/jpeg";
+    // JPEG has no transparency: a cut-out saved as JPEG gets a white background.
+    const canvas = renderToCanvas(img, plan, type === "image/jpeg" ? "#ffffff" : null);
     const blob = await new Promise((resolve) => canvas.toBlob(resolve, type, 0.95));
     if (!blob) throw new Error("too large");
     const bytes = withDpi(new Uint8Array(await blob.arrayBuffer()), type, plan.dpi);

@@ -344,6 +344,10 @@ kbd {
   position: absolute;
   inset: 0;
   clip-path: inset(0 0 0 var(--pos));
+  /* Its own checkerboard, so the photo underneath never shows through a cut-out. */
+  background-color: var(--checker-b);
+  background-image: conic-gradient(var(--checker-a) 25%, var(--checker-b) 0 50%, var(--checker-a) 0 75%, var(--checker-b) 0);
+  background-size: 20px 20px;
 }
 
 .divider {
@@ -548,6 +552,9 @@ kbd {
 
 .history-item img {
   display: block;
+  background-color: var(--checker-b);
+  background-image: conic-gradient(var(--checker-a) 25%, var(--checker-b) 0 50%, var(--checker-a) 0 75%, var(--checker-b) 0);
+  background-size: 12px 12px;
   width: 100%;
   height: 72px;
   object-fit: cover;
@@ -606,6 +613,11 @@ kbd {
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 8px;
+}
+
+/* An odd last task takes the whole row, so the grid ends square. */
+.presets .option:last-child:nth-child(odd) {
+  grid-column: span 2;
 }
 
 .option {
@@ -1033,6 +1045,10 @@ select:focus {
 
 .lightbox-stage {
   position: relative;
+  /* A checkerboard, so a transparent background reads as transparent. */
+  background-color: #0f1117;
+  background-image: conic-gradient(#171a22 25%, #0f1117 0 50%, #171a22 0 75%, #0f1117 0);
+  background-size: 24px 24px;
   flex: 1 1 auto;
   min-height: 0;
   overflow: auto;

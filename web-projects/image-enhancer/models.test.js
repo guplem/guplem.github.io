@@ -1,5 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import {
+  CUTOUT_MODELS,
+  DEFAULT_CUTOUT_MODEL,
   DEFAULT_MODEL,
   FALLBACK_CATALOGUE,
   RECOMMENDED_MODELS,
@@ -9,6 +11,7 @@ import {
   readImageCatalogue,
   recommendedEntries,
   resolutionValue,
+  supportsTransparency,
 } from "./models.js";
 
 // A trimmed copy of a real `GET /api/v1/images/models` row (2026-12-08).
@@ -140,5 +143,50 @@ describe("nearestAspectRatio", () => {
 
   test("a model with no ratios gets none", () => {
     expect(nearestAspectRatio({ aspectRatios: [] }, 100, 100)).toBeNull();
+  });
+});
+
+describe("transparency", () => {
+  const RIVERFLOW = {
+    id: "sourceful/riverflow-v2.6-pro",
+    name: "Sourceful: Riverflow V2.6 Pro",
+    supported_parameters: {
+      resolution: { type: "enum", values: ["1K", "2K", "4K"] },
+      output_format: { type: "enum", values: ["png", "jpeg", "webp"] },
+      background: { type: "enum", values: ["auto", "transparent", "opaque"] },
+      input_references: { type: "range", min: 0, max: 10 },
+    },
+  };
+
+  test("the catalogue reads the background and format options", () => {
+    const [model] = readImageCatalogue({ data: [RIVERFLOW] });
+    expect(model.backgrounds).toEqual(["auto", "transparent", "opaque"]);
+    expect(model.outputFormats).toEqual(["png", "jpeg", "webp"]);
+    expect(supportsTransparency(model)).toBe(true);
+  });
+
+  test("a model without the option cannot cut out", () => {
+    const [model] = readImageCatalogue({ data: [PRO] });
+    expect(model.backgrounds).toEqual([]);
+    expect(supportsTransparency(model)).toBe(false);
+  });
+
+  test("every cut-out recommendation is in the fallback list and can cut out", () => {
+    expect(CUTOUT_MODELS[0].id).toBe(DEFAULT_CUTOUT_MODEL);
+    for (const pick of CUTOUT_MODELS) {
+      const model = FALLBACK_CATALOGUE.find((item) => item.id === pick.id);
+      expect(model).toBeDefined();
+      expect(supportsTransparency(model)).toBe(true);
+    }
+  });
+
+  test("the photo recommendations are models that cannot cut out, so the lists stay apart", () => {
+    const cutoutIds = new Set(CUTOUT_MODELS.map((pick) => pick.id));
+    for (const pick of RECOMMENDED_MODELS) expect(cutoutIds.has(pick.id)).toBe(false);
+  });
+
+  test("recommendedEntries gives the list for the task", () => {
+    const entries = recommendedEntries(FALLBACK_CATALOGUE, "cutout");
+    expect(entries.map((entry) => entry.model.id)).toEqual(CUTOUT_MODELS.map((pick) => pick.id));
   });
 });

@@ -1,14 +1,24 @@
 // The enhancement presets, and the prompt each one sends.
 //
 // An image model edits more than it is asked to: it may move a hand, change a
-// face, or add a cloud. `FAITHFUL_RULES` is the guard against that, added to
-// every preset prompt and, when the reader keeps the switch on, to a custom one.
+// face, or add a cloud. `FAITHFUL_RULES` is the guard against that, added to a
+// preset prompt or a custom one while the reader keeps the switch on. The
+// remove-background preset sends `CUTOUT_RULES` instead, whatever the switch says,
+// because the general rules forbid removing anything.
 //
 // Pure: text in, text out.
 
 export const FAITHFUL_RULES =
   "Keep the same photo: the same composition, framing, subjects, faces and identities, poses, text, and objects. " +
   "Do not add, remove, move, or restyle anything. The result must look like a real photograph, not an illustration.";
+
+/**
+ * The rules for a cut-out. The general rules above forbid removing anything, so
+ * the remove-background preset carries its own.
+ */
+export const CUTOUT_RULES =
+  "Keep the subject exactly as it is: the same pixels, colours, size, position and framing. Do not redraw, restyle or " +
+  "retouch it. Add no shadow, outline, glow or new background. The output must be the same size as the input.";
 
 /**
  * Each preset: what it does, and the prompt it sends.
@@ -42,6 +52,18 @@ export const PRESETS = [
     prompt:
       "Prepare this photo for a high-quality print. Upscale it to the highest resolution with crisp, natural fine " +
       "detail, clean edges, no noise and no compression artefacts. Keep colours accurate and avoid oversharpening halos.",
+  },
+  {
+    id: "cutout",
+    label: "Remove background",
+    summary: "Transparent PNG of the main subject",
+    exportMode: "original",
+    background: "transparent",
+    rules: CUTOUT_RULES,
+    prompt:
+      "Remove the background of this photo. First find the main subject: the person, people, animal, product or " +
+      "object the photo is about, together with everything it holds, wears or carries. Keep that main subject " +
+      "complete, with precise edges around hair, fur and fine details, and make everything else fully transparent.",
   },
   {
     id: "restore",
@@ -88,6 +110,8 @@ export function buildPrompt({ presetId, extra, faithful }) {
   }
   const parts = [preset.prompt];
   if (words) parts.push(`Additional instructions: ${words}`);
-  if (faithful) parts.push(FAITHFUL_RULES);
+  // A preset with its own rules always sends them: they are what the task means.
+  if (preset.rules) parts.push(preset.rules);
+  else if (faithful) parts.push(FAITHFUL_RULES);
   return parts.join("\n\n");
 }
