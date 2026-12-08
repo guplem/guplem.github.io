@@ -1,0 +1,72 @@
+<!doctype html>
+<!--
+  Source of the portfolio image resources/images/projects/imageEnhancer.webp.
+  A composed scene: the page needs a key and a photo before it shows a result, so
+  this is a drawn mock of its before/after view. The photo is the portfolio's own
+  (resources/images/projects/markopa.webp); "before" is that photo behind a CSS
+  filter that darkens and softens it, standing in for a badly lit original.
+  Re-render it with:
+    bun scripts/captureProjectImage.js --page resources/images/projects/sources/imageEnhancer/ --out resources/images/projects/imageEnhancer.webp --width 1280 --height 800 --quality 80
+-->
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Image Enhancer portfolio image</title>
+    <style>
+      @font-face {
+        font-family: "Inter";
+        src: url("../../../../fonts/InterVariable.woff2") format("woff2");
+        font-weight: 100 900;
+      }
+      * { box-sizing: border-box; margin: 0; }
+      html, body { width: 1280px; height: 800px; overflow: hidden; }
+      body {
+        position: relative;
+        font-family: "Inter", "Segoe UI", sans-serif;
+        color: #eef0f6;
+        background:
+          radial-gradient(circle at 88% 0%, rgba(124, 108, 255, 0.35), transparent 42%),
+          radial-gradient(circle at 0% 100%, rgba(34, 184, 207, 0.25), transparent 45%),
+          #0b0d12;
+      }
+      .caption { position: absolute; left: 80px; top: 64px; width: 1120px; }
+      .brand { display: flex; align-items: center; gap: 12px; font-size: 22px; font-weight: 650; color: #c9cde0; }
+      .mark { width: 40px; height: 40px; border-radius: 11px; display: grid; place-items: center; background: linear-gradient(135deg, #7c6cff, #22b8cf); }
+      .mark svg { width: 22px; height: 22px; fill: #fff; }
+      h1 { margin-top: 18px; font-size: 64px; line-height: 1.05; letter-spacing: -0.03em; font-weight: 750; }
+      h1 span { background: linear-gradient(90deg, #a69bff, #4fd3e6); -webkit-background-clip: text; background-clip: text; color: transparent; }
+      .sub { margin-top: 14px; font-size: 24px; color: #9aa1b5; }
+      .frame {
+        position: absolute; left: 80px; top: 300px; width: 1120px; height: 440px;
+        border-radius: 18px; overflow: hidden; border: 1px solid #262b37;
+        box-shadow: 0 30px 80px rgba(0, 0, 0, 0.55);
+      }
+      .photo { position: absolute; inset: 0; background: url("../../markopa.webp") center 58% / cover; }
+      .before { filter: brightness(0.42) contrast(0.78) saturate(0.45) blur(2.2px); }
+      .after { clip-path: inset(0 0 0 50%); }
+      .line { position: absolute; top: 0; bottom: 0; left: 50%; width: 3px; margin-left: -1.5px; background: #fff; }
+      .handle { position: absolute; top: 50%; left: 50%; width: 54px; height: 54px; margin: -27px 0 0 -27px; border-radius: 50%; background: #fff; display: grid; place-items: center; box-shadow: 0 6px 20px rgba(0,0,0,0.4); }
+      .handle svg { width: 26px; height: 26px; stroke: #12141c; }
+      .tag { position: absolute; top: 18px; padding: 6px 14px; border-radius: 999px; background: rgba(12, 14, 20, 0.7); font-size: 18px; font-weight: 650; }
+      .tag.l { left: 18px; } .tag.r { right: 18px; }
+      .chips { position: absolute; right: 18px; bottom: 18px; display: flex; gap: 10px; }
+      .chip { padding: 9px 16px; border-radius: 12px; background: rgba(12, 14, 20, 0.78); font-size: 18px; font-weight: 600; }
+      .chip.primary { background: linear-gradient(135deg, #6a5cff, #3fa9d9); }
+    </style>
+  </head>
+  <body>
+    <div class="caption">
+      <div class="brand"><span class="mark"><svg viewBox="0 0 32 32"><path d="M16 6c1 6.5 3.5 9 10 10-6.5 1-9 3.5-10 10-1-6.5-3.5-9-10-10 6.5-1 9-3.5 10-10z"/></svg></span>Image Enhancer</div>
+      <h1>Fix the light. <span>Print it at 300 DPI.</span></h1>
+      <p class="sub">Upscale, relight and restore photos with any AI image model on OpenRouter.</p>
+    </div>
+    <div class="frame">
+      <div class="photo before"></div>
+      <div class="photo after"></div>
+      <div class="line"></div>
+      <div class="handle"><svg viewBox="0 0 24 24" fill="none" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 6-6 6 6 6M15 6l6 6-6 6"/></svg></div>
+      <span class="tag l">Before</span><span class="tag r">After</span>
+      <div class="chips"><span class="chip">A4 · 3508 × 2480 px · 300 DPI</span><span class="chip primary">Download full quality</span></div>
+    </div>
+  </body>
+</html>

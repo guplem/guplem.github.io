@@ -41,6 +41,7 @@ Self-contained mini-apps in `web-projects/`. Browse them all in the **Playground
 
 Projects that keep something you made can save it to **one private GitHub repository you own**, shared by every project on the site, through the [Cloud storage](https://triunitystudios.com/web-projects/cloud-storage/) page linked at the bottom of the Playground. Without it, each project keeps its data in your browser only.
 
+- **`image-enhancer/`** — Upscale, relight or restore a photo with any AI image model on OpenRouter, compare before and after at full size, and download it at full quality or sized for print at 300 DPI; bring your own OpenRouter key
 - **`terrain-print/`** — Pick any area of the Moon, Mars or Earth and download a 3D-printable terrain model from real NASA, USGS and open elevation data: one tile, pieces that fit your printer bed, or a jigsaw puzzle in a frame, with a sea level you can raise or lower
 - **`secret-santa/`** — Secret Santa ("amic invisible") with exclusions, shared as one link: each person picks their name and opens a present that shows only who they give to; in Catalan, Spanish and English
 - **`ghana-ludo/`** — Ludo with the Ghanaian house rules: back, side and home kicks. Play alone against bots, or with friends on their own phones: they pair with a QR code and play directly to each other, with no server
