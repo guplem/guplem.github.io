@@ -6,10 +6,14 @@
 // enums, `input_references` is a range. This page edits a photo, so it keeps
 // only the models that take at least one input image.
 //
-// The recommendations are two short hand-picked lists, checked against the live
-// catalogue on 2026-12-08: one for photo work, and one for removing a
-// background, made of models whose `background` option lists "transparent". A recommended model that OpenRouter drops simply
-// disappears from the list; the reader can still pick any model by name.
+// The page's suggestions come from the model guide (modelGuide.js), which ranks
+// the live catalogue by benchmark score and price. The two short hand-picked
+// lists below, checked against the catalogue on 2026-12-08, are the saved
+// defaults: the saved model before the reader picks one, which the page uses
+// only when the guide has no pick, and the short list the page carries when the
+// live catalogue cannot be read. One is for
+// photo work, one for removing a background (models whose `background` option
+// lists "transparent").
 //
 // Pure: the fetch lives in `openRouterClient.js`.
 
@@ -65,6 +69,7 @@ export function readImageCatalogue(payload) {
       id: row.id,
       name: typeof row.name === "string" && row.name ? row.name : row.id,
       description: typeof row.description === "string" ? row.description : "",
+      created: Number.isFinite(row.created) ? new Date(row.created * 1000).toISOString().slice(0, 10) : null,
       resolutions: enumValues(parameters.resolution),
       aspectRatios: enumValues(parameters.aspect_ratio),
       qualities: enumValues(parameters.quality),
@@ -79,19 +84,6 @@ export function readImageCatalogue(payload) {
 /** Whether a model can return a transparent background. */
 export function supportsTransparency(model) {
   return (model?.backgrounds ?? []).includes("transparent");
-}
-
-/**
- * The recommendations that the catalogue still has, in order, each with its model.
- * The remove-background task ("cutout") has its own list.
- */
-export function recommendedEntries(catalogue, presetId = "") {
-  const entries = [];
-  for (const pick of presetId === "cutout" ? CUTOUT_MODELS : RECOMMENDED_MODELS) {
-    const model = catalogue.find((candidate) => candidate.id === pick.id);
-    if (model) entries.push({ model, why: pick.why });
-  }
-  return entries;
 }
 
 /** "4K" -> 4, "1.5K" -> 1.5, "512" -> 0.5 (thousands of pixels). Unknown -> 0. */

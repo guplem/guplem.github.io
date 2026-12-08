@@ -23,10 +23,14 @@ export const CUTOUT_RULES =
 /**
  * Each preset: what it does, and the prompt it sends.
  * `exportMode` is the download size the preset selects: "original" or "fit" (print).
+ * `guideTask` is what the model guide ranks for (modelGuide.js): "upscale" needs
+ * a model that reaches 4K. `local` marks the classic upscale, which runs in this
+ * browser (resample.js) and sends nothing.
  */
 export const PRESETS = [
   {
     id: "enhance",
+    guideTask: "upscale",
     label: "Enhance & upscale",
     summary: "Sharper detail and more pixels, same photo",
     exportMode: "original",
@@ -36,6 +40,7 @@ export const PRESETS = [
   },
   {
     id: "lighting",
+    guideTask: "edit",
     label: "Fix lighting",
     summary: "Balanced exposure, shadows and white balance",
     exportMode: "original",
@@ -46,6 +51,7 @@ export const PRESETS = [
   },
   {
     id: "print",
+    guideTask: "upscale",
     label: "Print-ready",
     summary: "Maximum resolution, exported at 300 DPI for paper",
     exportMode: "fit",
@@ -54,7 +60,16 @@ export const PRESETS = [
       "detail, clean edges, no noise and no compression artefacts. Keep colours accurate and avoid oversharpening halos.",
   },
   {
+    id: "classic",
+    label: "Classic upscale",
+    summary: "No AI: free, private, more pixels only",
+    exportMode: "original",
+    local: true,
+    prompt: "",
+  },
+  {
     id: "cutout",
+    guideTask: "cutout",
     label: "Remove background",
     summary: "Transparent PNG of the main subject",
     exportMode: "original",
@@ -67,6 +82,7 @@ export const PRESETS = [
   },
   {
     id: "restore",
+    guideTask: "edit",
     label: "Restore old photo",
     summary: "Remove scratches, dust, fading and stains",
     exportMode: "original",
@@ -76,6 +92,7 @@ export const PRESETS = [
   },
   {
     id: "denoise",
+    guideTask: "edit",
     label: "Clean low-light shot",
     summary: "Remove noise and blur from a dark photo",
     exportMode: "original",
@@ -85,6 +102,7 @@ export const PRESETS = [
   },
   {
     id: "custom",
+    guideTask: "edit",
     label: "Custom",
     summary: "Write your own instruction",
     exportMode: "original",
