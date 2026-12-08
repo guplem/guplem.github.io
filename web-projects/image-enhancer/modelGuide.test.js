@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { BENCHMARK, EDIT_SCORES, PRIORITIES, costFor, editScore, recommend } from "./modelGuide.js";
+import { BENCHMARK, EDIT_SCORES, HAND_PICKS, PRIORITIES, costFor, editScore, recommend } from "./modelGuide.js";
 
 const model = (id, extra = {}) => ({ id, name: id, resolutions: [], backgrounds: [], ...extra });
 
@@ -97,9 +97,13 @@ describe("recommend", () => {
     expect(recommend(pair, { task: "edit", priority: "quality" }).map((pick) => pick.model.id)).toEqual(["google/gemini-3-pro-image"]);
   });
 
-  test("the cut-out task only offers models that return transparency", () => {
+  test("the cut-out task only offers models that return transparency (and its hand pick)", () => {
     const picks = recommend(catalogue, { task: "cutout", priority: "quality", costs });
-    expect(picks.map((pick) => pick.model.id)).toEqual(["openai/gpt-image-2.6-sunburst", "microsoft/mai-image-2.7-flash"]);
+    expect(picks.map((pick) => pick.model.id)).toEqual([
+      "sourceful/riverflow-v2.6-pro",
+      "openai/gpt-image-2.6-sunburst",
+      "microsoft/mai-image-2.7-flash",
+    ]);
   });
 
   test("a model with no known price is left out of the cost priorities, not the quality one", () => {
@@ -125,5 +129,53 @@ describe("recommend", () => {
 
   test("an empty catalogue gives no picks", () => {
     expect(recommend([], { task: "edit", priority: "quality", costs })).toEqual([]);
+  });
+});
+
+describe("hand-picked models", () => {
+  const scored = model("microsoft/mai-image-2.7", { backgrounds: ["transparent"] });
+  const riverflow = model("sourceful/riverflow-v2.6-pro", { backgrounds: ["transparent"], resolutions: ["4K"] });
+  const catalogue = [scored, riverflow];
+  const costs = {
+    "microsoft/mai-image-2.7": { usd: 0.035, approximate: true, source: "benchmark" },
+    "sourceful/riverflow-v2.6-pro": { usd: 0.17, approximate: false, source: "openrouter" },
+  };
+
+  test("each one names its task, a reason and the day it was tried, and has no benchmark score", () => {
+    for (const pick of HAND_PICKS) {
+      expect(["upscale", "edit", "cutout"]).toContain(pick.task);
+      expect(pick.reason.length).toBeGreaterThan(10);
+      expect(pick.triedOn).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+    }
+  });
+
+  test("Riverflow V2.6 Pro is a cut-out pick, because its cut-outs were excellent when tried", () => {
+    expect(HAND_PICKS.some((pick) => pick.id === "sourceful/riverflow-v2.6-pro" && pick.task === "cutout")).toBe(true);
+  });
+
+  test("for the best result, a hand pick comes first, and says it was tried by hand", () => {
+    const picks = recommend(catalogue, { task: "cutout", priority: "quality", costs });
+    expect(picks.map((pick) => pick.model.id)).toEqual(["sourceful/riverflow-v2.6-pro", "microsoft/mai-image-2.7"]);
+    expect(picks[0].handPicked).toBe(true);
+    expect(picks[0].elo).toBe(null);
+    expect(picks[0].reason).toMatch(/tried by hand/i);
+  });
+
+  test("for value or cost, a hand pick still shows, after the ranked models", () => {
+    for (const priority of ["balanced", "cost"]) {
+      const ids = recommend(catalogue, { task: "cutout", priority, costs }).map((pick) => pick.model.id);
+      expect(ids).toEqual(["microsoft/mai-image-2.7", "sourceful/riverflow-v2.6-pro"]);
+    }
+  });
+
+  test("a hand pick shows only for its own task, and only when the catalogue has it", () => {
+    expect(recommend(catalogue, { task: "edit", priority: "quality", costs }).map((pick) => pick.model.id)).toEqual(["microsoft/mai-image-2.7"]);
+    expect(recommend([scored], { task: "cutout", priority: "quality", costs }).map((pick) => pick.model.id)).toEqual(["microsoft/mai-image-2.7"]);
+  });
+
+  test("the limit counts the hand pick", () => {
+    expect(recommend(catalogue, { task: "cutout", priority: "quality", costs, limit: 1 }).map((pick) => pick.model.id)).toEqual([
+      "sourceful/riverflow-v2.6-pro",
+    ]);
   });
 });

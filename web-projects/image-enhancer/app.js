@@ -903,6 +903,7 @@ function guideRows() {
   const task = guideTask();
   const query = element("guide-search").value.trim().toLowerCase();
   const pickRank = new Map(state.picks.map((pick, index) => [pick.model.id, index + 1]));
+  const handPicked = new Set(state.picks.filter((pick) => pick.handPicked).map((pick) => pick.model.id));
   const rows = state.catalogue
     .filter((model) => task !== "cutout" || supportsTransparency(model))
     .filter((model) => !query || `${model.name} ${model.id}`.toLowerCase().includes(query))
@@ -916,6 +917,7 @@ function guideRows() {
         cost,
         size: resolutionValue(bestResolution(model) ?? ""),
         pick: pickRank.get(model.id) ?? null,
+        handPicked: handPicked.has(model.id),
       };
     });
   const value = {
@@ -961,7 +963,9 @@ function renderGuide() {
         <td><button type="button" class="button ghost small">Use</button></td>`;
       const cells = tr.children;
       cells[0].querySelector(".guide-name").textContent = name;
-      cells[0].querySelector(".guide-provider").textContent = row.pick ? `${provider} · suggested #${row.pick}` : provider;
+      cells[0].querySelector(".guide-provider").textContent = row.pick
+        ? `${provider} · suggested #${row.pick}${row.handPicked ? ", tried by hand" : ""}`
+        : provider;
       cells[1].textContent = row.score === null ? "–" : String(row.score);
       cells[2].textContent = row.cost.usd === null ? "–" : `${formatCost(row.cost)}${row.cost.source === "benchmark" ? " †" : ""}`;
       const size = bestResolution(row.model);
@@ -990,6 +994,7 @@ function renderGuide() {
     link,
     ` (${BENCHMARK.version}, read on ${BENCHMARK.readOn}). 100 points apart means the higher model wins about 64% of the votes. ` +
       "It measures photo editing in general, so treat it as a ranking, not a promise. “–” means it has not measured the model. " +
+      "A model marked “tried by hand” has no score yet, but gave an excellent result in a real test, so it is suggested for that task. " +
       "Price: one run at the size this page asks for, from OpenRouter's price list. ≈ marks an estimate. " +
       "† is the benchmark's own price for one image at the model's default size, shown where OpenRouter prices the model per token; a larger image costs more. " +
       "Released: the month the benchmark lists, or else the day OpenRouter added the model.",
