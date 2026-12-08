@@ -2,7 +2,7 @@
 // touches the DOM. Logic worth testing lives in the other modules.
 //
 // The flow: the reader drops a photo, picks what to do and which model, and
-// presses Enhance. `openRouterClient.js` sends the photo to OpenRouter's Images
+// presses the main button, which names the task. `openRouterClient.js` sends the photo to OpenRouter's Images
 // API. The answer shows in a before/after slider, and the Download card
 // resizes it to a paper size at a DPI (`printSize.js`) and writes that DPI into
 // the file (`dpiMetadata.js`).
@@ -644,9 +644,9 @@ function updateEnhanceState() {
 }
 
 function enhanceLabel(working) {
-  const verb = classicTask() ? "Upscale" : "Enhance";
-  if (working) return classicTask() ? "Upscaling…" : "Enhancing…";
-  return currentResult() ? `${verb} again` : verb;
+  const preset = presetById(state.prefs.preset);
+  if (working) return preset.working;
+  return currentResult() ? `${preset.action} again` : preset.action;
 }
 
 function setWorking(on, modelName = "") {
@@ -657,7 +657,7 @@ function setWorking(on, modelName = "") {
   if (on) {
     const started = performance.now();
     const local = classicTask();
-    element("working-title").textContent = local ? "Upscaling in this browser" : `Enhancing with ${modelName}`;
+    element("working-title").textContent = local ? "Upscaling in this browser" : `${presetById(state.prefs.preset).working.replace("…", "")} with ${modelName}`;
     const tick = () => {
       const seconds = Math.round((performance.now() - started) / 1000);
       element("working-sub").textContent = local
@@ -677,7 +677,7 @@ async function runEnhance() {
     return;
   }
   if (!state.apiKey) {
-    openKeyDialog("Add your OpenRouter key to enhance the photo. It stays in this browser.");
+    openKeyDialog("Add your OpenRouter key to edit the photo with AI. It stays in this browser.");
     return;
   }
   const prompt = buildPrompt({

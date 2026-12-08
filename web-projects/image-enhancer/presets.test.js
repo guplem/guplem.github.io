@@ -103,3 +103,19 @@ describe("the task each preset asks the model guide about", () => {
     }
   });
 });
+
+describe("the main button says what the task does", () => {
+  test("every task has a short action and a busy label", () => {
+    for (const preset of PRESETS) {
+      expect(preset.action.length).toBeGreaterThan(2);
+      expect(preset.action.length).toBeLessThanOrEqual(20);
+      expect(preset.working).toEndWith("…");
+    }
+  });
+
+  test("the cut-out removes, the classic upscale upscales, and no two tasks share a label", () => {
+    expect(presetById("cutout").action).toBe("Remove background");
+    expect(presetById("classic").action).toBe("Upscale");
+    expect(new Set(PRESETS.map((preset) => preset.action)).size).toBe(PRESETS.length);
+  });
+});
