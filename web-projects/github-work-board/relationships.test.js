@@ -7,6 +7,7 @@ import {
   askedToLookAgain,
   childIssueIds,
   groupByLinkedIssue,
+  withLinkedWork,
   isBlocked,
   knowsAbout,
   normalizeRelationships,
@@ -582,5 +583,56 @@ describe("pullRequestFor", () => {
   test("work with no pull request answers with nothing", () => {
     expect(pullRequestFor(issueItem(), rel([]))).toBeNull();
     expect(pullRequestFor(null, null)).toBeNull();
+  });
+});
+
+describe("withLinkedWork (ADR 0054)", () => {
+  const links = normalizeRelationships([
+    { __typename: "PullRequest", id: "PR_a", closingIssuesReferences: { nodes: [{ id: "I_a" }] } },
+    { __typename: "PullRequest", id: "PR_both", closingIssuesReferences: { nodes: [{ id: "I_b" }, { id: "I_c" }] } },
+  ]);
+  const issueA = { key: "I_a", kind: "issue" };
+  const pullA = { key: "PR_a", kind: "pull-request" };
+  const issueB = { key: "I_b", kind: "issue" };
+  const issueC = { key: "I_c", kind: "issue" };
+  const pullBoth = { key: "PR_both", kind: "pull-request" };
+  const lonely = { key: "I_lonely", kind: "issue" };
+  const all = [pullA, issueA, issueB, pullBoth, issueC, lonely];
+  const keys = (list) => list.map((one) => one.key);
+
+  // The case this exists for: a project filter keeps the issue, and the pull
+  // request that does the work is not in the project, so the card lost it.
+  test("brings back the pull request that closes a visible issue", () => {
+    expect(keys(withLinkedWork([issueA], all, links))).toEqual(["PR_a", "I_a"]);
+  });
+
+  test("brings back the issue a visible pull request closes", () => {
+    expect(keys(withLinkedWork([pullA], all, links))).toEqual(["PR_a", "I_a"]);
+  });
+
+  // A pull request that closes two issues is the work of both, so both come.
+  test("brings back every issue a visible pull request closes", () => {
+    expect(keys(withLinkedWork([pullBoth], all, links))).toEqual(["I_b", "PR_both", "I_c"]);
+  });
+
+  // One step only: the pull request comes back with its issue, but the other
+  // issue it closes did not pass and was not paired with anything that did.
+  test("brings back the partner only, never the partner's other partners", () => {
+    expect(keys(withLinkedWork([issueB], all, links))).toEqual(["I_b", "PR_both"]);
+  });
+
+  test("adds nothing to work with no partner, and nothing not on the board", () => {
+    expect(keys(withLinkedWork([lonely], all, links))).toEqual(["I_lonely"]);
+    expect(keys(withLinkedWork([issueA], [issueA], links))).toEqual(["I_a"]);
+  });
+
+  test("keeps the order of the whole list and lists each item once", () => {
+    expect(keys(withLinkedWork([issueA, pullA], all, links))).toEqual(["PR_a", "I_a"]);
+  });
+
+  test("survives being handed something that is not a list", () => {
+    expect(withLinkedWork(null, all, links)).toEqual([]);
+    expect(keys(withLinkedWork([issueA], null, links))).toEqual(["I_a"]);
+    expect(keys(withLinkedWork([issueA], all, null))).toEqual(["I_a"]);
   });
 });

@@ -26,6 +26,8 @@ narrows.**
 
 - Two labels means *either*. Two repositories means *either*. So do two organizations. So do two milestones, and two projects (ADR 0051).
 - A kind and a repository chosen together means *both must hold*.
+- An issue and the pull request that closes it pass together: when either one
+  passes, both are shown (ADR 0054).
 
 That is what a person means by clicking, and it is the only combination in which
 adding a second chip inside a group can never shrink the list.

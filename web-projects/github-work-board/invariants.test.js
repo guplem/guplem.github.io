@@ -1371,3 +1371,14 @@ describe("the snackbar speaks on every screen (ADR 0004)", () => {
     expect(app).toMatch(/writeText\(text\);\s*setStatus\(said/);
   });
 });
+
+// The filters run before the pull requests nest in their issue cards. Called
+// item by item, they drop the pull request from a card whose issue passed a
+// project filter, and nothing fails (ADR 0054).
+describe("an issue and its pull request pass the filters together (ADR 0054)", () => {
+  test("the board filters through filterBoardItems, never filterWorkItems alone", () => {
+    const app = read("app.js");
+    expect(app).toContain("filterBoardItems(state.items, state)");
+    expect(app).not.toMatch(/filterWorkItems\(/);
+  });
+});

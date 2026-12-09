@@ -24,12 +24,14 @@ import {
   blockingStates,
   filterByPerson,
   filterWorkItems,
+  filterBoardItems,
   labelFilterTip,
   ownerOf,
   readKind,
   repositoryFilterTip,
   toggleInList,
 } from "./filters.js";
+import { normalizeRelationships } from "./relationships.js";
 
 const item = (over = {}) => ({
   key: "k",
@@ -708,5 +710,44 @@ describe("by organization", () => {
   test("a chosen owner keeps its menu, so the choice can be undone", () => {
     const menu = filterMenus([ISSUE], { owners: ["me"] }).find((one) => one.id === "owner");
     expect(menu.count).toBe(1);
+  });
+});
+
+describe("filterBoardItems (ADR 0054)", () => {
+  const links = normalizeRelationships([
+    { __typename: "PullRequest", id: "PR_1", closingIssuesReferences: { nodes: [{ id: "I_1" }] } },
+  ]);
+  const inProject = [{ title: "Iteration board" }];
+  const issue = { key: "I_1", kind: "issue", repository: "acme/app", projects: inProject, labels: [] };
+  const pull = { key: "PR_1", kind: "pull-request", repository: "acme/app", projects: [], labels: [{ name: "ux" }] };
+  const other = { key: "I_2", kind: "issue", repository: "acme/app", projects: [], labels: [] };
+  const items = [issue, pull, other];
+  const keys = (list) => list.map((one) => one.key);
+  const choices = (over) => ({ kind: "all", links, reviewers: [], ...over });
+
+  test("an issue that passes brings its pull request along", () => {
+    expect(keys(filterBoardItems(items, choices({ projects: ["Iteration board"] })))).toEqual(["I_1", "PR_1"]);
+  });
+
+  test("a pull request that passes brings its issue along", () => {
+    expect(keys(filterBoardItems(items, choices({ labels: ["ux"] })))).toEqual(["I_1", "PR_1"]);
+  });
+
+  test("the reviewer filter brings the partner along too", () => {
+    const reviewed = { ...pull, reviewers: [{ login: "ana" }] };
+    expect(keys(filterBoardItems([issue, reviewed, other], choices({ reviewers: ["ana"] })))).toEqual(["I_1", "PR_1"]);
+  });
+
+  // The kind switch says which cards to draw, so it runs after the pairing:
+  // "Pull requests" must not bring an issue card back.
+  test("the kind switch still decides, after the pairing", () => {
+    expect(keys(filterBoardItems(items, choices({ kind: "pull-request", projects: ["Iteration board"] })))).toEqual([
+      "PR_1",
+    ]);
+    expect(keys(filterBoardItems(items, choices({ kind: "issue", labels: ["ux"] })))).toEqual(["I_1"]);
+  });
+
+  test("with no filter every item stays", () => {
+    expect(keys(filterBoardItems(items, choices()))).toEqual(["I_1", "PR_1", "I_2"]);
   });
 });

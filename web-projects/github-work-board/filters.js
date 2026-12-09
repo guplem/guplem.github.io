@@ -13,7 +13,7 @@
 // board can be sent to yourself or bookmarked. See ADR 0009.
 
 import { availableFieldFilters, filterByFields } from "./fields.js";
-import { openBlockers, readRelationship } from "./relationships.js";
+import { openBlockers, readRelationship, withLinkedWork } from "./relationships.js";
 
 /** The kinds a person can ask for. Named in links, so an id is never changed. */
 export const DEFAULT_KIND = "all";
@@ -220,6 +220,23 @@ export function filterByPerson(items, logins, field) {
     const people = Array.isArray(item?.[field]) ? item[field] : [];
     return people.some((one) => wanted.has(one?.login));
   });
+}
+
+/**
+ * The items the board draws, with every filter the reader chose.
+ *
+ * An issue and the pull request that closes it are one piece of work, so when
+ * either one passes the filters, both are shown and nest in one card
+ * (ADR 0054). The kind switch runs after that pairing, because it says which
+ * cards to draw: "Pull requests" never brings an issue card back.
+ *
+ * @param items every item on the board
+ * @param choices the board state: the chosen filters, `reviewers` and `links`
+ */
+export function filterBoardItems(items, choices = {}) {
+  const list = Array.isArray(items) ? items : [];
+  const passed = filterByPerson(filterWorkItems(list, { ...choices, kind: DEFAULT_KIND }), choices.reviewers, "reviewers");
+  return filterWorkItems(withLinkedWork(passed, list, choices.links), { kind: choices.kind });
 }
 
 /** Everybody the list names under one field, each once, in the order they read. */
