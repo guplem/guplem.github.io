@@ -115,7 +115,7 @@ import {
   filterMenus,
   filterReviewApprovals,
   filterReviewDrafts,
-  filterWorkItems,
+  filterBoardItems,
   labelFilterTip,
   repositoryFilterTip,
   toggleInList,
@@ -2973,9 +2973,9 @@ function renderBoard() {
   // While the reader looks for one piece of work, the chips step aside: the
   // question is "where is it", and a chip must not hide the answer (ADR 0038).
   const search = readSearch(state.findText, { matchCase: state.findMatchCase, wholeWord: state.findWholeWord });
-  const visible = search
-    ? state.items
-    : filterByPerson(filterWorkItems(state.items, state), state.reviewers, "reviewers");
+  // An issue and the pull request that closes it pass together: when either
+  // one passes, both are shown in one card (ADR 0054).
+  const visible = search ? state.items : filterBoardItems(state.items, state);
   element("board-filters").classList.toggle("filters-set-aside", search !== null);
   element("assignee-group").classList.toggle("filters-set-aside", search !== null);
   element("review-draft-group").classList.toggle("filters-set-aside", search !== null);

@@ -412,3 +412,40 @@ export function groupByLinkedIssue(items, byId) {
     .filter((item) => !nested.has(item?.key))
     .map((item) => ({ item, children: childrenOf.get(item?.key) ?? [] }));
 }
+
+/**
+ * The visible items again, with the other half of each pair put back.
+ *
+ * An issue and the pull request that closes it are one piece of work: the
+ * issue says what to build and the pull request builds it. When a filter keeps
+ * one half and drops the other, the card loses the part the reader was looking
+ * for. So when either half passes the filters, both are shown, and
+ * `groupByLinkedIssue` nests them in one card as usual (ADR 0054).
+ *
+ * Only one step: the partner of a partner does not come back, or one pull
+ * request that closes two issues would pull the second one past every filter.
+ * The pair is read the way `groupByLinkedIssue` reads it, from the pull
+ * request's `closes`, so the two never disagree on what a pair is.
+ *
+ * @param visible the items that passed the filters
+ * @param all every item on the board, in the board's order
+ * @param byId the relationships, keyed by node id (ADR 0010)
+ * @returns the items to show, in the order of `all`, each once
+ */
+export function withLinkedWork(visible, all, byId) {
+  const shown = Array.isArray(visible) ? visible : [];
+  const board = Array.isArray(all) ? all : [];
+  const wanted = new Set(shown.map((item) => item?.key));
+  const passed = new Set(wanted);
+  for (const item of board) {
+    if (item?.kind !== "pull-request") continue;
+    const closes = readRelationship(byId, item.key).closes;
+    const issues = Array.isArray(closes) ? closes.map((one) => one.id) : [];
+    if (passed.has(item.key)) for (const id of issues) wanted.add(id);
+    if (issues.some((id) => passed.has(id))) wanted.add(item.key);
+  }
+  const onBoard = new Set(board.map((item) => item?.key));
+  const out = board.filter((item) => wanted.has(item?.key));
+  // Anything visible that the board list does not hold keeps its place at the end.
+  return out.concat(shown.filter((item) => !onBoard.has(item?.key)));
+}
