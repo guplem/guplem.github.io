@@ -29,7 +29,7 @@ Six columns, in the order work travels:
 | Column | The rule |
 |---|---|
 | To do | Assigned, with no pull request |
-| Ongoing | A pull request exists, nobody asked to review it |
+| Ongoing | A pull request exists and is a draft, or nobody asked to review it |
 | Needs attention | A reviewer asked for changes and has not been asked to look again, or the branch conflicts or a check came back red with nobody else waited on |
 | Awaiting review | A reviewer was asked by name, no verdict yet, conflicts or red checks or not |
 | Ready to merge | Approved by GitHub or by at least one reviewer, no changes requested, no conflict, no red check |
@@ -63,9 +63,19 @@ on somebody else" run on from there. The order is only how the columns read:
 the ids are what `board.json` stores, and they never move.
 
 **The order of the rules is the decision**, because an item answers several at
-once. Finished work wins over everything: it is over (ADR 0017). Then changes
-requested, because no other person's move changes it: a reviewer has asked for
-work.
+once. Finished work wins over everything: it is over (ADR 0017). Then a
+draft. Then changes requested, because no other person's move changes it: a
+reviewer has asked for work.
+
+**A draft is ongoing, whatever else is true of it** (added 2026-12). A draft
+says "not ready yet", so its author is still working on it. A request for
+changes on a draft is part of that work, not a hand-back: the reader saw a
+draft they were busy on sit in "Needs attention". The same holds for a
+reviewer asked, an approval, a conflict and a red check, and GitHub will not
+merge a draft anyway. The card still draws its pills, so nothing is hidden,
+and the smart order still raises it inside "Ongoing" (ADR 0026). The relationship query asks
+for `isDraft` on the pull request and on each pull request that would close an
+issue, so an issue reads its draft too.
 
 **Then one approval, ahead of a reviewer still asked** (added 2026-11). A
 repository can want two approvals or more. GitHub then keeps `reviewDecision`

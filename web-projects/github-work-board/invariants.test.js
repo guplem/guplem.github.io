@@ -1048,6 +1048,15 @@ describe("relationships come from GitHub's graph (ADR 0010)", () => {
     expect(query).toContain("requestedReviewer");
   });
 
+  // Trim this and every draft reads as ready: a draft with changes requested
+  // lands in "Needs attention" while its author is still working on it, and
+  // every test that builds its own answer stays green (ADR 0011).
+  test("the query asks whether a pull request is a draft", () => {
+    const gateway = read("gateway.js");
+    const query = gateway.slice(gateway.indexOf("const RELATIONSHIPS_QUERY"), gateway.indexOf("}`;", gateway.indexOf("const RELATIONSHIPS_QUERY")));
+    expect(query.match(/\bisDraft\b/g)?.length).toBe(2);
+  });
+
   // Trim either of these and "Needs attention" quietly shrinks back to reviews
   // alone: a branch that conflicts and a red check read as nothing, and every
   // test that builds its own answer stays green (ADR 0011).

@@ -170,6 +170,12 @@ Data flow, saving: a keystroke, a card moved, a colour, a part of the board or o
 - **`.badge` is `inline-flex`, so whitespace between two child elements
   disappears.** A badge built from two spans needs a `gap`, not a space in the
   text (ADR 0027).
+- **A draft pull request is "Ongoing", whatever else is true of it.** Changes
+  requested, a reviewer asked, an approval, a conflict or a red check on a
+  draft do not move it: its author is still working on it. The pills still
+  show. The rule reads `isDraft` from the relationship query, so an issue reads
+  its pull request's draft too; trim that field and every draft reads as ready
+  (ADR 0011). `invariants.test.js` pins it.
 - **A red check or a conflict does not move a card out of "Awaiting review".**
   It climbs to the top of its column instead, in the smart order, and the card's
   own "Checks failed" or "Conflicts" pill is what says why (ADR 0011, ADR 0026).

@@ -154,6 +154,21 @@ describe("normalizeRelationships", () => {
     });
   });
 
+  // A draft is ongoing whatever else is true of it, and an issue's column is
+  // read off the pull request that closes it, so the link has to say so
+  // (ADR 0011).
+  test("reads whether a linked pull request is a draft", () => {
+    expect(readRelationship(byId, "I_child").closedBy[0].isDraft).toBe(false);
+    const draft = normalizeRelationships([
+      {
+        __typename: "Issue",
+        id: "I_d",
+        closedByPullRequestsReferences: { nodes: [{ id: "PR_d", number: 9, state: "OPEN", isDraft: true }] },
+      },
+    ]);
+    expect(readRelationship(draft, "I_d").closedBy[0].isDraft).toBe(true);
+  });
+
   // The column rule asks an issue about the pull request that closes it, so the
   // answer has to reach that link too, not only the pull request's own card
   // (ADR 0011, ADR 0037).
@@ -363,6 +378,17 @@ describe("the people in a pull request's review (ADR 0028)", () => {
     const [item] = applyPullRequestState([{ key: "PR_1", kind: "pull-request" }], links);
     expect(item.mergeable).toBe("CONFLICTING");
     expect(item.headSha).toBe("sha_1");
+  });
+
+  // The graph says whether a pull request is a draft as of this read, so the
+  // card takes that answer over the one the list call carried (ADR 0011).
+  test("whether a pull request is a draft reaches the card", () => {
+    const draft = normalizeRelationships(graph({ isDraft: true }));
+    const [item] = applyPullRequestState([{ key: "PR_1", kind: "pull-request", isDraft: false }], draft);
+    expect(item.isDraft).toBe(true);
+    const ready = normalizeRelationships(graph({ isDraft: false }));
+    const [again] = applyPullRequestState([{ key: "PR_1", kind: "pull-request", isDraft: true }], ready);
+    expect(again.isDraft).toBe(false);
   });
 
   // An answer GitHub has not been asked for yet is null, and null is not "no
