@@ -200,6 +200,10 @@ export async function fetchFinishedWork(token, since) {
  * `name` and `avatarUrl` are asked for on both the requested reviewer and the
  * review's author so a card can draw a face for each of them (ADR 0028).
  *
+ * `isDraft` is asked for because a draft is ongoing whatever else is true of
+ * it: its author is still working on it (ADR 0011). A scalar field adds no
+ * points to the query.
+ *
  * `mergeable` is asked for because a branch that conflicts wants the author, so
  * it belongs in "Needs attention" beside changes requested (ADR 0011). GitHub
  * works it out only when somebody asks, so the first answer for a quiet pull
@@ -249,7 +253,7 @@ const RELATIONSHIPS_QUERY = `query($ids: [ID!]!, $login: String, $knowsReader: B
       }
       closedByPullRequestsReferences(first: 5, includeClosedPrs: true) {
         nodes {
-          id number title state url merged reviewDecision mergeable headRefName baseRefName
+          id number title state url isDraft merged reviewDecision mergeable headRefName baseRefName
           repository { nameWithOwner defaultBranchRef { name } }
           commits(last: 1) { nodes { commit { oid } } }
           reviewRequests(first: 20) { totalCount nodes { requestedReviewer { ... on User { login name avatarUrl } } } }
@@ -263,6 +267,7 @@ const RELATIONSHIPS_QUERY = `query($ids: [ID!]!, $login: String, $knowsReader: B
       title
       url
       state
+      isDraft
       merged
       reviewDecision
       mergeable

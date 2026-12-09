@@ -116,6 +116,9 @@ function readLink(value) {
     // (ADR 0011), and `reviewDecision` is GitHub's own verdict rather than
     // anything this board works out from a list of reviews.
     merged: value.merged === true,
+    // A draft says "not ready yet", so its card is ongoing whatever else is
+    // true of it (ADR 0011).
+    isDraft: value.isDraft === true,
     reviewDecision: typeof value.reviewDecision === "string" ? value.reviewDecision : "",
     reviewRequestCount: Number.isInteger(value.reviewRequests?.totalCount) ? value.reviewRequests.totalCount : 0,
     // Whether the branch still merges cleanly. A branch that conflicts puts a
@@ -328,6 +331,7 @@ export function applyPullRequestState(items, byId) {
     return {
       ...item,
       merged: self.merged,
+      isDraft: self.isDraft,
       reviewDecision: self.reviewDecision,
       mergeable: self.mergeable,
       headSha: self.headSha,

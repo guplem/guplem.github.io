@@ -204,6 +204,39 @@ describe("automaticColumn", () => {
     expect(automaticColumn(issue(), links([approved]))).toBe("ready-to-merge");
   });
 
+  // A draft says "not ready yet": its author is still working on it, so the
+  // card is ongoing whatever else is true. A verdict, a reviewer asked, a
+  // conflict or a red check on a draft is part of that work. The pills still
+  // say why, so nothing is hidden (ADR 0011).
+  test("a draft is ongoing, even with changes requested", () => {
+    const asked = linkedPull({ isDraft: true, reviewDecision: "CHANGES_REQUESTED" });
+    expect(automaticColumn(issue(), links([asked]))).toBe("ongoing");
+    expect(automaticColumn(pull({ ...asked, key: "PR_1" }), null)).toBe("ongoing");
+  });
+
+  test("a draft is ongoing with a reviewer asked, an approval, a conflict or a red check", () => {
+    for (const over of [
+      { reviewRequestCount: 1 },
+      { approvals: 1 },
+      { reviewDecision: "APPROVED" },
+      { mergeable: "CONFLICTING" },
+      { checks: { verdict: "failed" } },
+    ]) {
+      expect(automaticColumn(issue(), links([linkedPull({ isDraft: true, ...over })]))).toBe("ongoing");
+    }
+  });
+
+  test("a merged draft is still done", () => {
+    expect(automaticColumn(issue(), links([linkedPull({ isDraft: true, merged: true, state: "closed" })]))).toBe(
+      "done",
+    );
+  });
+
+  test("a draft keeps its attention pills, so the card still says what is wrong", () => {
+    const asked = linkedPull({ isDraft: true, reviewDecision: "CHANGES_REQUESTED" });
+    expect(attentionFor(issue(), links([asked]))).toEqual(["changes-requested"]);
+  });
+
   // An approval is a verdict, and a verdict hands a conflict back to its author.
   test("one approval with a conflict or a red check needs attention", () => {
     const conflict = linkedPull({ reviewRequestCount: 1, approvals: 1, mergeable: "CONFLICTING" });

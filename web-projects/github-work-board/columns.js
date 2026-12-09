@@ -28,7 +28,7 @@ export const AUTOMATIC = "automatic";
  */
 export const COLUMNS = [
   { id: "todo", label: "To do", hint: "Assigned to you, with no pull request yet" },
-  { id: "ongoing", label: "Ongoing", hint: "A pull request exists, nobody has been asked to review it" },
+  { id: "ongoing", label: "Ongoing", hint: "A pull request exists, and it is a draft or nobody has been asked to review it" },
   {
     // The id is `needs-changes` because it is written into `board.json`, and an
     // id is never renamed. The column grew from reviews to everything that
@@ -80,6 +80,7 @@ function pullRequestState(item, relationship) {
 
 const NONE = {
   merged: false,
+  draft: false,
   reviewDecision: "",
   reviewRequestCount: 0,
   askedAgain: false,
@@ -94,6 +95,9 @@ const NONE_MERGED = { ...NONE, merged: true, exists: true };
 function readState(source, merged) {
   return {
     merged,
+    // The pull request item carries `isDraft` from the list call, and the
+    // graph answer copies its own over it (`applyPullRequestState`).
+    draft: source.isDraft === true,
     reviewDecision: typeof source.reviewDecision === "string" ? source.reviewDecision : "",
     reviewRequestCount: Number.isFinite(source.reviewRequestCount) ? source.reviewRequestCount : 0,
     askedAgain: source.askedAgain === true,
@@ -114,23 +118,28 @@ function readState(source, merged) {
  * several of them at once.
  *
  * 1. **Merged beats everything**: it is over.
- * 2. **Changes nobody has answered** beat the rest: a reviewer has asked for
+ * 2. **A draft is ongoing**, whatever else is true of it. A draft says "not
+ *    ready yet", so its author is still working on it: a request for changes,
+ *    a reviewer asked, an approval, a conflict or a red check is part of that
+ *    work, and GitHub will not merge a draft anyway. The card still draws its
+ *    pills, so nothing is hidden.
+ * 3. **Changes nobody has answered** beat the rest: a reviewer has asked for
  *    work, so the card is with its author. Changes requested that have been
  *    answered is not changes requested at all: the reviewer was asked again,
  *    so the wait is theirs.
- * 3. **One approval is a verdict, and it beats a reviewer still asked.** A
+ * 4. **One approval is a verdict, and it beats a reviewer still asked.** A
  *    repository can want two approvals, and GitHub keeps its verdict at
  *    REVIEW_REQUIRED until both arrive, with the second reviewer still asked.
  *    The reader acts on the first one, so the card is ready to merge, unless
  *    a conflict or a red check hands it back to the author.
- * 4. **A reviewer who has been asked beats a conflict and a red check.** All
+ * 5. **A reviewer who has been asked beats a conflict and a red check.** All
  *    are real, and the column answers the more useful question: what is this
  *    waiting on? In a busy repository the target branch moves all day, so a
  *    conflict that left this column would have the author fix it again and
  *    again before any verdict. The card draws its pills wherever it sits, so
  *    nothing is hidden, and in the smart order it climbs to the top of the
  *    column (ADR 0011, ADR 0026).
- * 5. **A conflict or a red check with nobody waited on** is the author's move,
+ * 6. **A conflict or a red check with nobody waited on** is the author's move,
  *    approval or no approval, so approved work that conflicts or has a red
  *    check is not ready to merge.
  */
@@ -142,6 +151,9 @@ export function automaticColumn(item, relationship) {
   const pull = pullRequestState(self, relationship);
   if (pull.merged) return "done";
   if (!pull.exists) return "todo";
+  // A draft is work its author has not finished, so it is ongoing, even with
+  // changes requested (ADR 0011).
+  if (pull.draft) return "ongoing";
   const reasons = attentionReasons(pull);
   // Changes nobody has answered want the person who wrote the work, and no
   // review moves them (ADR 0011).
