@@ -4,8 +4,15 @@ name: Tests
 # A failing test fails this job; with branch protection on main marking it a
 # required check, a pull request with failing tests cannot be merged.
 # See adr/0009-github-actions-ci-for-bun-tests.md.
+#
+# The `merge` job then merges the pull request and starts the deploy. It
+# replaces GitHub auto-merge: a merge made with the built-in GITHUB_TOKEN starts
+# no workflow, so nothing would start deploy.yml after an auto-merge.
 on:
   pull_request:
+    # `ready_for_review` is not a default type. Without it a draft that turns
+    # ready would never reach the `merge` job.
+    types: [opened, synchronize, reopened, ready_for_review]
   push:
     branches: [main]
 
@@ -33,16 +40,40 @@ jobs:
       - name: Run all tests
         run: bun test .
 
-      # The "deployed at" footer reads a pull request number written into the
-      # page itself, so the page cannot claim a version the reader is not
-      # looking at (root ADR 0013). Nothing else can check that the number is
-      # this pull request's, because only the event knows the number. This step
-      # is part of the required `test` check, so an unstamped pull request
-      # cannot merge and the footer cannot go stale.
-      - name: Check the deploy stamp
-        if: github.event_name == 'pull_request'
+  # Every pull request merges when `test` is green, with no human review gate.
+  # The "Requirements for merge" ruleset on `main` makes `test` a required
+  # check and asks for zero approvals, so the tests are the review.
+  merge:
+    name: merge
+    needs: test
+    # Never a draft, which says "not ready". Never a fork: this repository is
+    # public, and a person merges an outside contributor's pull request.
+    if: >-
+      github.event_name == 'pull_request' &&
+      !github.event.pull_request.draft &&
+      github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pull-requests: write
+      actions: write
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      GH_REPO: ${{ github.repository }}
+      PR_NUMBER: ${{ github.event.pull_request.number }}
+      HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+    steps:
+      # GitHub can take a few seconds to count the finished `test` job as the
+      # required check, so a refused merge is tried again before it fails.
+      # `--match-head-commit` refuses a commit that these tests did not run on.
+      - name: Merge the pull request
         run: |
-          bun scripts/generateDeployStamp.js \
-            --pr "${{ github.event.pull_request.number }}" \
-            --date "${{ github.event.pull_request.created_at }}" \
-            --check
+          for attempt in 1 2 3 4 5 6; do
+            if gh pr merge "$PR_NUMBER" --merge --match-head-commit "$HEAD_SHA"; then exit 0; fi
+            if [ "$(gh pr view "$PR_NUMBER" --json state --jq .state)" = "MERGED" ]; then exit 0; fi
+            sleep 10
+          done
+          exit 1
+
+      - name: Start the deploy
+        run: gh workflow run deploy.yml --ref main

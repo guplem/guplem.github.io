@@ -7,9 +7,9 @@ produced the version in front of them. The wish was for a footer line naming the
 deploy date **and the pull request that caused it**, so a reader can jump from the
 live page to the change that made it.
 
-The site has no build step (ADR 0002) and is published by classic GitHub Pages,
-straight from the `main` branch. Nothing runs between the merge and the page
-going live.
+The site has no build step (ADR 0002). When this decision was first taken,
+classic GitHub Pages published it straight from the `main` branch, and nothing
+ran between the merge and the page going live.
 
 The first design read the facts from the GitHub API at load time, because they
 already exist in the repository's history. It worked, and then it was wrong three
@@ -37,42 +37,74 @@ larger: two source files and two test files had grown to 995 lines, holding a
 cache, a backoff, a three-source fallback chain and a rate-limit budget, to print
 one sentence.
 
-Rejected alternatives, and why they lose to stamping the page:
+The second design wrote the number into the page **inside the pull request**:
+a second "stamp" commit after the pull request existed, and a step of the
+required `test` check that refused any other number. The stamp was right, but
+the flow cost more than it looked (issue #258):
+
+- Every pull request rewrote the same two lines in every stamped page. When one
+  pull request merged, every other open one conflicted.
+- A conflicting pull request has no merge commit, so GitHub starts no workflow
+  and shows "no checks reported", not a failure. Nothing merged until someone
+  merged `main` by hand and stamped again. This happened twice in one day.
+- Every pull request needed the second commit, pushed by a person or an agent.
+
+No flow that commits the number can avoid the conflict: two pull requests that
+write different numbers on the same line always conflict. So the number must be
+written after the merge, and outside the repository.
+
+Rejected alternatives:
 
 - **Ask the API at load time.** The three failures above are inherent: an answer
   fetched at run time describes the site, not the file being read.
-- **Write the stamp from a workflow on push to `main`.** It works, but it puts a
-  machine commit on `main` after every merge and needs care to avoid a loop.
-- **Switch Pages to an Actions deployment.** Cleanest technically, but it
-  replaces a built-in service with a workflow the repository has to own, to add
-  a footer line.
+- **Commit the number inside each pull request.** The second design. It
+  conflicts between open pull requests, as described above.
+- **Write the stamp from a workflow on push to `main`.** It puts a machine
+  commit on `main` after every merge, the ruleset on `main` refuses a direct
+  push, and it needs care to avoid a loop.
+- **Read the number from classic Pages' own Jekyll build.** That build knows the
+  commit, not the pull request, so the line could not name the pull request.
 
 ## Decision
 
-**The pull request number and its date are written into the page's own `<head>`
-before the pull request merges. Nothing is fetched at run time.**
+**The deploy writes the pull request number and its date into the page's own
+`<head>`, in the files it publishes. The repository holds a placeholder. Nothing
+is fetched at run time.**
 
-- `scripts/generateDeployStamp.js --pr N --date ISO` writes two meta tags into a
+- GitHub Pages publishes through `.github/workflows/deploy.yml` (Pages source:
+  "GitHub Actions"), not from the branch. The workflow checks out `main`, stamps
+  the pages, runs the same Jekyll build that classic Pages ran, and deploys the
+  result.
+- `scripts/generateDeployStamp.js --subject <commit subject> --date ISO` reads
+  the number from the subject of the newest commit on `main` ("Merge pull
+  request #N from ..."), and writes two meta tags into a
   `<!-- BEGIN GENERATED:DEPLOY -->` block, using the marker convention of ADR
   0010. Every page under `web-projects/` that carries the marker is stamped.
-- The `test` job runs the same script with `--check` on every pull request, using
-  the number and creation date from the event. It fails when a page is not
-  stamped with them. That check is inside the already-required job, so an
-  unstamped or wrongly stamped pull request cannot merge.
+- The committed pages carry a placeholder (`0` and 1970) that the page reads as
+  "no stamp". A test in `scripts/generateDeployStamp.test.js` fails when a
+  committed page carries a number, so no pull request can bring the conflict
+  back.
+- A commit that names no pull request leaves the placeholder. The deploy never
+  fails because of the footer.
 - `deployStamp.js` reads the two tags and writes the line. It is pure, it makes
   no request, and it stores nothing.
 - A page with no stamp still names the branch and links the folder's history, so
-  the line is never blank. That happens only when the file is opened straight
-  from the repository, where the committed placeholder reads as "no stamp".
+  the line is never blank.
+
+**A workflow merges the pull request and starts the deploy.** GitHub starts no
+workflow from a push made with the built-in `GITHUB_TOKEN`. GitHub auto-merge,
+when a workflow turns it on, merges with that token, so no `push` workflow
+would run and nothing would deploy. So the `merge` job in `test.yml` runs after
+the `test` job, merges the pull request itself, and then starts `deploy.yml`
+with `workflow_dispatch`, which that token is allowed to start. `deploy.yml`
+also runs on `push` to `main`, for a merge that a person or an app makes.
 
 **The stamp must live in the same file as the page it describes.** A separate
 `deploy.json` fetched at load would be cached independently of the HTML, which
 brings back failure 3 exactly.
 
-**The date is the pull request's creation date, not its merge time.** A merge
-time cannot be known before merging, and nothing dynamic is allowed. These pull
-requests auto-merge on green CI, so the two are minutes apart, and the link goes
-to the pull request where the exact merge time is shown.
+**The date is the date of the merge commit.** The deploy runs seconds after the
+merge, so the line says when this version went live.
 
 ## Consequences
 
@@ -88,20 +120,22 @@ to the pull request where the exact merge time is shown.
   fallback ranking and the rate-limit budget. What replaces them is roughly 100
   lines that read two meta tags.
 - No API allowance to spend, so a popular page cannot exhaust it for its readers.
+- No pull request touches the stamp lines, so two open pull requests cannot
+  conflict on them, and no pull request needs a second "stamp" commit.
 
 **Negative:**
 
-- **Every pull request must stamp itself**, in a second commit after the pull
-  request exists, because the number is not knowable before then. The required
-  check makes this loud rather than silent, but it is a step that did not exist.
-- **Two pull requests open at once conflict on the stamp**, since both rewrite
-  the same two lines. The conflict is trivial (re-run the script), but it is
-  friction the fetched version did not have.
+- **The repository owns its deploy.** A workflow replaces a built-in service. A
+  broken `deploy.yml` stops the site from updating until someone fixes it, and
+  the Pages source setting must stay "GitHub Actions".
+- **The merge is a job, not GitHub auto-merge.** A pull request merges only at
+  the end of a `test.yml` run. A draft that turns ready starts a new run
+  (`ready_for_review`), which costs one more test run.
 - **The line is now site-wide, not per project.** Every stamped page gets the
   number of whichever pull request last shipped, even one that changed nothing in
   that project. The old design reported the last change to *that* folder. This
   says "the version you are reading came from #N", which is the more useful of
   the two for a reader and the only one a cached page can answer honestly.
-- The committed page always shows a placeholder between deploys, so a developer
-  opening `index.html` locally sees the "published from the main branch"
-  fallback rather than a number.
+- The committed page always carries the placeholder, so a developer who opens
+  `index.html` locally sees the "published from the main branch" fallback, not
+  a number.
