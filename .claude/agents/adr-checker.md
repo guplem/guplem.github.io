@@ -31,7 +31,7 @@ History lives in git. Add a short inline "Rejected alternative" note inside an A
 This list is for **consult** mode: areas where a decision may already exist that the work must follow. (In maintain mode you touch an ADR only if you introduced or changed a pattern; see Mode 2.) A feature or change touches one of these areas:
 
 - **Data-driven content (root ADR 0001)** - changing how content is structured or loaded; all content is JSON under `data/` (`info.json`, `projects/*.json`, `schemas/project.schema.json`), never hardcoded in HTML, loaded and cached via `fetchAllWorks()`.
-- **No build system (root ADR 0002)** - adding any build tool, bundler, package manager, or `package.json`; the deploy pipeline stays a plain GitHub Pages push.
+- **No build system (root ADR 0002)** - adding any build tool, bundler, package manager, or `package.json`; the site itself stays free of a build step (the deploy only adds the stamp, root ADR 0013).
 - **Web Worker particle simulation (root ADR 0003)** - changing the `js/planetSimulation/` physics or its threading model.
 - **JS masonry layout (root ADR 0004)** - changing the work-cards layout approach (`displayFilteredWorks()` column balancing) instead of CSS Grid.
 - **CDN dependencies (root ADR 0005)** - adding, removing, or changing a third-party dependency; `marked` is imported via the esm.sh CDN, with no local `node_modules`.

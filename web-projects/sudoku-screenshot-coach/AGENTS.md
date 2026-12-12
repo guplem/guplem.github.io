@@ -122,8 +122,8 @@ edits -> `coach.nextHint` -> `techniques` find a Move -> `explain` writes it ->
   player has since corrected.
 - **The footer line reads this page's own `<head>`, and fetches nothing.** The
   pull request number and date are stamped into `index.html` by
-  `bun scripts/generateDeployStamp.js` before the pull request merges, and the
-  required `test` check verifies the number is that pull request's. So the line
+  `bun scripts/generateDeployStamp.js` when `deploy.yml` publishes the site. The
+  committed page keeps a placeholder. So the line
   is a property of the file: a browser serving a cached page serves that page's
   own number and cannot claim a version the reader is not looking at. Never move
   the stamp into a separate file, and never fetch it: both bring back bugs a

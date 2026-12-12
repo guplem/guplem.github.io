@@ -37,7 +37,7 @@ Collection of small, standalone web projects -- games, tools, experiments, demos
 
 Every new web-project should end with a footer line saying when it was deployed
 and which pull request deployed it, linked. The number is **written into the
-page** before the pull request merges, not fetched at load. Root ADR 0013 holds
+page** by the deploy, not fetched at load. Root ADR 0013 holds
 the reasoning, including the three ways the fetched version got it wrong.
 
 To add it to a project:
@@ -70,24 +70,11 @@ Rules that matter:
 - **Never let the line go blank.** A player reported the footer as missing when it
   was merely empty, because a blank line and an absent feature look the same. A
   page with no stamp still names the branch and links the folder's history.
-- **Stamp the pull request in a second commit, after you open it.** The number
-  does not exist before the pull request does. The required `test` check runs
-  `generateDeployStamp.js --check`, so the first run on an unstamped branch fails
-  on purpose and nothing merges unstamped.
-- **"No checks reported" on a pull request usually means a stamp conflict, not
-  a broken GitHub.** Every pull request stamps all pages with its own number, so
-  a pull request that merges before yours puts its number where yours goes, and
-  your branch conflicts. A conflicting pull request has no merge commit for
-  GitHub to build, so **no workflow starts at all**, and the pull request shows
-  no failing check to explain it. Read `gh pr view <N> --json mergeStateStatus`:
-  `DIRTY` confirms it. The fix is one merge: merge `origin/main`, resolve
-  only the two stamp lines in each `index.html`, run the stamp script again
-  with your own number, and push. Never take your whole side of a page: a page
-  that `main` also changed loses that change, and nothing but a test of that
-  page notices. When your branch changed only the stamp in a page, take
-  `main`'s whole page (`git checkout origin/main -- <page>`) and stamp it.
-  Do not push empty commits to "wake up" the checks, and do not reopen the
-  pull request. Neither starts a run, because the cause is the conflict.
+- **Never commit a stamp.** The committed page keeps the placeholder
+  (`content="0"`). `deploy.yml` stamps the published copy only, and a test in
+  `scripts/generateDeployStamp.test.js` fails when a committed page carries a
+  number. To test a stamp locally, run `bun scripts/generateDeployStamp.js --pr N
+  --date ISO`, then `bun scripts/generateDeployStamp.js --clear` before you commit.
 - **Do not promise more than is true.** The page now makes no network calls at
   all, so a "nothing leaves your device" claim can be absolute. Keep it accurate
   if that ever changes.

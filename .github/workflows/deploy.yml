@@ -1,0 +1,69 @@
+name: Deploy
+
+# Publishes the site to GitHub Pages, and writes the "deployed at" stamp into
+# the files on their way out. The stamp is the pull request that `main` last
+# merged. It goes into the published copy only, never into the repository, so
+# no pull request touches the stamp lines and two open pull requests cannot
+# conflict on them. See adr/0013-deployed-at-footer-stamped-into-the-page.md.
+#
+# The repository setting Settings > Pages > Source must be "GitHub Actions".
+# With "Deploy from a branch" this workflow fails at the deploy step, and Pages
+# publishes the committed pages, which carry the placeholder.
+#
+# Two triggers, because GitHub starts no workflow from a push made with the
+# built-in GITHUB_TOKEN:
+# - `workflow_dispatch`: the `merge` job in test.yml merges with that token,
+#   so it starts this workflow itself.
+# - `push`: a merge made by a person or an app does start a workflow.
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+# One deploy at a time. A deploy in flight finishes; a newer one waits for it.
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    name: deploy
+    # A manual run from another branch would publish that branch.
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Bun
+        uses: oven-sh/setup-bun@v2
+
+      # A commit that names no pull request leaves the placeholder, and the
+      # page shows its fallback line. The deploy goes on either way.
+      - name: Write the deploy stamp into the pages
+        run: |
+          bun scripts/generateDeployStamp.js \
+            --subject "$(git log -1 --format=%s)" \
+            --date "$(git log -1 --format=%cI)"
+
+      - uses: actions/configure-pages@v5
+
+      # The same Jekyll build that "Deploy from a branch" runs, so the published
+      # files stay what they were: no hidden folders, no `_` folders.
+      - uses: actions/jekyll-build-pages@v1
+        with:
+          source: ./
+          destination: ./_site
+
+      - uses: actions/upload-pages-artifact@v3
+
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
