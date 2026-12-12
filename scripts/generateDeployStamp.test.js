@@ -74,6 +74,12 @@ describe("pullRequestFromSubject", () => {
     expect(pullRequestFromSubject("fix: close the gap of (#12) for good (#431)")).toBe(431);
   });
 
+  // GitHub quotes the old subject in a revert. The pull request that shipped is
+  // the revert, not the one it undoes.
+  test("reads the revert, not the pull request that it reverts", () => {
+    expect(pullRequestFromSubject('Revert "Merge pull request #82 from guplem/some-branch" (#90)')).toBe(90);
+  });
+
   test("answers null for a commit that names no pull request", () => {
     for (const subject of ["Update the fire feed", "fix #12 in the footer", "", undefined]) {
       expect(pullRequestFromSubject(subject)).toBeNull();

@@ -265,8 +265,7 @@ start-up, `write` on every change, the compact panel in settings. Nothing else.
 
 Every PR follows the `change-the-board` procedure for the board and the
 `web-projects/AGENTS.md` rules elsewhere: red test first, `validate` before the
-PR, `docs-checker` after, `adr-checker` in maintain mode, stamp in a second
-commit, browser check of every page touched (a green suite never proves a page
+PR, `docs-checker` after, `adr-checker` in maintain mode, browser check of every page touched (a green suite never proves a page
 loads).
 
 1. **Pure core + decision.** `envelope`, `merge`, `reconcile`, `documentCodec`,

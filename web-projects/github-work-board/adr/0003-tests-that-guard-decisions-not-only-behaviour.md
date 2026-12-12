@@ -4,7 +4,7 @@
 
 This project is built the way most work here is built: in fast passes, mostly by
 an agent, merged as soon as the `test` check goes green (root ADR 0009 and the
-auto-merge rule in the root `AGENTS.md`). That flow has one failure mode, and it
+automatic-merge rule in the root `AGENTS.md`). That flow has one failure mode, and it
 is not "the agent writes a bug". Unit tests catch bugs.
 
 It is that **a later pass quietly undoes an earlier decision**. Real examples of

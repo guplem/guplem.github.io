@@ -62,6 +62,10 @@ Rejected alternatives:
 - **Write the stamp from a workflow on push to `main`.** It puts a machine
   commit on `main` after every merge, the ruleset on `main` refuses a direct
   push, and it needs care to avoid a loop.
+- **Keep GitHub auto-merge, turned on with an App token or a personal token.**
+  A merge made with such a token does start the `push` workflow. But it is a
+  secret that the repository must own and renew, to do what a job can do with
+  the built-in token.
 - **Read the number from classic Pages' own Jekyll build.** That build knows the
   commit, not the pull request, so the line could not name the pull request.
 
@@ -84,8 +88,9 @@ is fetched at run time.**
   "no stamp". A test in `scripts/generateDeployStamp.test.js` fails when a
   committed page carries a number, so no pull request can bring the conflict
   back.
-- A commit that names no pull request leaves the placeholder. The deploy never
-  fails because of the footer.
+- A commit that names no pull request leaves the placeholder. The stamp step
+  may fail without failing the deploy (`continue-on-error`), so the footer
+  never stops a publish.
 - `deployStamp.js` reads the two tags and writes the line. It is pure, it makes
   no request, and it stores nothing.
 - A page with no stamp still names the branch and links the folder's history, so
@@ -128,7 +133,12 @@ merge, so the line says when this version went live.
 - **The repository owns its deploy.** A workflow replaces a built-in service. A
   broken `deploy.yml` stops the site from updating until someone fixes it, and
   the Pages source setting must stay "GitHub Actions".
-- **The merge is a job, not GitHub auto-merge.** A pull request merges only at
+- **A merge can land with no deploy.** The deploy starts with one API call
+  after the merge. The job tries it again when GitHub refuses it, but if every
+  try fails, the site stays on the old version until the next merge or a manual
+  run of `deploy.yml`.
+- **The merge is a job, not GitHub auto-merge.** Only a pull request into `main`
+  merges this way. A pull request merges only at
   the end of a `test.yml` run. A draft that turns ready starts a new run
   (`ready_for_review`), which costs one more test run.
 - **The line is now site-wide, not per project.** Every stamped page gets the

@@ -91,6 +91,5 @@ test.
 ## 6. Ship it
 
 Follow the repository rules in the root `AGENTS.md`: branch with the
-`create-branch` skill, commit with the `write-commit` skill, open the pull
-request, then stamp it with `bun scripts/generateDeployStamp.js --pr <N> --date
-<created_at>` in a second commit.
+`create-branch` skill, commit with the `write-commit` skill, and open the pull
+request. Never commit a deploy stamp: the deploy writes it (root ADR 0013).

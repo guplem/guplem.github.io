@@ -36,18 +36,23 @@ jobs:
     # A manual run from another branch would publish that branch.
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
+    # A stuck run would hold every later deploy in the queue.
+    timeout-minutes: 30
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - uses: actions/checkout@v4
 
+      # The footer must never stop a deploy, so these two steps may fail. The
+      # pages then keep the placeholder and show their fallback line. A commit
+      # that names no pull request has the same result, with no failure.
       - name: Install Bun
+        continue-on-error: true
         uses: oven-sh/setup-bun@v2
 
-      # A commit that names no pull request leaves the placeholder, and the
-      # page shows its fallback line. The deploy goes on either way.
       - name: Write the deploy stamp into the pages
+        continue-on-error: true
         run: |
           bun scripts/generateDeployStamp.js \
             --subject "$(git log -1 --format=%s)" \

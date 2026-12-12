@@ -59,8 +59,9 @@ export function clearDocument(documentHtml) {
 
 /**
  * The pull request that a commit on `main` merged, read from its subject.
- * GitHub writes "Merge pull request #N from ..." for a merge commit and puts
- * "(#N)" at the end of a squash or rebase merge.
+ * GitHub writes "Merge pull request #N from ..." for a merge commit, which is
+ * what the `merge` job in test.yml makes, and puts "(#N)" at the end of a
+ * squash merge. A rebase merge adds no number.
  * @returns {number|null} null when the subject names no pull request
  */
 export function pullRequestFromSubject(subject) {

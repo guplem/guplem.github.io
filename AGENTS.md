@@ -385,4 +385,4 @@ Whenever you discover something **extremely hard to find, deeply non-obvious, an
 
 ## Deployment
 
-GitHub Pages with custom domain (`CNAME` -> `triunitystudios.com`). HTTPS is enforced by GitHub Pages itself (repository Pages settings), not by any file in the repo. `.github/workflows/deploy.yml` publishes the site (Pages source "GitHub Actions"), on every push to `main` and when the `merge` job in `test.yml` starts it. There is no server-side routing; every URL maps directly to a file.
+GitHub Pages with custom domain (`CNAME` -> `triunitystudios.com`). HTTPS is enforced by GitHub Pages itself (repository Pages settings), not by any file in the repo. `.github/workflows/deploy.yml` publishes the site (Pages source "GitHub Actions"). The `merge` job in `test.yml` starts it after it merges a PR, and a merge that a person makes starts it through the push to `main`. There is no server-side routing; every URL maps directly to a file.
