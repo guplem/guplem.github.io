@@ -40,9 +40,9 @@ test suite on every pull request and on pushes to `main`. It installs Bun and ru
 - **Enforced as a required status check.** Branch protection on `main` marks this
   check as required, so a pull request cannot be merged while a test fails. The
   workflow alone only reports a pass/fail; the branch rule is what blocks the merge.
-- **Test-only, no build step.** The workflow runs tests; it never builds, bundles,
-  or deploys. Deployment stays the plain GitHub Pages push-to-`main` flow
-  (ADR 0002). Bun is a dev/test tool inside the runner, not a runtime or browser
+- **Test-only, no build step.** The workflow runs tests and merges the pull
+  request; it never builds or bundles. Its `merge` job starts `deploy.yml`, which
+  publishes the committed files plus the deploy stamp (ADR 0013 and ADR 0002). Bun is a dev/test tool inside the runner, not a runtime or browser
   dependency (unrelated to ADR 0005's CDN imports).
 
 ## Consequences

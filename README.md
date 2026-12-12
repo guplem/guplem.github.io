@@ -78,6 +78,6 @@ Posts live in `blog/<slug>/index.html` as plain HTML: the text is in the file, n
 
 ## Deployment
 
-GitHub Pages with custom domain. Push to `main` deploys automatically.
+GitHub Pages with custom domain. A GitHub Actions workflow (`deploy.yml`) publishes the site after every merge to `main`.
 
 Pull requests are tested automatically: a GitHub Actions workflow runs the full test suite (`bun test .` -- the web-project tests, the portfolio data validation, the blog tests and the `scripts/` tests) on every pull request, and a pull request cannot be merged while a test fails.

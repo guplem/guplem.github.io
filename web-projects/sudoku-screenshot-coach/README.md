@@ -48,7 +48,7 @@ on the board.
   your device. The page makes no network calls at all once it has loaded: no API,
   no analytics, nothing.
 - **Says when it was deployed**, and links the pull request that deployed it.
-  That is written into the page before the pull request merges, so the line
+  That is written into the page when the site is published, so the line
   describes the exact file you are reading, even if your browser served it from
   its cache.
 
