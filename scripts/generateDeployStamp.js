@@ -2,15 +2,20 @@
 // at" line, inside a `<!-- BEGIN GENERATED:DEPLOY -->` block in the `<head>`
 // (root ADR 0010 for the marker convention, root ADR 0013 for the decision).
 //
-// Run inside a pull request branch, before it merges:
+// The deploy workflow (`.github/workflows/deploy.yml`) runs it on the files it
+// is about to publish, never on the repository:
+//   bun scripts/generateDeployStamp.js --subject "Merge pull request #82 from ..." --date 2026-08-29T12:05:00Z
+//
+// By hand, for a test:
 //   bun scripts/generateDeployStamp.js --pr 82 --date 2026-08-29T12:05:00Z
-//   bun scripts/generateDeployStamp.js --pr 82 --date 2026-08-29T12:05:00Z --check
+//   bun scripts/generateDeployStamp.js --clear
 //
-// `--check` writes nothing and exits non-zero when a page is not stamped with
-// those values. The `test` job runs it that way on every pull request, so a
-// pull request cannot merge carrying somebody else's number.
+// `--clear` writes the placeholder back. The committed pages always carry the
+// placeholder, and a test fails when one does not: a number committed by a pull
+// request sits on the same lines in every page, so two open pull requests
+// conflict and neither can merge.
 //
-// Why the number is written into the page rather than fetched at load: a stamp
+// Why the number is written into the page and not fetched at load: a stamp
 // inside the file is a property of the file. A browser serving a cached page
 // serves that page's own stamp, so the line cannot claim a version the reader is
 // not looking at. Root ADR 0013 has the history, including the two bugs the
@@ -44,21 +49,45 @@ export function stampDocument(documentHtml, pr, date) {
   return injectBlock(documentHtml, BLOCK, buildDeployBlock(pr, date));
 }
 
+/** What a page carries in the repository. The page reads it as "no stamp". */
+const PLACEHOLDER = buildDeployBlock(0, "1970-01-01T00:00:00.000Z");
+
+/** Put the placeholder back in one document. */
+export function clearDocument(documentHtml) {
+  return injectBlock(documentHtml, BLOCK, PLACEHOLDER);
+}
+
+/**
+ * The pull request that a commit on `main` merged, read from its subject.
+ * GitHub writes "Merge pull request #N from ..." for a merge commit and puts
+ * "(#N)" at the end of a squash or rebase merge.
+ * @returns {number|null} null when the subject names no pull request
+ */
+export function pullRequestFromSubject(subject) {
+  const match = /^Merge pull request #(\d+) /.exec(subject ?? "") ?? /\(#(\d+)\)$/.exec(subject ?? "");
+  return match ? Number(match[1]) : null;
+}
+
 /**
  * Check the arguments before anything is written. A bad number or a bad date
- * would otherwise be stamped into every page and merged.
- * @returns {{pr: number, date: string}}
+ * would otherwise be stamped into every published page.
+ * @returns {{mode: "clear"}|{mode: "skip"}|{mode: "stamp", pr: number, date: string}}
+ *   "skip" when `--subject` names no pull request: the deploy goes on and the
+ *   pages keep the placeholder.
  */
 export function parseArguments(argv) {
+  if (argv.includes("--clear")) return { mode: "clear" };
   const value = (name) => {
     const index = argv.indexOf(`--${name}`);
     return index === -1 ? null : argv[index + 1];
   };
-  const pr = Number(value("pr"));
   const date = value("date");
-  if (!Number.isInteger(pr) || pr <= 0) throw new Error("Pass --pr with the pull request number.");
   if (!date || Number.isNaN(new Date(date).getTime())) throw new Error("Pass --date with an ISO moment.");
-  return { pr, date: new Date(date).toISOString(), check: argv.includes("--check") };
+  const subject = value("subject");
+  if (subject !== null && pullRequestFromSubject(subject) === null) return { mode: "skip" };
+  const pr = subject !== null ? pullRequestFromSubject(subject) : Number(value("pr"));
+  if (!Number.isInteger(pr) || pr <= 0) throw new Error("Pass --pr with the pull request number, or --subject with a commit subject.");
+  return { mode: "stamp", pr, date: new Date(date).toISOString() };
 }
 
 /** Every page under web-projects/ that carries the marker. */
@@ -76,26 +105,21 @@ export function findStampedPages(root = PAGES_ROOT) {
 }
 
 if (import.meta.main) {
-  const { pr, date, check } = parseArguments(process.argv.slice(2));
+  const parsed = parseArguments(process.argv.slice(2));
+  if (parsed.mode === "skip") {
+    console.log("The commit subject names no pull request. The pages keep the placeholder.");
+    process.exit(0);
+  }
   const pages = findStampedPages();
   if (pages.length === 0) {
     console.error(`No page carries the ${MARKER} marker. Nothing to stamp.`);
     process.exit(1);
   }
-  const stale = [];
   for (const page of pages) {
     const before = readFileSync(page, "utf8");
-    const after = stampDocument(before, pr, date);
-    if (after === before) continue;
-    if (check) stale.push(page);
-    else writeFileSync(page, after);
+    const after = parsed.mode === "clear" ? clearDocument(before) : stampDocument(before, parsed.pr, parsed.date);
+    if (after !== before) writeFileSync(page, after);
   }
-  if (check && stale.length > 0) {
-    console.error(`These pages are not stamped with pull request #${pr} of ${date}:`);
-    for (const page of stale) console.error(`  ${page.replace(`${ROOT}/`, "")}`);
-    console.error(`\nRun: bun scripts/generateDeployStamp.js --pr ${pr} --date ${date}`);
-    console.error("Then commit the change. It is what puts the right number in the page footer.");
-    process.exit(1);
-  }
-  if (!check) console.log(`Stamped ${pages.length} page(s) with pull request #${pr} of ${date}.`);
+  if (parsed.mode === "clear") console.log(`Put the placeholder back in ${pages.length} page(s).`);
+  else console.log(`Stamped ${pages.length} page(s) with pull request #${parsed.pr} of ${parsed.date}.`);
 }

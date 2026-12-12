@@ -1,15 +1,23 @@
 // Tests for the deploy stamp generator.
 //
-// The generator is what keeps the footer honest, and the `--check` mode is what
-// stops a pull request merging with somebody else's number in it. Both are
-// tested here against real committed pages, so a renamed or deleted marker fails
-// the suite rather than the deploy.
+// The generator is what keeps the footer honest. The deploy workflow runs it on
+// the files it publishes, so the committed pages must keep the placeholder: a
+// number committed by one pull request conflicts with every other open one
+// (root ADR 0013). Both are tested here against real committed pages, so a
+// renamed or deleted marker fails the suite and not the deploy.
 
 import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { parseStamp } from "../web-projects/sudoku-screenshot-coach/deployStamp.js";
-import { buildDeployBlock, findStampedPages, parseArguments, stampDocument } from "./generateDeployStamp.js";
+import {
+  buildDeployBlock,
+  clearDocument,
+  findStampedPages,
+  parseArguments,
+  pullRequestFromSubject,
+  stampDocument,
+} from "./generateDeployStamp.js";
 
 const ROOT = join(import.meta.dir, "..");
 const PAGE = join(ROOT, "web-projects/sudoku-screenshot-coach/index.html");
@@ -17,14 +25,25 @@ const PAGE = join(ROOT, "web-projects/sudoku-screenshot-coach/index.html");
 describe("parseArguments", () => {
   test("reads the number and normalises the date", () => {
     const parsed = parseArguments(["--pr", "82", "--date", "2026-08-29T12:05:00Z"]);
-    expect(parsed).toEqual({ pr: 82, date: "2026-08-29T12:05:00.000Z", check: false });
+    expect(parsed).toEqual({ mode: "stamp", pr: 82, date: "2026-08-29T12:05:00.000Z" });
   });
 
-  test("notices --check", () => {
-    expect(parseArguments(["--pr", "82", "--date", "2026-08-29T12:05:00Z", "--check"]).check).toBe(true);
+  test("reads the number from the subject of a merge commit", () => {
+    const parsed = parseArguments(["--subject", "Merge pull request #82 from guplem/some-branch", "--date", "2026-08-29T14:05:00+02:00"]);
+    expect(parsed).toEqual({ mode: "stamp", pr: 82, date: "2026-08-29T12:05:00.000Z" });
   });
 
-  // A bad value would otherwise be stamped into every page and merged.
+  // The deploy must still publish a commit that names no pull request. The page
+  // then shows its honest fallback line.
+  test("stamps nothing when the subject names no pull request", () => {
+    expect(parseArguments(["--subject", "Update the fire feed", "--date", "2026-08-29T12:05:00Z"])).toEqual({ mode: "skip" });
+  });
+
+  test("notices --clear, which needs no other argument", () => {
+    expect(parseArguments(["--clear"])).toEqual({ mode: "clear" });
+  });
+
+  // A bad value would otherwise be stamped into every published page.
   test("refuses a number or a date it cannot use", () => {
     for (const argv of [
       [],
@@ -33,8 +52,31 @@ describe("parseArguments", () => {
       ["--pr", "abc", "--date", "2026-08-29T12:05:00Z"],
       ["--pr", "82"],
       ["--pr", "82", "--date", "not a date"],
+      ["--subject", "Merge pull request #82 from guplem/some-branch"],
+      ["--subject", "Merge pull request #82 from guplem/some-branch", "--date", "not a date"],
     ]) {
       expect(() => parseArguments(argv)).toThrow();
+    }
+  });
+});
+
+describe("pullRequestFromSubject", () => {
+  test("reads a merge commit", () => {
+    expect(pullRequestFromSubject("Merge pull request #463 from guplem/claude/busy-newton-wgr3gj")).toBe(463);
+  });
+
+  test("reads a squash merge, which ends with the number", () => {
+    expect(pullRequestFromSubject("feat: add the range of days (#412)")).toBe(412);
+  });
+
+  // A squash title can quote an issue. The number GitHub adds is the last one.
+  test("takes the number at the end of a squash subject, not one in the middle", () => {
+    expect(pullRequestFromSubject("fix: close the gap of (#12) for good (#431)")).toBe(431);
+  });
+
+  test("answers null for a commit that names no pull request", () => {
+    for (const subject of ["Update the fire feed", "fix #12 in the footer", "", undefined]) {
+      expect(pullRequestFromSubject(subject)).toBeNull();
     }
   });
 });
@@ -94,17 +136,27 @@ describe("findStampedPages", () => {
   });
 });
 
-describe("the committed page", () => {
-  // The placeholder is what a page carries between deploys. It must parse as
-  // "no stamp", so a developer opening the file locally sees the honest
-  // fallback rather than a made-up pull request number.
-  test("holds a stamp the reader either accepts or ignores, never a wrong one", () => {
-    const html = readFileSync(PAGE, "utf8");
-    const value = (name) => html.match(new RegExp(`name="${name}" content="([^"]*)"`))?.[1] ?? null;
-    const stamp = parseStamp(value("deploy-pull-request"), value("deploy-date"));
-    if (stamp !== null) {
-      expect(stamp.pr).toBeGreaterThan(0);
-      expect(Number.isNaN(new Date(stamp.date).getTime())).toBe(false);
-    }
+describe("clearDocument", () => {
+  const html = readFileSync(PAGE, "utf8");
+
+  test("writes a block that the page reads as no stamp", () => {
+    const cleared = clearDocument(stampDocument(html, 82, "2026-08-29T12:05:00.000Z"));
+    const value = (name) => cleared.match(new RegExp(`name="${name}" content="([^"]*)"`))?.[1] ?? null;
+    expect(parseStamp(value("deploy-pull-request"), value("deploy-date"))).toBeNull();
+    expect(cleared).not.toContain('content="82"');
+  });
+});
+
+describe("the committed pages", () => {
+  // Only the deploy workflow writes a number, and it writes it into the files
+  // it publishes, never into the repository. A number committed by a pull
+  // request sits on the same lines in every page, so two open pull requests
+  // conflict and neither can merge (issue #258).
+  test("all carry the placeholder, never a pull request number", () => {
+    const stamped = findStampedPages().filter((page) => {
+      const html = readFileSync(page, "utf8");
+      return clearDocument(html) !== html;
+    });
+    expect(stamped.map((page) => page.replace(`${ROOT}/`, ""))).toEqual([]);
   });
 });
