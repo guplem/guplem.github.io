@@ -1,7 +1,7 @@
 // The "deployed at" line, read from the page itself.
 //
 // The pull request number and its date are written into this page's `<head>` by
-// `scripts/generateDeployStamp.js` before the pull request merges, inside a
+// `scripts/generateDeployStamp.js` when the deploy publishes the site, inside a
 // `GENERATED:DEPLOY` block. Nothing is fetched and nothing is stored, so the
 // line is a property of the file you are reading.
 //
