@@ -1323,6 +1323,27 @@ describe("the sections of Settings", () => {
 // value or milestone name on one card widened every card in that column, and
 // the cards spilled over the next column. Nothing errors, and it shows only
 // with somebody's real labels (ADR 0018).
+// The browser's own scroll bars are thick grey slabs with arrow buttons on
+// Windows, and they sat under the review row and the columns in a page that
+// is otherwise all soft greys. The page draws thin ones in its own colours,
+// once, for every scrolling part, in both themes (ADR 0004).
+describe("the scroll bars are the page's own (ADR 0004)", () => {
+  const css = read("style.css");
+
+  test("every scrolling part draws a thin bar in the foreground colour", () => {
+    const all = css.match(/\n\*\s*\{([^}]*)\}/)?.[1] ?? "";
+    expect(all).toContain("scrollbar-width: thin");
+    const root = css.match(/\n:root\s*\{([^}]*)\}/)?.[1] ?? "";
+    expect(root).toMatch(/scrollbar-color: hsl\(var\(--foreground\) \/ [0-9.]+\) transparent/);
+  });
+
+  // Safari reads neither property, only the older pseudo-elements.
+  test("a browser without scrollbar-color gets the same bar", () => {
+    expect(css).toContain("@supports not (scrollbar-color: auto)");
+    expect(css).toContain("::-webkit-scrollbar-thumb");
+  });
+});
+
 describe("a card is never wider than its column (ADR 0018)", () => {
   const css = read("style.css");
 
@@ -1338,6 +1359,23 @@ describe("a card is never wider than its column (ADR 0018)", () => {
   test("the review row has no column of its own, only one per card", () => {
     const rule = css.match(/\n\.issues\.reviews-list\s*\{([^}]*)\}/)?.[1] ?? "";
     expect(rule).toContain("grid-template-columns: none");
+  });
+
+  // A scrolling row clips on every side, so the room a card lifts into on
+  // hover, and the ring a lit stack draws round it, is padded into the row.
+  // That padding once sat on `.reviews-list`, and the later `.issues` rule
+  // and `.reviews .issues` rule set it back to 0: a hovered stacked card lost
+  // its top border, and nothing failed. The room lives in a rule that wins
+  // on both counts, written after both of them.
+  test("the review row keeps room for a lifted card, after the rules that reset it", () => {
+    const at = (pattern) => css.search(pattern);
+    const room = css.match(/\n\.reviews \.issues\.reviews-list\s*\{([^}]*)\}/);
+    expect(room?.[1] ?? "").toContain("padding:");
+    expect(room?.[1] ?? "").toContain("margin:");
+    expect(at(/\n\.reviews \.issues\.reviews-list\s*\{/)).toBeGreaterThan(at(/\n\.issues\s*\{/));
+    expect(at(/\n\.reviews \.issues\.reviews-list\s*\{/)).toBeGreaterThan(
+      at(/\n\.column \.issues,\n\.reviews \.issues\s*\{/),
+    );
   });
 
   // Fitting the card is half of it: a pill or a word wider than the card then
