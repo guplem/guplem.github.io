@@ -40,8 +40,13 @@ open one beats a merged one. An issue that a merged pull request closed and
 somebody reopened for more work lists both, and the open one is that work.
 A merged one answers when nothing is open, because a pull request merged into
 a branch that is not the default leaves its issue open. A pull request closed
-without merging counts for nothing. `pullRequestFor` in `relationships.js`
-holds the rule.
+without merging counts for nothing. Of several open ones, the one furthest
+along answers: a verdict (an approval or changes requested), then a reviewer
+asked, then nobody asked, then a draft, with GitHub's order breaking a tie
+(added 2026-12). An issue had two open pull requests: the first waited on a
+reviewer, the second was approved and conflicted, and reading the first left
+the card in "Awaiting review" while the work waited on its author.
+`pullRequestFor` in `relationships.js` holds the rule.
 
 **One column holds everything that wants the author** (added 2026-09). A
 reviewer asking for changes, a check that went red and a branch that no longer

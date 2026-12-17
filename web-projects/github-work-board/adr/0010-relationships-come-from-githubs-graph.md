@@ -76,8 +76,9 @@ holds the page to it.
 **The query asks for five closing pull requests, not twenty.** GraphQL charges
 by how much a query could return, and that one number was most of the bill: a
 full batch of 100 items cost 42 points at twenty and costs 12 at five, measured
-with `rateLimit(dryRun: true)`. Nothing reads past the merged one or the first
-open one, so the smaller number changes no answer, and the room it made is what
+with `rateLimit(dryRun: true)`. The column reads the open ones, the one
+furthest along first, and the merged one (ADR 0011). Five covers any real
+issue, so the smaller number changes no answer, and the room it made is what
 pays for the second pass (ADR 0025). An issue with more than five open pull
 requests closing it would be read from the first five.
 

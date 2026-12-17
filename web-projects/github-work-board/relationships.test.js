@@ -606,6 +606,33 @@ describe("pullRequestFor", () => {
     expect(pullRequestFor(issueItem(), rel([open, merged]))).toBe(open);
   });
 
+  // The real case: an issue had two open pull requests for the same work. The
+  // first in GitHub's list waited on a reviewer; the second was approved and
+  // conflicted. Reading the first one put the card in "Awaiting review" while
+  // the approved one waited on its author (ADR 0011).
+  test("of several open pull requests, the one furthest along decides", () => {
+    const waiting = linked({ id: "PR_waiting", reviewRequestCount: 1, mergeable: "CONFLICTING" });
+    const approved = linked({ id: "PR_approved", approvals: 1, reviewRequestCount: 1, mergeable: "CONFLICTING" });
+    expect(pullRequestFor(issueItem(), rel([waiting, approved]))).toBe(approved);
+    expect(pullRequestFor(issueItem(), rel([approved, waiting]))).toBe(approved);
+  });
+
+  test("a verdict beats a reviewer asked, which beats nobody asked, which beats a draft", () => {
+    const draft = linked({ id: "PR_draft", isDraft: true, approvals: 1 });
+    const fresh = linked({ id: "PR_fresh" });
+    const asked = linked({ id: "PR_asked", reviewRequestCount: 1 });
+    const changes = linked({ id: "PR_changes", reviewDecision: "CHANGES_REQUESTED" });
+    expect(pullRequestFor(issueItem(), rel([draft, fresh]))).toBe(fresh);
+    expect(pullRequestFor(issueItem(), rel([fresh, asked]))).toBe(asked);
+    expect(pullRequestFor(issueItem(), rel([asked, changes]))).toBe(changes);
+  });
+
+  test("open pull requests equally far along keep GitHub's order", () => {
+    const first = linked({ id: "PR_first", reviewRequestCount: 1 });
+    const second = linked({ id: "PR_second", reviewRequestCount: 2 });
+    expect(pullRequestFor(issueItem(), rel([first, second]))).toBe(first);
+  });
+
   test("work with no pull request answers with nothing", () => {
     expect(pullRequestFor(issueItem(), rel([]))).toBeNull();
     expect(pullRequestFor(null, null)).toBeNull();

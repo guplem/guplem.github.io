@@ -70,6 +70,15 @@ describe("readColumnId", () => {
 });
 
 describe("automaticColumn", () => {
+  // The real case (Galtea-AI/monorepo#8890): two open pull requests close one
+  // issue. The first waits on a reviewer; the second is approved and
+  // conflicts, so the work waits on its author, not on the review.
+  test("an issue whose approved pull request conflicts needs attention, whatever its other pull request waits on", () => {
+    const waiting = linkedPull({ id: "PR_a", reviewRequestCount: 1, mergeable: "CONFLICTING" });
+    const approved = linkedPull({ id: "PR_b", approvals: 1, reviewRequestCount: 1, mergeable: "CONFLICTING" });
+    expect(automaticColumn(issue(), links([waiting, approved]))).toBe("needs-changes");
+  });
+
   test("an issue with no pull request is still to do", () => {
     expect(automaticColumn(issue(), links())).toBe("todo");
   });
