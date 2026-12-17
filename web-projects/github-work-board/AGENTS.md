@@ -578,6 +578,12 @@ Data flow, saving: a keystroke, a card moved, a colour, a part of the board or o
   decision: merged beats everything, and anything that wants the author beats
   an approval. A pull request closed without merging counts for nothing
   (ADR 0011).
+- **An issue with several open pull requests reads the one furthest along.**
+  A verdict beats a reviewer asked, which beats nobody asked, which beats a
+  draft; GitHub's order breaks a tie. Reading the first open one left an issue
+  in "Awaiting review" while its approved, conflicting pull request waited on
+  the author. `pullRequestFor` holds the rule for the column and the faces
+  alike (ADR 0011, ADR 0028).
 - **"Needs attention" keeps the id `needs-changes`.** The column grew from
   reviews alone to everything that waits on the author, and only the label
   changed: the id is written into `board.json` the moment a card is moved by

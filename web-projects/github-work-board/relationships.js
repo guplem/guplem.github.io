@@ -294,6 +294,11 @@ export function isBlocked(relationship) {
  * counts for nothing: reading it as progress would park the issue in a column
  * it is not in (ADR 0011).
  *
+ * Of several open ones, the one furthest along answers (`howFarAlong`), and
+ * GitHub's order breaks a tie. Two open pull requests for one issue happen:
+ * the first waited on a reviewer while the second was approved and conflicted,
+ * and reading the first left the card in "Awaiting review" (ADR 0011).
+ *
  * One rule, asked twice: `columns.js` asks it for the column, and the card asks
  * it for the people, because the people a card draws are the people in that
  * pull request's review (ADR 0028). Two rules would let the two disagree.
@@ -301,7 +306,26 @@ export function isBlocked(relationship) {
 export function pullRequestFor(item, relationship) {
   if (item?.kind === "pull-request") return item;
   const linked = Array.isArray(relationship?.closedBy) ? relationship.closedBy : [];
-  return linked.find((one) => one.state === "open") ?? linked.find((one) => one.merged) ?? null;
+  let best = null;
+  for (const one of linked) {
+    if (one.state !== "open") continue;
+    if (best === null || howFarAlong(one) > howFarAlong(best)) best = one;
+  }
+  return best ?? linked.find((one) => one.merged) ?? null;
+}
+
+/**
+ * How far along the life of a change one open pull request is: a draft, then
+ * nobody asked, then a reviewer asked, then a verdict. A verdict is the last
+ * word on the work, so it beats a review still waited on, and the column rules
+ * then read that verdict, conflicts and red checks included (ADR 0011).
+ */
+function howFarAlong(pull) {
+  if (pull.isDraft === true) return 0;
+  const approved = Number.isFinite(pull.approvals) && pull.approvals > 0;
+  if (approved || pull.reviewDecision === "APPROVED" || pull.reviewDecision === "CHANGES_REQUESTED") return 3;
+  if (Number.isFinite(pull.reviewRequestCount) && pull.reviewRequestCount > 0) return 2;
+  return 1;
 }
 
 /**

@@ -46,8 +46,8 @@ So the relationships cost at most 36 points for a token. The projects query adds
 schedule spends 4440 of the 5000 points an hour.
 
 The first row is what the query used to cost: cutting the closing pull requests from twenty to five is what paid for
-the children, and nothing reads past the merged one or the first open one
-(ADR 0010). `refresh.test.js` holds this arithmetic as a test too.
+the children. Five still covers the open pull requests that compete to decide
+an issue's column, and the merged one (ADR 0010, ADR 0011). `refresh.test.js` holds this arithmetic as a test too.
 
 **Measure the cost again whenever the query grows a field.** The third row read
 13 for a year, because fields were added and nobody asked GitHub again. The
