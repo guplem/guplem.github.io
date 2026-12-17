@@ -692,6 +692,11 @@ Data flow, saving: a keystroke, a card moved, a colour, a part of the board or o
   sideways, so `.issues.reviews-list` resets it to `none`: that one track
   became the row's first column, a sliver that stretched every card in the row
   hundreds of pixels tall. `invariants.test.js` pins all three.
+- **The review row's room for a lifted card lives in `.reviews
+  .issues.reviews-list`, after `.issues` and `.reviews .issues`.** Both of
+  those reset the padding and the top margin. With the room on
+  `.reviews-list` alone, they won, and a hovered stacked card lost its top
+  border to the row's scroll clip. `invariants.test.js` pins the order.
 - **A hidden part is dropped in three places in `app.js`, and each one must
   stay.** `renderLoading` (no placeholder), the areas handed to `countBoard`
   (no share of the tab number), and the columns drawn in `renderBoard`. Miss

@@ -12,6 +12,11 @@
 
 :root {
   color-scheme: light dark;
+  /* The scroll bars: a thin thumb in the text colour, faint, on no track. It
+   * inherits, so every scrolling part gets it, and it follows the theme
+   * because `--foreground` does. The browser's own bar was a thick grey slab
+   * with arrow buttons on Windows (ADR 0004). */
+  scrollbar-color: hsl(var(--foreground) / 0.22) transparent;
 
   /* A grey ground and white cards, so a card reads as a thing that sits on
    * the board rather than a box drawn on the same paper. */
@@ -119,6 +124,33 @@
 *::before,
 *::after {
   box-sizing: border-box;
+}
+
+/* `scrollbar-width` does not inherit, so it is set on every element. */
+* {
+  scrollbar-width: thin;
+}
+
+/* Safari reads neither property above, only these older pseudo-elements. A
+ * browser that reads `scrollbar-color` ignores these, so the two never mix. */
+@supports not (scrollbar-color: auto) {
+  ::-webkit-scrollbar {
+    width: 10px;
+    height: 10px;
+  }
+
+  ::-webkit-scrollbar-track,
+  ::-webkit-scrollbar-corner {
+    background: transparent;
+  }
+
+  /* The transparent border insets the thumb, so it reads as a thin pill. */
+  ::-webkit-scrollbar-thumb {
+    background: hsl(var(--foreground) / 0.22);
+    background-clip: padding-box;
+    border: 3px solid transparent;
+    border-radius: 999px;
+  }
 }
 
 /* The browser hides `[hidden]` with a rule of its own, and any author rule that
@@ -1508,11 +1540,6 @@ span.skeleton-ghost:not(.badge, .segment, .avatar) {
   gap: 0.75rem;
   overflow-x: auto;
   overscroll-behavior-x: contain;
-  /* A scrolling row clips on top too, so the room a card lifts into on hover
-   * is padded in and taken back with a negative margin. */
-  padding-top: 0.25rem;
-  margin-top: -0.25rem;
-  padding-bottom: 0.25rem;
 }
 
 /* -------------------------------------------------------------------------- */
@@ -2410,6 +2437,17 @@ span.skeleton-ghost:not(.badge, .segment, .avatar) {
 .reviews .issues {
   margin-top: 0;
   gap: 0.5rem;
+}
+
+/* A scrolling row clips on every side, so the room a card lifts into on hover,
+ * and the ring a lit stack draws round it, is padded into the row and taken
+ * back with a negative margin. It has to sit here: the two rules above reset
+ * the padding and the top margin, and they once did so silently, which cut
+ * the top border off a hovered stacked card. The bottom keeps its room for
+ * the scroll bar. `invariants.test.js` pins the order. */
+.reviews .issues.reviews-list {
+  padding: 0.25rem 0.25rem 0.375rem;
+  margin: -0.25rem -0.25rem 0;
 }
 
 .issue {
