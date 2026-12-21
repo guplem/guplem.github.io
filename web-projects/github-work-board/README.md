@@ -31,7 +31,9 @@ server, no account to make here, and nothing is stored anywhere except GitHub.
   arrow for "not a priority".
 - **A card you moved by hand wears a blue dot** on its menu button, which then
   stays in view. Rest on the dot to see where you put the card and where the
-  rules would put it, so a move that went stale does not hide.
+  rules would put it, so a move that went stale does not hide. The dot turns
+  orange when the rules would put the card in the same column anyway, so the
+  move is not needed and you can hand it back.
 - **Point at anything that names other work and that card lights up.** A child's
   pill, a child in the list, "Blocked by", "Sub-issue of": the card it means is
   washed violet wherever it sits on the board, so you find it with a glance

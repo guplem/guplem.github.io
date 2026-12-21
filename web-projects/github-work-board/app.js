@@ -899,8 +899,10 @@ function buildWorkItemCard(
   // A card moved by hand no longer follows the rules. The dot says so, and
   // the button stays in sight so the dot can (ADR 0011).
   const column = readColumn(state.board, item.key);
-  if (cardMenuRows(item, { canMove: withMenu, column }).moved) {
-    more.setAttribute("data-moved", "");
+  const handRows = cardMenuRows(item, { canMove: withMenu, column, relationship });
+  if (handRows.moved) {
+    // Orange when the rules would put the card there anyway (ADR 0046).
+    more.setAttribute("data-moved", handRows.needless ? "needless" : "");
     explain(more, movedTip(item, column));
   }
   // The browser opens the menu, through `popovertarget`. Calling `showPopover`
@@ -5301,6 +5303,7 @@ function start() {
         copyActions: readCopyActions(state.board),
         priority: readPriority(state.board, state.menuItem.key),
         column,
+        relationship: readRelationship(state.links, state.menuItem.key),
         area: state.menuArea,
       });
       element("menu-copies").replaceChildren(
@@ -5316,7 +5319,9 @@ function start() {
       const ranks = rows.priorities.length > 0;
       element("menu-separator-priority").hidden = !(actions && ranks);
       element("menu-separator-move").hidden = !(rows.move && (actions || ranks));
-      move.querySelector(".menu-dot").hidden = !rows.moved;
+      const moveDot = move.querySelector(".menu-dot");
+      moveDot.hidden = !rows.moved;
+      moveDot.toggleAttribute("data-needless", rows.needless);
       explain(move, rows.moved ? movedTip(state.menuItem, column) : "");
     }
     state.menuAnchor?.setAttribute("aria-expanded", open ? "true" : "false");
