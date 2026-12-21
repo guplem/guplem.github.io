@@ -11,7 +11,7 @@ const pull = {
   headRefName: "claude/read-the-notes",
 };
 
-const NOTHING = { note: false, move: false, moved: false, priorities: [], copies: [] };
+const NOTHING = { note: false, move: false, moved: false, needless: false, priorities: [], copies: [] };
 
 describe("cardMenuRows", () => {
   // The note is the reader's own half of this board, filed under the item's
@@ -139,6 +139,33 @@ describe("a card moved by hand says so", () => {
   // record written for it changes nothing on screen (ADR 0012).
   test("a card that cannot be moved never shows the dot", () => {
     expect(cardMenuRows(pull, { canMove: false, column: "ongoing" }).moved).toBe(false);
+  });
+});
+
+// A card moved to the very column the rules would pick is held there for
+// nothing: the record still outranks the rules, so the next change on GitHub
+// will not move it. Its dot turns orange to say the move can be handed back
+// (ADR 0046).
+describe("a move the rules would make anyway says so", () => {
+  // An issue with no pull request is "To do" by the rules (ADR 0011).
+  test("a card moved to the column the rules would pick is a needless move", () => {
+    const rows = cardMenuRows(issue, { canMove: true, column: "todo", relationship: {} });
+    expect(rows.moved).toBe(true);
+    expect(rows.needless).toBe(true);
+  });
+
+  test("a card moved away from the rules' column is not needless", () => {
+    expect(cardMenuRows(issue, { canMove: true, column: "ongoing", relationship: {} }).needless).toBe(false);
+  });
+
+  // Without GitHub's answer the board cannot know, so it keeps the plain dot.
+  test("a card with no relationship given is not needless", () => {
+    expect(cardMenuRows(issue, { canMove: true, column: "todo" }).needless).toBe(false);
+  });
+
+  test("a card that is not moved is never needless", () => {
+    expect(cardMenuRows(issue, { canMove: true, column: "", relationship: {} }).needless).toBe(false);
+    expect(cardMenuRows(pull, { canMove: false, column: "todo", relationship: {} }).needless).toBe(false);
   });
 });
 

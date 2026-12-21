@@ -9,7 +9,7 @@
 // The reader's own lines are decided here too. Each one is a row, and a row is
 // offered only when this card holds everything its template asks for (ADR 0031).
 
-import { AUTOMATIC, readColumnId } from "./columns.js";
+import { AUTOMATIC, automaticColumn, readColumnId } from "./columns.js";
 import { canFillTemplate, offeredIn } from "./copyActions.js";
 import { HIGH, LOW, NORMAL, knownPriority } from "./priority.js";
 
@@ -32,14 +32,17 @@ const PRIORITY_ORDER = [HIGH, NORMAL, LOW];
  * @param copyActions the lines the reader wrote, from `readCopyActions`
  * @param priority the card's priority now, from `readPriority`
  * @param column the column the reader moved this card to, from `readColumn`
+ * @param relationship what GitHub says about this card's links, from
+ *   `readRelationship`; left out, the board cannot know where the rules put it
  * @param area the part of the board the card is drawn in: the review row or the
  *   column it sits in, by the id `appearance.colourableAreas` gives it
  */
-export function cardMenuRows(item, { canMove = false, copyActions = [], priority = NORMAL, column = "", area = "" } = {}) {
+export function cardMenuRows(item, { canMove = false, copyActions = [], priority = NORMAL, column = "", relationship, area = "" } = {}) {
   const kind = item && typeof item === "object" ? item.kind : null;
   if (!item || typeof item !== "object") {
-    return { note: false, move: false, moved: false, priorities: [], copies: [] };
+    return { note: false, move: false, moved: false, needless: false, priorities: [], copies: [] };
   }
+  const moved = canMove === true && readColumnId(column) !== AUTOMATIC;
 
   return {
     // Every card, wherever it is drawn. A note is filed under the item's node
@@ -54,7 +57,11 @@ export function cardMenuRows(item, { canMove = false, copyActions = [], priority
     // to" row carry a dot. Only where the move means something: a column the
     // board does not know reads as automatic, and so does a card that cannot
     // be moved (ADR 0011).
-    moved: canMove === true && readColumnId(column) !== AUTOMATIC,
+    moved,
+    // The reader moved the card to the very column the rules would pick, so
+    // the move holds it for nothing. The dot turns orange to say it can be
+    // handed back. With no relationship given, the dot stays blue (ADR 0046).
+    needless: moved && relationship !== undefined && readColumnId(column) === automaticColumn(item, relationship),
     // Every card, like the note above. The mark is filed under the item's node
     // id, so it follows the work and not the place the card sits (ADR 0026).
     // One row for each priority the card is not in, so a press always changes

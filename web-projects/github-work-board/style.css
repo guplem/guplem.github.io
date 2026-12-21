@@ -1913,6 +1913,14 @@ span.skeleton-ghost:not(.badge, .segment, .avatar) {
   flex: 0 0 auto;
 }
 
+/* A card moved to the very column the rules would pick: the move holds it for
+ * nothing, so the dot turns orange, a mild warning that it can be handed back
+ * (ADR 0046). */
+.menu-dot[data-needless],
+.icon-button[data-moved="needless"]::after {
+  background: hsl(25 95% 53%);
+}
+
 .icon-button[data-moved]::after {
   content: "";
   position: absolute;

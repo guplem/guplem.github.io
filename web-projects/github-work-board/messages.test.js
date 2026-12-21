@@ -263,6 +263,12 @@ describe("movedByHandTip", () => {
   test("says so when the rules would put the card in the same place", () => {
     expect(movedByHandTip("Ongoing", "Ongoing")).toContain("same column");
   });
+
+  // The orange dot says the move is not needed, so the words must say why.
+  test("says the move is not needed when the rules agree", () => {
+    expect(movedByHandTip("Ongoing", "Ongoing")).toContain("not needed");
+    expect(movedByHandTip("Ongoing", "To do")).not.toContain("not needed");
+  });
 });
 
 describe("describeReading says what the busy refresh button is waiting on (ADR 0039, ADR 0040)", () => {

@@ -47,6 +47,14 @@ every other row (ADR 0022). `columns.handMove` gives the two names.
 already say something about the work. The dot says something about the reader's
 own choice, and must not read as a fault.
 
+**The dot turns orange when the move is not needed.** A card moved to the
+column that the rules would pick holds that column for nothing. The dot is then
+orange, a mild warning: the move is stale, and "Hand back to the rules" costs
+nothing. Orange is the colour of a raised card (ADR 0044), and it is shared on
+purpose: both say "look at this card", and neither is a fault. `app.js` passes the card's relationship to `cardMenu.cardMenuRows`, which
+asks `columns.automaticColumn` and answers `needless`. `app.js` never works
+out a column by the rule itself.
+
 ## Consequences
 
 - **An icon id is permanent**, like a placeholder (ADR 0031). It is written into
@@ -56,9 +64,10 @@ own choice, and must not read as a fault.
   and the template and nothing else. The line still works; it loses its icon.
 - **A moved card is noisier on purpose.** Its menu button is always in sight.
   Moved cards are few, and each one is a choice that can go stale (ADR 0011).
-- **A card moved to the column the rules would pick still wears the dot.** The
-  record still outranks the rules, and the next change on GitHub will show it.
-  The words say "the same column today", and "Hand back to the rules" removes the dot.
+- **A card moved to the column the rules would pick still wears the dot, in
+  orange.** The record still outranks the rules, so the next change on GitHub
+  will not move the card. The words say "the same column today, so the move is
+  not needed", and "Hand back to the rules" removes the dot.
 - **Rejected: any SVG or picture the reader uploads.** A picture is a file to
   store and a thing to sanitise, on a page that holds a credential (ADR 0001).
   Twelve icons and every emoji cover what a menu row needs.
