@@ -1,0 +1,32 @@
+{
+  "$schema": "../schemas/project.schema.json",
+  "types": [
+    "Web"
+  ],
+  "date": "2026",
+  "title": "Agent Hub",
+  "image": "resources/images/projects/agentHub.webp",
+  "imageStretched": true,
+  "imageAlt": "The first screen of the Agent Hub website: its headline and a chat with an agent, on a computer and on a phone",
+  "description": [
+    "*Agent Hub* is a free, open source program for **people who are not technical**. Each AI agent is a folder on your own computer, with its instructions, its memory and what it knows how to do.",
+    "You chat with your agents from the computer or the phone. It works with the AI account that you already have, asks before it touches anything outside the folder, and keeps **backups** of every agent.",
+    "I set the concept, the guided setup and the look, and I directed the AI agents that wrote the code."
+  ],
+  "skills": [
+    "Vibe Coded",
+    "AI Integration",
+    "Architecture",
+    "UI/UX",
+    "Localization"
+  ],
+  "links": [
+    {
+      "url": "https://triunitystudios.com/AgentHub/"
+    },
+    {
+      "type": "github",
+      "url": "https://github.com/guplem/AgentHub"
+    }
+  ]
+}

@@ -1820,6 +1820,26 @@ body:not(.js-ready) .js-only {
 }
 
 /* === Footers === */
+/* The way on after the tutorial: the program that uses the same folder. */
+.agente .next-tool {
+  margin-top: var(--sp-2xl);
+  padding: var(--sp-md);
+  border: 1px solid var(--line);
+  border-left: 4px solid var(--teal);
+  border-radius: 14px;
+}
+
+.agente .next-tool p { margin: 0 0 8px; }
+.agente .next-tool p:last-child { margin-bottom: 0; }
+.agente .next-tool-title { font-size: 1.15em; }
+
+.agente .next-tool-link {
+  display: inline-block;
+  padding: 10px 0;
+  color: var(--teal);
+  font-weight: 700;
+}
+
 .agente .post-footer {
   margin-top: var(--sp-2xl);
   padding-top: var(--sp-md);
