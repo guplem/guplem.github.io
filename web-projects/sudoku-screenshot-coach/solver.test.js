@@ -152,3 +152,18 @@ describe("findMistakes", () => {
     expect(findMistakes(board, all)).toEqual([]);
   });
 });
+
+describe("speed on a grid that cannot be solved", () => {
+  // A photo read badly gives a sparse grid that breaks no rule yet and may have
+  // no answer. Filling only cells with one candidate left took minutes on these.
+  for (const text of [
+    "8...4.........9.....1.........8..4........1....9..7....4........8......9.........",
+    "8...46........9...............8..4........1....9.......4........8......9...6.....",
+  ]) {
+    test(`answers for ${text.replaceAll(".", "").length} digits read from a blurred photo`, () => {
+      const start = performance.now();
+      countSolutions(parseBoard(text));
+      expect(performance.now() - start).toBeLessThan(300);
+    });
+  }
+});

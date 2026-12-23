@@ -1,14 +1,12 @@
 import { describe, test, expect } from "bun:test";
 import { toGray } from "./imaging.js";
 import { findGrid } from "./detect.js";
-import { GLYPH_SIZE, cellInkMask, classifyGlyph, cellRegion, inkBoundingBox, normalizeGlyph, readGrid } from "./digits.js";
-import { fontTemplates, glyphMask, renderSudokuScreenshot } from "./testFixtures.js";
+import { MIN_CELL_CONTRAST, cellRegion, levelCell, readCell, readGrid, splitCell } from "./digits.js";
+import { renderSudokuScreenshot } from "./testFixtures.js";
 
 const PUZZLE =
   "530070000" + "600195000" + "098000060" + "800060003" + "400803001" + "700020006" + "060000280" + "000419005" + "000080079";
 const DENSE = "123456789456789123789123456214365897365897214897214365531642978642978531978531642";
-
-const TEMPLATES = fontTemplates(normalizeGlyph, GLYPH_SIZE);
 
 /** Read a rendered screenshot end to end and return the digits as one string. */
 function readScreenshot(options) {
@@ -16,7 +14,7 @@ function readScreenshot(options) {
   const gray = toGray(shot.rgba, shot.width, shot.height);
   const found = findGrid(gray, shot.width, shot.height);
   expect(found).not.toBeNull();
-  return { shot, found, result: readGrid(found.warped, found.warpSize, TEMPLATES) };
+  return { shot, found, result: readGrid(found.warped, found.warpSize) };
 }
 
 describe("cellRegion", () => {
@@ -28,60 +26,13 @@ describe("cellRegion", () => {
   });
 });
 
-describe("inkBoundingBox", () => {
-  test("wraps the ink tightly", () => {
-    const mask = new Uint8Array(10 * 10);
-    for (let y = 3; y < 7; y += 1) for (let x = 2; x < 5; x += 1) mask[y * 10 + x] = 1;
-    expect(inkBoundingBox(mask, 10, 10)).toEqual({ x: 2, y: 3, width: 3, height: 4, count: 12 });
-  });
+describe("splitCell", () => {
+  /** The ink of a cell, or null when it holds a single shade. */
+  const cellInkMask = (gray, size) => {
+    const { cut, contrast } = splitCell(gray, size);
+    return contrast < MIN_CELL_CONTRAST ? null : gray.map((value) => (value <= cut ? 1 : 0));
+  };
 
-  test("returns null for a blank patch", () => {
-    expect(inkBoundingBox(new Uint8Array(16), 4, 4)).toBeNull();
-  });
-});
-
-describe("normalizeGlyph", () => {
-  test("produces the same picture whatever size the digit was drawn at", () => {
-    const small = glyphMask(7, 3);
-    const large = glyphMask(7, 9);
-    const a = normalizeGlyph(small.mask, small.width, small.height, { x: 0, y: 0, width: small.width, height: small.height }, GLYPH_SIZE);
-    const b = normalizeGlyph(large.mask, large.width, large.height, { x: 0, y: 0, width: large.width, height: large.height }, GLYPH_SIZE);
-    let difference = 0;
-    for (let i = 0; i < a.vector.length; i += 1) difference += Math.abs(a.vector[i] - b.vector[i]);
-    expect(difference / a.vector.length).toBeLessThan(0.12);
-    expect(a.aspect).toBeCloseTo(b.aspect, 2);
-  });
-
-  test("ignores ink that lies outside the box it was given", () => {
-    // A narrow digit, such as a 1, is scaled up a lot to fill the square. Without
-    // a hard edge at the box, the sampling reaches sideways into whatever else
-    // the cell holds, and the picture stops being the digit.
-    const width = 40;
-    const height = 40;
-    const patch = new Uint8Array(width * height);
-    for (let y = 8; y < 32; y += 1) for (let x = 19; x < 22; x += 1) patch[y * width + x] = 1; // the "1"
-    const box = { x: 19, y: 8, width: 3, height: 24 };
-    const clean = normalizeGlyph(patch, width, height, box, GLYPH_SIZE);
-
-    // Now add a pencil mark to the side, well outside the box.
-    for (let y = 8; y < 14; y += 1) for (let x = 2; x < 8; x += 1) patch[y * width + x] = 1;
-    const withNoise = normalizeGlyph(patch, width, height, box, GLYPH_SIZE);
-
-    expect([...withNoise.vector]).toEqual([...clean.vector]);
-  });
-
-  test("keeps the vector inside 0 and 1", () => {
-    const { mask, width, height } = glyphMask(8, 4);
-    const glyph = normalizeGlyph(mask, width, height, { x: 0, y: 0, width, height }, GLYPH_SIZE);
-    expect(glyph.vector).toHaveLength(GLYPH_SIZE * GLYPH_SIZE);
-    for (const value of glyph.vector) {
-      expect(value).toBeGreaterThanOrEqual(0);
-      expect(value).toBeLessThanOrEqual(1);
-    }
-  });
-});
-
-describe("cellInkMask", () => {
   /** A square patch of one brightness, with a darker bar drawn in the middle. */
   function patch(background, barLevel, size = 32) {
     const gray = new Uint8ClampedArray(size * size).fill(background);
@@ -134,27 +85,41 @@ describe("cellInkMask", () => {
   });
 });
 
-describe("classifyGlyph", () => {
-  test("recognises every digit it was trained on", () => {
-    for (let digit = 1; digit <= 9; digit += 1) {
-      const { mask, width, height } = glyphMask(digit, 7);
-      const glyph = normalizeGlyph(mask, width, height, { x: 0, y: 0, width, height }, GLYPH_SIZE);
-      const guess = classifyGlyph(glyph, TEMPLATES);
-      expect(guess.digit).toBe(digit);
-      expect(guess.confidence).toBeGreaterThan(0);
-    }
+describe("levelCell", () => {
+  const size = 32;
+  const slope = (extra = () => 0) =>
+    Uint8ClampedArray.from({ length: size * size }, (_, i) => 120 + (i % size) * 3 + extra(i % size, Math.floor(i / size)));
+
+  test("lays a cell with the edge of a shadow across it flat", () => {
+    const flat = levelCell(slope(), size);
+    expect(Math.max(...flat) - Math.min(...flat)).toBeLessThan(3);
   });
 
-  test("reports a runner-up so a doubtful cell can be repaired later", () => {
-    const { mask, width, height } = glyphMask(8, 6);
-    const guess = classifyGlyph(normalizeGlyph(mask, width, height, { x: 0, y: 0, width, height }, GLYPH_SIZE), TEMPLATES);
-    expect(guess.runnerUp).toBeGreaterThanOrEqual(1);
-    expect(guess.runnerUp).not.toBe(guess.digit);
+  test("keeps the digit when it takes the shadow out", () => {
+    const flat = levelCell(slope((x, y) => (x > 13 && x < 18 && y > 6 && y < 26 ? -50 : 0)), size);
+    expect(flat[16 * size + 15]).toBeLessThan(flat[16 * size + 3] - 35);
+    expect(flat[16 * size + 15]).toBeLessThan(flat[16 * size + 28] - 35);
+  });
+});
+
+describe("readCell", () => {
+  /** A cell with a tall stroke in the middle, and perhaps a mark in the corner. */
+  const cell = (mark) => {
+    const size = 32;
+    const gray = new Uint8ClampedArray(size * size).fill(240);
+    for (let y = 6; y < 26; y += 1) for (let x = 15; x < 18; x += 1) gray[y * size + x] = 40;
+    if (mark) for (let y = 6; y < 12; y += 1) for (let x = 6; x < 11; x += 1) gray[y * size + x] = 40;
+    return readCell(gray, size, MIN_CELL_CONTRAST);
+  };
+
+  test("ignores ink that lies outside the shape it picked", () => {
+    // A narrow digit such as a 1 leaves a wide space on both sides. A pencil mark
+    // in that space must not reach the network: it once turned a 1 into a 4.
+    expect([...cell(true).patch]).toEqual([...cell(false).patch]);
   });
 
-  test("returns nothing when there are no templates", () => {
-    const { mask, width, height } = glyphMask(3, 4);
-    expect(classifyGlyph(normalizeGlyph(mask, width, height, { x: 0, y: 0, width, height }, GLYPH_SIZE), [])).toBeNull();
+  test("gives nothing for an empty cell", () => {
+    expect(readCell(new Uint8ClampedArray(32 * 32).fill(240), 32, MIN_CELL_CONTRAST)).toBeNull();
   });
 });
 
@@ -255,12 +220,12 @@ describe("readGrid", () => {
     expect(result.text).toBe(PUZZLE.replace(/0/g, "."));
   });
 
-  test("reports a confidence and a runner-up for every digit it reads", () => {
+  test("reports the chances behind every digit it reads", () => {
     const { result } = readScreenshot({ puzzle: PUZZLE, clutter: false });
     for (let cell = 0; cell < 81; cell += 1) {
       if (result.digits[cell] === 0) continue;
       expect(result.confidences[cell]).toBeGreaterThan(0);
-      expect(result.alternates[cell]).toBeGreaterThanOrEqual(1);
+      expect(result.chances[cell][result.digits[cell]]).toBe(Math.max(...result.chances[cell]));
     }
   });
 });

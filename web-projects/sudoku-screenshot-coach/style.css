@@ -954,3 +954,15 @@ kbd {
 .has-puzzle .dropzone-hint {
   display: none;
 }
+
+/* --- the camera --- */
+
+#camera-button {
+  display: none;
+}
+
+@media (pointer: coarse) {
+  #camera-button {
+    display: inline-block;
+  }
+}

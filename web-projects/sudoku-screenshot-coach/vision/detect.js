@@ -3,21 +3,20 @@
 // The idea: the grid lines of a sudoku touch each other, so the whole grid is
 // one connected shape of ink. The search therefore labels every connected shape,
 // keeps the ones that could be a square frame, and then proves which one is the
-// puzzle by pulling it flat and counting its lines. A header bar or a photo can
+// puzzle by pulling it flat and looking for its lines (`lattice.js`). A header bar or a photo can
 // be bigger than the puzzle, but only the puzzle has ten evenly spaced lines in
 // both directions.
 //
 // Every step runs on plain typed arrays, so the detector is testable without a
 // browser.
 
-import { adaptiveThreshold, dilate, downscale, invertGray } from "./imaging.js";
+import { measureLattice, straighten } from "./lattice.js";
+import { adaptiveThreshold, countInk, dilate, downscale, invertGray } from "./imaging.js";
 
 /** Longest side the search works at. Bigger images are slow and no more accurate. */
 export const WORK_MAX_DIM = 900;
 /** Side of the flattened grid the rest of the pipeline reads. 9 cells of 48 px. */
 export const WARP_SIZE = 432;
-/** Share of a row that must be ink for it to count as a rule. */
-const LINE_DENSITY = 0.55;
 /**
  * Most of a sudoku is empty. A shape whose ink covers more than this share of
  * the flattened square is a block of colour, not a grid.
@@ -25,15 +24,28 @@ const LINE_DENSITY = 0.55;
 const MAX_INK_SHARE = 0.5;
 
 /**
- * How the rules of a candidate are judged, one search after the other.
+ * The searches, one after the other, until one finds a clear grid. `locate` is
+ * the threshold that finds shapes on the small image, and `judge` the one that
+ * checks the rules of a candidate. An empty one is the normal threshold.
  *
- * The first is the normal threshold. Many apps draw the rules inside a box so
- * faint that it misses them, because a bright digit or a thick border nearby
- * outweighs them in its wide window. The second looks through a narrow window
- * and accepts a small step in brightness. It runs only when the first finds no
- * grid, because it also picks up more noise. See adr/0005.
+ * The first finds a screenshot. The next ones look through a narrow window and
+ * accept a small step in brightness, which finds the faint rules of a dark theme
+ * and the grey hairlines of a newspaper. They also pick up more noise, so keep
+ * them last. See adr/0005 and adr/0009.
  */
-const RULE_SEARCHES = [{ radius: undefined, tolerance: undefined }, { radius: 8, tolerance: 3 }];
+const FAINT = { radius: 8, tolerance: 4 };
+const SEARCHES = [
+  { locate: {}, judge: {} },
+  { locate: {}, judge: FAINT },
+  { locate: { radius: 12, tolerance: 5 }, judge: FAINT },
+  { locate: { radius: 20, tolerance: 3 }, judge: { radius: 8, tolerance: 2.5 } },
+];
+/** A score that ends the search. */
+const GOOD_SCORE = 0.93;
+/** Points taken along each side of a shape. */
+const SIDE_POINTS = 40;
+/** Below this a candidate is not worth pulling into place. */
+const REFINE_SCORE = 0.55;
 
 /**
  * Group the ink into connected shapes, counting diagonal contact as connected.
@@ -136,19 +148,28 @@ export function cornersOfComponent(labels, width, height, component) {
  * Solve the 3x3 projective transform that sends each `from` point to the
  * matching `to` point. Pass the flat square as `from` and the quad found in the
  * image as `to`, so the result maps an output pixel back to the pixel to sample.
+ * More than four pairs give the transform that fits them all best.
  * @returns {Float64Array|null} nine numbers, row major, or null when the points
  *   are degenerate (three of them on one line).
  */
 export function solveHomography(from, to) {
-  const a = [];
-  const b = [];
-  for (let index = 0; index < 4; index += 1) {
+  let a = [];
+  let b = [];
+  for (let index = 0; index < from.length; index += 1) {
     const { x: u, y: v } = from[index];
     const { x, y } = to[index];
     a.push([u, v, 1, 0, 0, 0, -u * x, -v * x]);
     b.push(x);
     a.push([0, 0, 0, u, v, 1, -u * y, -v * y]);
     b.push(y);
+  }
+  if (from.length > 4) {
+    // More points than unknowns: solve for the least squared error.
+    const rows = a;
+    const sides = b;
+    const sumOver = (value) => rows.reduce((sum, row, index) => sum + value(row, index), 0);
+    a = Array.from({ length: 8 }, (_, i) => Array.from({ length: 8 }, (_, j) => sumOver((row) => row[i] * row[j])));
+    b = Array.from({ length: 8 }, (_, i) => sumOver((row, index) => row[i] * sides[index]));
   }
 
   // Gaussian elimination with partial pivoting on the 8x8 system.
@@ -197,64 +218,25 @@ function sampleBilinear(gray, width, height, x, y) {
   return top * (1 - fy) + bottom * fy;
 }
 
-/** Pull the quad the transform describes into a flat square image of `size` pixels. */
-export function warpGray(gray, width, height, matrix, size) {
+/**
+ * Pull the quad the transform describes into a flat square image of `size` pixels.
+ * `edge` of those pixels on each side show what lies around the quad.
+ */
+export function warpGray(gray, width, height, matrix, size, edge = 0) {
   const out = new Uint8ClampedArray(size * size);
   for (let v = 0; v < size; v += 1) {
     for (let u = 0; u < size; u += 1) {
-      const point = applyHomography(matrix, u + 0.5, v + 0.5);
+      const point = applyHomography(matrix, u + 0.5 - edge, v + 0.5 - edge);
       out[v * size + u] = Math.round(sampleBilinear(gray, width, height, point.x, point.y));
     }
   }
   return out;
 }
 
-/**
- * How much the flattened square looks like a sudoku grid, from 0 to 1.
- *
- * A sudoku is ten rules across and ten down, evenly spaced. The score is the
- * share of those twenty rules that are really there.
- *
- * One check comes first. A sudoku is mostly empty space: its rules and digits
- * cover only a small part of it. A shape that is filled with ink has a dense row
- * at every position, so it would pass for a rule everywhere and score perfectly.
- * A block of highlight colour, or a dark page seen through the inverted pass, is
- * exactly that. Anything that solid scores zero whatever its rows look like.
- */
-export function scoreGridLines(mask, size) {
-  let ink = 0;
-  for (let index = 0; index < mask.length; index += 1) ink += mask[index];
-  if (ink / mask.length > MAX_INK_SHARE) return 0;
+/** Narrowest shape, width against height, that can be a sudoku seen at an angle. */
+const MIN_RATIO = 0.45;
 
-  const step = size / 9;
-  const tolerance = Math.max(2, Math.round(step / 5));
-
-  /** Is there a dense line within `tolerance` of this position? */
-  const hasLine = (position, horizontal) => {
-    const centre = Math.round(position);
-    for (let offset = -tolerance; offset <= tolerance; offset += 1) {
-      const index = centre + offset;
-      if (index < 0 || index >= size) continue;
-      let along = 0;
-      for (let step2 = 0; step2 < size; step2 += 1) {
-        along += horizontal ? mask[index * size + step2] : mask[step2 * size + index];
-      }
-      if (along / size >= LINE_DENSITY) return true;
-    }
-    return false;
-  };
-
-  let found = 0;
-  for (let index = 0; index <= 9; index += 1) {
-    // The outer rules sit on the very edge, so nudge them inwards by a pixel.
-    const position = Math.min(size - 1, Math.max(0, index * step + (index === 0 ? 1 : index === 9 ? -1 : 0)));
-    if (hasLine(position, true)) found += 1;
-    if (hasLine(position, false)) found += 1;
-  }
-  return found / 20;
-}
-
-/** Reject a quad that is not close to a square. */
+/** Reject a quad that cannot be a square, not even one seen at a sharp angle. */
 function looksSquare(quad) {
   const sides = [0, 1, 2, 3].map((index) => {
     const a = quad[index];
@@ -264,11 +246,11 @@ function looksSquare(quad) {
   const shortest = Math.min(...sides);
   const longest = Math.max(...sides);
   if (shortest < 24) return false;
-  if (longest / shortest > 1.5) return false;
-  // The two diagonals of a square are close to equal.
+  if (longest / shortest > 2.2) return false;
+  // The two diagonals of a square stay close to equal.
   const d1 = Math.hypot(quad[2].x - quad[0].x, quad[2].y - quad[0].y);
   const d2 = Math.hypot(quad[3].x - quad[1].x, quad[3].y - quad[1].y);
-  return Math.max(d1, d2) / Math.min(d1, d2) <= 1.4;
+  return Math.max(d1, d2) / Math.min(d1, d2) <= 1.8;
 }
 
 const FLAT_SQUARE = (size) => [
@@ -277,6 +259,112 @@ const FLAT_SQUARE = (size) => [
   { x: size, y: size },
   { x: 0, y: size },
 ];
+
+/** Pixels of the picture to look at around the flattened grid. */
+const EDGE = 16;
+
+/** Flatten one candidate and measure how much of a sudoku it holds. */
+function judgeQuad(quad, full, warpSize, { radius, tolerance }) {
+  const matrix = solveHomography(FLAT_SQUARE(warpSize), quad);
+  if (!matrix) return null;
+  const size = warpSize + EDGE * 2;
+  const warped = warpGray(full.gray, full.width, full.height, matrix, size, EDGE);
+  const mask = adaptiveThreshold(warped, size, size, radius, tolerance);
+  const lattice = measureLattice(mask, size, EDGE);
+  // A filled block has ink in every row, so it would pass for a rule everywhere.
+  const score = countInk(mask) / mask.length > MAX_INK_SHARE ? 0 : lattice.score;
+  return { quad, matrix, lattice, score };
+}
+
+/**
+ * The corners as the four sides of a shape see them, clockwise from the top left.
+ * A finger or a shadow on one side of the grid joins its outline and drags a
+ * corner with it. So each side is the straight line that most of the outermost
+ * ink agrees on, and the corners are where those lines cross. It works for a grid
+ * that is not turned far; `cornersOfComponent` covers the rest.
+ */
+export function cornersBySides(labels, width, component) {
+  const { id, minX, maxX, minY, maxY } = component;
+  const isInk = (x, y) => labels[y * width + x] === id;
+  /** Outermost ink along one side, as [position along the side, depth] pairs. */
+  const outline = (length, depthLength, at) => {
+    const points = [];
+    for (let k = 0; k <= SIDE_POINTS; k += 1) {
+      const along = Math.round((k / SIDE_POINTS) * length);
+      for (let depth = 0; depth < depthLength / 3; depth += 1) {
+        if (!at(along, depth)) continue;
+        points.push([along, depth]);
+        break;
+      }
+    }
+    return points;
+  };
+  /** The line depth = a + b * along that most points agree on. */
+  const agree = (points, tolerance) => {
+    let best = { votes: 0, a: 0, b: 0 };
+    for (let i = 0; i < points.length; i += 1) {
+      for (let j = i + 6; j < points.length; j += 1) {
+        const b = (points[j][1] - points[i][1]) / (points[j][0] - points[i][0]);
+        const a = points[i][1] - b * points[i][0];
+        let votes = 0;
+        for (const [along, depth] of points) if (Math.abs(a + b * along - depth) <= tolerance) votes += 1;
+        if (votes > best.votes) best = { votes, a, b };
+      }
+    }
+    return best;
+  };
+  const w = maxX - minX;
+  const h = maxY - minY;
+  const tolerance = Math.max(1.5, Math.min(w, h) * 0.008);
+  const top = agree(outline(w, h, (along, depth) => isInk(minX + along, minY + depth)), tolerance);
+  const bottom = agree(outline(w, h, (along, depth) => isInk(minX + along, maxY - depth)), tolerance);
+  const left = agree(outline(h, w, (along, depth) => isInk(minX + depth, minY + along)), tolerance);
+  const right = agree(outline(h, w, (along, depth) => isInk(maxX - depth, minY + along)), tolerance);
+  if (Math.min(top.votes, bottom.votes, left.votes, right.votes) < 6) return null;
+  /** Where y = p + q * x meets x = r + s * y. */
+  const cross = (p, q, r, s) => {
+    const x = (r + s * p) / (1 - s * q);
+    return { x: minX + x, y: minY + p + q * x };
+  };
+  return [
+    cross(top.a, top.b, left.a, left.b),
+    cross(top.a, top.b, w - right.a, -right.b),
+    cross(h - bottom.a, -bottom.b, w - right.a, -right.b),
+    cross(h - bottom.a, -bottom.b, left.a, left.b),
+  ];
+}
+
+/** How many times to pull the corners into place. */
+const REFINE_ROUNDS = 4;
+
+/**
+ * Move the corners to where the rules say they are.
+ * The corners come from the outline of one shape, and a shadow or a letter that
+ * touches the outline pulls them away. The hundred crossings inside the grid
+ * outvote one bad corner.
+ */
+function refineQuad(candidate, full, warpSize, rules) {
+  let best = candidate;
+  for (let round = 0; round < REFINE_ROUNDS; round += 1) {
+    const bend = straighten(best.lattice, warpSize);
+    const flat = [];
+    const real = [];
+    for (let row = 0; row <= 9; row += 1) {
+      for (let col = 0; col <= 9; col += 1) {
+        const point = bend((col * warpSize) / 9, (row * warpSize) / 9);
+        flat.push({ x: col / 9, y: row / 9 });
+        real.push(applyHomography(best.matrix, point.x, point.y));
+      }
+    }
+    const fit = solveHomography(flat, real);
+    if (!fit) break;
+    const quad = FLAT_SQUARE(1).map(({ x, y }) => applyHomography(fit, x, y));
+    const next = judgeQuad(quad, full, warpSize, rules);
+    if (!next || next.score < best.score) break;
+    best = { ...best, ...next };
+  }
+  return best;
+}
 
 /** Two candidates score alike when they sit this close. */
 const SCORE_TIE = 0.02;
@@ -306,11 +394,12 @@ function isBetter(candidate, best) {
  * @param {{gray, width, height, back}} work the downscaled image; `back` maps
  *   a working coordinate to a full-resolution one
  * @param {{gray, width, height}} full the image at its own resolution
- * @param {{radius?: number, tolerance?: number}} rules the threshold that judges the rules
+ * @param {{locate: object, judge: object}} search one entry of `SEARCHES`
  */
-function searchOnce(work, full, dilateRadius, warpSize, rules) {
+function searchOnce(work, full, dilateRadius, warpSize, search) {
   const { gray, width, height } = work;
-  const mask = dilate(adaptiveThreshold(gray, width, height), width, height, dilateRadius);
+  const ink = adaptiveThreshold(gray, width, height, search.locate.radius, search.locate.tolerance);
+  const mask = dilate(ink, width, height, dilateRadius);
   const { labels, components } = labelComponents(mask, width, height);
   const minSide = Math.max(30, Math.round(Math.min(width, height) * 0.08));
 
@@ -320,30 +409,30 @@ function searchOnce(work, full, dilateRadius, warpSize, rules) {
       const boxHeight = component.maxY - component.minY + 1;
       if (boxWidth < minSide || boxHeight < minSide) return false;
       const ratio = boxWidth / boxHeight;
-      return ratio > 0.65 && ratio < 1.55;
+      return ratio > MIN_RATIO && ratio < 1 / MIN_RATIO;
     })
     .sort((a, b) => (b.maxX - b.minX) * (b.maxY - b.minY) - (a.maxX - a.minX) * (a.maxY - a.minY))
     .slice(0, 12);
 
   let best = null;
   for (const component of candidates) {
-    const found = cornersOfComponent(labels, width, height, component);
-    if (!found || !looksSquare(found)) continue;
-    // Move the corners to full-resolution coordinates before warping.
-    const quad = found.map((corner) => ({ x: corner.x * work.back, y: corner.y * work.back }));
-    const matrix = solveHomography(FLAT_SQUARE(warpSize), quad);
-    if (!matrix) continue;
-    const warped = warpGray(full.gray, full.width, full.height, matrix, warpSize);
-    const score = scoreGridLines(adaptiveThreshold(warped, warpSize, warpSize, rules.radius, rules.tolerance), warpSize);
     const area = (component.maxX - component.minX + 1) * (component.maxY - component.minY + 1);
-    const candidate = { quad, warped, score, area };
-    if (isBetter(candidate, best)) best = candidate;
+    for (const corners of [cornersOfComponent(labels, width, height, component), cornersBySides(labels, width, component)]) {
+      if (!corners || !looksSquare(corners)) continue;
+      // Move the corners to full-resolution coordinates before warping.
+      const quad = corners.map((corner) => ({ x: corner.x * work.back, y: corner.y * work.back }));
+      const judged = judgeQuad(quad, full, warpSize, search.judge);
+      if (!judged) continue;
+      const candidate = { ...judged, area, search };
+      if (isBetter(candidate, best)) best = candidate;
+      if (judged.score >= GOOD_SCORE) break;
+    }
   }
   return best;
 }
 
 /** The best candidate over both polarities and every amount of gap-closing. */
-function searchPolarities(small, back, original, warpSize, rules) {
+function searchPolarities(small, back, original, warpSize, search) {
   let best = null;
   for (const inverted of [false, true]) {
     // A light grid on a dark page becomes a dark grid on a light page.
@@ -355,7 +444,7 @@ function searchPolarities(small, back, original, warpSize, rules) {
     };
     const full = { ...original, gray: inverted ? invertGray(original.gray) : original.gray };
     for (const dilateRadius of [0, 1, 2]) {
-      const found = searchOnce(work, full, dilateRadius, warpSize, rules);
+      const found = searchOnce(work, full, dilateRadius, warpSize, search);
       if (found && isBetter(found, best)) best = { ...found, inverted };
       // A perfect score cannot be beaten, so stop early.
       if (best && best.score >= 1) return best;
@@ -382,12 +471,35 @@ export function findGrid(gray, width, height, options = {}) {
   const back = 1 / small.scale;
 
   let best = null;
-  for (const rules of RULE_SEARCHES) {
-    best = searchPolarities(small, back, { gray, width, height }, warpSize, rules);
-    if (best && best.score >= minScore) break;
+  for (const search of SEARCHES) {
+    const found = searchPolarities(small, back, { gray, width, height }, warpSize, search);
+    if (found && isBetter(found, best)) best = found;
+    if (best && best.score >= GOOD_SCORE) break;
   }
 
-  if (!best || best.score < minScore) return null;
-  // `quad` and `warped` already sit at full resolution, so nothing is redone here.
-  return { quad: best.quad, score: best.score, warped: best.warped, warpSize, inverted: best.inverted };
+  if (!best || best.score < REFINE_SCORE) return null;
+  const source = best.inverted ? invertGray(gray) : gray;
+  best = refineQuad(best, { gray: source, width, height }, warpSize, best.search.judge);
+  if (best.score < minScore) return null;
+
+  // Read the picture once more, along the bent rules this time.
+  const bend = straighten(best.lattice, warpSize);
+  const warped = new Uint8ClampedArray(warpSize * warpSize);
+  for (let v = 0; v < warpSize; v += 1) {
+    for (let u = 0; u < warpSize; u += 1) {
+      const flat = bend(u + 0.5, v + 0.5);
+      const point = applyHomography(best.matrix, flat.x, flat.y);
+      warped[v * warpSize + u] = Math.round(sampleBilinear(source, width, height, point.x, point.y));
+    }
+  }
+  return { quad: best.quad, score: best.score, warped, warpSize, inverted: best.inverted };
+}
+
+/** Turn a square picture a quarter turn clockwise. */
+export function turnSquare(square, size) {
+  const out = new Uint8ClampedArray(square.length);
+  for (let y = 0; y < size; y += 1) {
+    for (let x = 0; x < size; x += 1) out[x * size + (size - 1 - y)] = square[y * size + x];
+  }
+  return out;
 }

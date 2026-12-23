@@ -1,27 +1,21 @@
 // Reads the 81 digits out of a grid that `detect.js` has pulled flat.
 //
-// There is no OCR library here. A sudoku holds nine shapes only, drawn large and
-// clean, so the reader normalises each cell to a small fixed picture and compares
-// it with pictures of the digits 1 to 9. That is faster than a general OCR engine
-// and easier to reason about: a wrong reading is a nearest-match distance, not a
-// black box. See adr/0002.
-//
-// The page builds the reference pictures from browser fonts (`fonts.js`); the
-// tests build them from a pixel font. Both go through `normalizeGlyph`, so the
-// two paths stay comparable.
+// Each cell is judged on its own: split it into ink and paper, take the shape
+// that could be a digit, and hand a small picture of it to the network in
+// `digitNet.js`. The network answers with a chance for every digit, and for "not
+// a digit", which the repair step in `recognize.js` needs as much as the answer.
 
 import { labelComponents } from "./detect.js";
+import { PATCH_SIZE, digitChances } from "./digitNet.js";
 
-/** Side of the little square picture every digit is squeezed into. */
-export const GLYPH_SIZE = 16;
 /** Share of the cell trimmed off each edge, to drop the grid lines. */
-export const CELL_MARGIN = 0.17;
+export const CELL_MARGIN = 0.13;
 /**
  * A digit fills a good part of its cell. Measured on real screenshots, a digit
  * stands about seven tenths as tall as the trimmed cell and a pencil mark about
  * three tenths, so a shape below this share of the cell is not a digit.
  */
-export const MIN_DIGIT_HEIGHT_OF_CELL = 0.35;
+export const MIN_DIGIT_HEIGHT_OF_CELL = 0.31;
 /**
  * A digit is also close in height to the other digits of the same grid. This is
  * the share of the measured digit height a shape must reach. It carries grids
@@ -31,9 +25,26 @@ export const MIN_DIGIT_HEIGHT_OF_REFERENCE = 0.55;
 /**
  * How far apart the two brightness groups of a cell must sit before the darker
  * one counts as ink. Below this the cell holds one shade with a little wobble,
- * which is an empty cell, plain or highlighted.
+ * which is an empty cell, plain or highlighted. This is enough on a screen.
  */
 export const MIN_CELL_CONTRAST = 45;
+/**
+ * A blurred or badly lit photo has far less contrast, so the limit follows the
+ * grid: this share of what its clearest cells show, and never below the noise.
+ */
+const MIN_CONTRAST_OF_REFERENCE = 0.3;
+const MIN_PHOTO_CONTRAST = 10;
+
+/**
+ * How likely a digit must be before the cell holds it. It is below a half on
+ * purpose: a thin 1 often reads as "perhaps not a digit", and a mark in an empty
+ * cell seldom gets this far. Measured on real photos and app screenshots: lower
+ * lets stains in, higher loses thin digits.
+ */
+const MIN_DIGIT_CHANCE = 0.25;
+
+/** Thickest leftover of a rule at the edge of a trimmed cell, as a share of it. */
+const RULE_LEFTOVER = 0.16;
 
 /** Where one cell sits inside the flattened grid. */
 export function cellRegion(row, col, warpSize) {
@@ -41,106 +52,57 @@ export function cellRegion(row, col, warpSize) {
   return { x: Math.round(col * size), y: Math.round(row * size), size: Math.round(size) };
 }
 
-/** The tight box around the ink, or null when the patch is blank. */
-export function inkBoundingBox(mask, width, height) {
-  let minX = width;
-  let minY = height;
-  let maxX = -1;
-  let maxY = -1;
-  let count = 0;
-  for (let y = 0; y < height; y += 1) {
-    for (let x = 0; x < width; x += 1) {
-      if (!mask[y * width + x]) continue;
-      count += 1;
-      if (x < minX) minX = x;
-      if (x > maxX) maxX = x;
-      if (y < minY) minY = y;
-      if (y > maxY) maxY = y;
-    }
-  }
-  if (maxX < 0) return null;
-  return { x: minX, y: minY, width: maxX - minX + 1, height: maxY - minY + 1, count };
-}
+/** How many times to fit the light over a cell, dropping the ink each time. */
+const LIGHT_ROUNDS = 3;
 
 /**
- * Squeeze the ink inside `box` into a fixed square picture.
- * The shape keeps its proportions and sits in the middle, so the same digit
- * drawn at any size lands on the same picture. Each output value is the share of
- * ink in the piece of the source it covers, which keeps thin strokes visible.
- * @returns {{vector: Float32Array, aspect: number, fill: number}}
+ * Take the slope of the light out of one cell.
+ *
+ * The edge of a shadow makes one side of a cell darker than the other, and the
+ * step between the two sides can be bigger than the step between ink and paper.
+ * So the brightness of the paper is fitted as a tilted plane, and the cell is
+ * laid flat. A cell of a screenshot has no slope, so it stays as it is.
  */
-export function normalizeGlyph(mask, width, height, box, glyphSize = GLYPH_SIZE) {
-  const vector = new Float32Array(glyphSize * glyphSize);
-  const inner = glyphSize - 4; // leave a two-pixel margin all round
-  const scale = Math.min(inner / box.width, inner / box.height);
-  const drawWidth = Math.max(1, box.width * scale);
-  const drawHeight = Math.max(1, box.height * scale);
-  const offsetX = (glyphSize - drawWidth) / 2;
-  const offsetY = (glyphSize - drawHeight) / 2;
-
-  for (let y = 0; y < glyphSize; y += 1) {
-    for (let x = 0; x < glyphSize; x += 1) {
-      // Map this output pixel back to a rectangle of the source box.
-      const sx0 = box.x + ((x - offsetX) / scale);
-      const sy0 = box.y + ((y - offsetY) / scale);
-      const sx1 = sx0 + 1 / scale;
-      const sy1 = sy0 + 1 / scale;
-      let ink = 0;
-      let total = 0;
-      for (let sy = Math.floor(sy0); sy < Math.ceil(sy1); sy += 1) {
-        for (let sx = Math.floor(sx0); sx < Math.ceil(sx1); sx += 1) {
-          total += 1;
-          // Anything outside the box counts as background. Without this, a
-          // narrow digit such as a 1 is blown up so much that the sampling
-          // reaches into the rest of the cell and picks up pencil marks.
-          if (sx < box.x || sx >= box.x + box.width || sy < box.y || sy >= box.y + box.height) continue;
-          if (sx < 0 || sx >= width || sy < 0 || sy >= height) continue;
-          if (mask[sy * width + sx]) ink += 1;
-        }
-      }
-      vector[y * glyphSize + x] = total > 0 ? ink / total : 0;
+export function levelCell(gray, size) {
+  const middle = (size - 1) / 2;
+  let plane = [0, 0, -Infinity]; // slope across, slope down, height in the middle
+  for (let round = 0; round < LIGHT_ROUNDS; round += 1) {
+    let n = 0, sx = 0, sy = 0, sxx = 0, sxy = 0, syy = 0, sz = 0, sxz = 0, syz = 0;
+    for (let index = 0; index < gray.length; index += 1) {
+      const x = (index % size) - middle;
+      const y = Math.floor(index / size) - middle;
+      const z = gray[index];
+      // Ink sits below the plane. Leave it out, so that only paper is fitted.
+      if (z < plane[0] * x + plane[1] * y + plane[2] - 2) continue;
+      n += 1;
+      sx += x;
+      sy += y;
+      sz += z;
+      sxx += x * x;
+      sxy += x * y;
+      syy += y * y;
+      sxz += x * z;
+      syz += y * z;
     }
+    if (n < size) break;
+    // Two unknown slopes, after the means are taken out.
+    const xx = sxx - (sx * sx) / n;
+    const xy = sxy - (sx * sy) / n;
+    const yy = syy - (sy * sy) / n;
+    const xz = sxz - (sx * sz) / n;
+    const yz = syz - (sy * sz) / n;
+    const det = xx * yy - xy * xy;
+    if (Math.abs(det) < 1e-6) break;
+    const a = (xz * yy - yz * xy) / det;
+    const b = (yz * xx - xz * xy) / det;
+    plane = [a, b, (sz - a * sx - b * sy) / n];
   }
-
-  let sum = 0;
-  for (const value of vector) sum += value;
-  return { vector, aspect: box.width / box.height, fill: sum / vector.length };
-}
-
-/** Squared distance between two pictures, plus a small penalty for a different shape. */
-function glyphDistance(glyph, template) {
-  let sum = 0;
-  for (let i = 0; i < glyph.vector.length; i += 1) {
-    const difference = glyph.vector[i] - template.vector[i];
-    sum += difference * difference;
-  }
-  const shape = Math.abs(glyph.aspect - template.aspect);
-  return sum / glyph.vector.length + shape * 0.05;
-}
-
-/**
- * Name the digit a picture looks most like.
- * @returns {{digit: number, distance: number, runnerUp: number|null, confidence: number}|null}
- *   `confidence` is how much better the winner is than the best other digit,
- *   from 0 (a coin flip) to 1 (a perfect match with no rival).
- */
-export function classifyGlyph(glyph, templates) {
-  if (!templates || templates.length === 0) return null;
-  const bestPerDigit = new Map();
-  for (const template of templates) {
-    const distance = glyphDistance(glyph, template);
-    const current = bestPerDigit.get(template.digit);
-    if (current === undefined || distance < current) bestPerDigit.set(template.digit, distance);
-  }
-  const ranked = [...bestPerDigit.entries()].sort((a, b) => a[1] - b[1]);
-  const [digit, distance] = ranked[0];
-  const runner = ranked[1] ?? null;
-  const confidence = runner ? Math.max(0, Math.min(1, (runner[1] - distance) / (runner[1] + 1e-6))) : 1;
-  return { digit, distance, runnerUp: runner ? runner[0] : null, confidence };
+  return gray.map((z, index) => z - plane[0] * ((index % size) - middle) - plane[1] * (Math.floor(index / size) - middle));
 }
 
 /**
- * Split one cell into ink and background, judging it against itself.
+ * Find the brightness that splits one cell into ink and paper, judging it
+ * against itself.
  *
  * The cut is Otsu's: the brightness that best separates the pixels of the cell
  * into two groups. Judging the cell on its own is what makes a highlighted cell
@@ -151,10 +113,10 @@ export function classifyGlyph(glyph, templates) {
  *
  * @param {Uint8ClampedArray} gray the brightness of every pixel of the cell
  * @param {number} size the side of the square patch
- * @returns {Uint8Array|null} 1 where there is ink, or null when the cell holds
- *   only one shade, which is what an empty cell looks like.
+ * @returns {{cut: number, dark: number, light: number, contrast: number}} the
+ *   last darkest level that is ink, the mean of each group, and their distance
  */
-export function cellInkMask(gray, size) {
+export function splitCell(gray, size) {
   const total = size * size;
   const histogram = new Uint32Array(256);
   for (let index = 0; index < total; index += 1) histogram[gray[index]] += 1;
@@ -186,31 +148,26 @@ export function cellInkMask(gray, size) {
     }
   }
 
-  // One flat shade always splits somewhere, so require the two groups to be
-  // genuinely different before calling the darker one ink.
-  if (lightMean - darkMean < MIN_CELL_CONTRAST) return null;
-
-  const mask = new Uint8Array(total);
-  for (let index = 0; index < total; index += 1) mask[index] = gray[index] <= cut ? 1 : 0;
-  return mask;
+  return { cut, dark: darkMean, light: lightMean, contrast: bestSpread < 0 ? 0 : lightMean - darkMean };
 }
 
-/** Cut one cell out of the flattened grid, trimming the margin that holds the rules. */
-function cropCell(warped, warpSize, row, col) {
+/**
+ * Cut one cell out of the flattened grid, trimming the margin that holds the rules.
+ * @param {number} [stride] pixels per row of `warped`, when it is not the whole grid
+ */
+export function cropCell(warped, warpSize, row, col, stride = warpSize) {
   const region = cellRegion(row, col, warpSize);
   const margin = Math.round(region.size * CELL_MARGIN);
   const cropSize = region.size - margin * 2;
-  if (cropSize < 6) return null;
   const gray = new Uint8ClampedArray(cropSize * cropSize);
   for (let y = 0; y < cropSize; y += 1) {
     for (let x = 0; x < cropSize; x += 1) {
       const sx = Math.min(warpSize - 1, region.x + margin + x);
       const sy = Math.min(warpSize - 1, region.y + margin + y);
-      gray[y * cropSize + x] = warped[sy * warpSize + sx];
+      gray[y * cropSize + x] = warped[sy * stride + sx];
     }
   }
-  const crop = cellInkMask(gray, cropSize);
-  return crop ? { crop, cropSize } : { crop: null, cropSize };
+  return { gray: levelCell(gray, cropSize), cropSize };
 }
 
 /**
@@ -231,6 +188,11 @@ function mainShape(crop, cropSize) {
     const width = component.maxX - component.minX + 1;
     const height = component.maxY - component.minY + 1;
     if (component.count < 5) return false; // speckle
+    // What is left of a rule hugs one edge of the cell, long and thin.
+    const atSide = component.minX === 0 || component.maxX === cropSize - 1;
+    const atEnd = component.minY === 0 || component.maxY === cropSize - 1;
+    if (atSide && width <= cropSize * RULE_LEFTOVER && height > width * 2) return false;
+    if (atEnd && height <= cropSize * RULE_LEFTOVER && width > height * 2) return false;
     // A highlight behind the cell fills it corner to corner. A digit never does.
     if (width > cropSize * 0.9 && height > cropSize * 0.9) return false;
     return true;
@@ -268,6 +230,57 @@ function mainShape(crop, cropSize) {
 }
 
 /**
+ * Cut the picture of a digit that the network reads: a square around the shape,
+ * with the digit in the middle, 0 for paper and 1 for ink.
+ *
+ * It keeps the grey of the photo instead of the black and white mask, because on
+ * a blurred digit the greys are what tells a 6 from an 8. Ink of any other shape
+ * counts as paper, so a pencil mark in the corner never reaches the network.
+ */
+function digitPatch(gray, size, { box, mask, ink }, { light, contrast }) {
+  const side = Math.max(box.width, box.height) * 1.3;
+  const left = box.x + (box.width - side) / 2;
+  const top = box.y + (box.height - side) / 2;
+  const inkAt = (x, y) => {
+    if (x < 0 || y < 0 || x >= size || y >= size) return 0;
+    const index = y * size + x;
+    if (ink[index] && !mask[index]) return 0;
+    return Math.max(0, Math.min(1.25, (light - gray[index]) / contrast));
+  };
+  const patch = new Float32Array(PATCH_SIZE * PATCH_SIZE);
+  for (let v = 0; v < PATCH_SIZE; v += 1) {
+    for (let u = 0; u < PATCH_SIZE; u += 1) {
+      const x = left + ((u + 0.5) * side) / PATCH_SIZE - 0.5;
+      const y = top + ((v + 0.5) * side) / PATCH_SIZE - 0.5;
+      const x0 = Math.floor(x);
+      const y0 = Math.floor(y);
+      const fx = x - x0;
+      const fy = y - y0;
+      patch[v * PATCH_SIZE + u] =
+        (inkAt(x0, y0) * (1 - fx) + inkAt(x0 + 1, y0) * fx) * (1 - fy) +
+        (inkAt(x0, y0 + 1) * (1 - fx) + inkAt(x0 + 1, y0 + 1) * fx) * fy;
+    }
+  }
+  return patch;
+}
+
+/**
+ * Find what one cell holds, and draw the picture the network reads.
+ * The training scripts call this too, so the network learns from exactly what
+ * the page will show it.
+ * @param {number} minContrast how far apart ink and paper must sit
+ * @returns {{box: object, patch: Float32Array}|null} null for an empty cell
+ */
+export function readCell(gray, size, minContrast) {
+  const split = splitCell(gray, size);
+  if (split.contrast < minContrast) return null;
+  const ink = gray.map((value) => (value <= split.cut ? 1 : 0));
+  const shape = mainShape(ink, size);
+  if (!shape) return null;
+  return { box: shape.box, patch: digitPatch(gray, size, { ...shape, ink }, split) };
+}
+
+/**
  * Decide whether a shape is a digit rather than noise or a leftover rule.
  * @param {number} minHeight the height a digit must reach in this grid
  */
@@ -289,51 +302,52 @@ function looksLikeDigit(box, cropSize, minHeight) {
  *
  * @param {Uint8ClampedArray} warped the grid pulled flat, `warpSize` on a side
  * @param {number} warpSize
- * @param {Array} templates reference pictures, from `fonts.js` or the test font
- * @returns {{digits: Int8Array, confidences: Float32Array, alternates: Int8Array,
- *   text: string, filled: number, glyphs: Array, digitHeight: number}}
- *   `alternates` holds the second-best digit per cell, which the repair step uses.
+ * @returns {{digits: Int8Array, confidences: Float32Array, chances: Array,
+ *   text: string, filled: number, digitHeight: number, certainty: number}}
+ *   `chances` holds the answer of the network per cell, or null for a cell with
+ *   nothing in it. `confidences` is the lead of the answer over the next one.
+ *   `certainty` is how much of a digit the marks in this grid look like, from 0
+ *   to 1; a grid read sideways scores low.
  */
-export function readGrid(warped, warpSize, templates) {
-  const digits = new Int8Array(81);
-  const confidences = new Float32Array(81);
-  const alternates = new Int8Array(81);
-  const glyphs = new Array(81).fill(null);
-  let filled = 0;
+export function readGrid(warped, warpSize) {
+  const crops = Array.from({ length: 81 }, (_, cell) => cropCell(warped, warpSize, Math.floor(cell / 9), cell % 9));
+  const { cropSize } = crops[0];
 
-  // Pass one: the main shape of every cell.
-  const shapes = new Array(81).fill(null);
-  let cropSize = 0;
-  for (let row = 0; row < 9; row += 1) {
-    for (let col = 0; col < 9; col += 1) {
-      const cropped = cropCell(warped, warpSize, row, col);
-      if (!cropped) continue;
-      cropSize = cropped.cropSize;
-      if (cropped.crop) shapes[row * 9 + col] = mainShape(cropped.crop, cropped.cropSize);
-    }
-  }
+  // The clearest tenth of the cells says how dark ink is in this picture.
+  const contrasts = crops.map(({ gray }) => splitCell(gray, cropSize).contrast).sort((a, b) => a - b);
+  const minContrast = Math.min(
+    MIN_CELL_CONTRAST,
+    Math.max(MIN_PHOTO_CONTRAST, contrasts[72] * MIN_CONTRAST_OF_REFERENCE)
+  );
+  const cells = crops.map(({ gray }) => readCell(gray, cropSize, minContrast));
 
   // How tall a digit is in this grid: the tall end of what was found, ignoring
   // the very tallest so one odd shape cannot move the mark.
-  const heights = shapes.filter(Boolean).map((shape) => shape.box.height).sort((a, b) => a - b);
+  const heights = cells.filter(Boolean).map(({ box }) => box.height).sort((a, b) => a - b);
   const reference = heights.length > 0 ? heights[Math.floor((heights.length - 1) * 0.9)] : 0;
   const minHeight = Math.max(cropSize * MIN_DIGIT_HEIGHT_OF_CELL, reference * MIN_DIGIT_HEIGHT_OF_REFERENCE);
 
-  // Pass two: read the shapes that are tall enough to be digits.
-  for (let cell = 0; cell < 81; cell += 1) {
-    const shape = shapes[cell];
-    if (!shape || !looksLikeDigit(shape.box, cropSize, minHeight)) continue;
-    const glyph = normalizeGlyph(shape.mask, cropSize, cropSize, shape.box, GLYPH_SIZE);
-    const guess = classifyGlyph(glyph, templates);
-    if (!guess) continue;
-    digits[cell] = guess.digit;
-    confidences[cell] = guess.confidence;
-    alternates[cell] = guess.runnerUp ?? 0;
-    glyphs[cell] = glyph;
+  const digits = new Int8Array(81);
+  const confidences = new Float32Array(81);
+  const chances = new Array(81).fill(null);
+  let filled = 0;
+  let certainty = 0;
+  let marks = 0;
+  cells.forEach((found, cell) => {
+    if (!found || !looksLikeDigit(found.box, cropSize, minHeight)) return;
+    chances[cell] = digitChances(found.patch);
+    const ranked = Array.from(chances[cell].keys()).sort((a, b) => chances[cell][b] - chances[cell][a]);
+    const best = ranked.find((digit) => digit !== 0);
+    const isDigit = chances[cell][best] >= MIN_DIGIT_CHANCE;
+    digits[cell] = isDigit ? best : 0;
+    // A digit that only just beat "not a digit" gets no lead, so the page flags it.
+    confidences[cell] = Math.max(0, chances[cell][ranked[0]] - chances[cell][ranked[1]]) * (ranked[0] === digits[cell] ? 1 : 0);
+    marks += 1;
+    if (!isDigit) return;
     filled += 1;
-  }
+    certainty += chances[cell][best];
+  });
 
-  let text = "";
-  for (let cell = 0; cell < 81; cell += 1) text += digits[cell] === 0 ? "." : String(digits[cell]);
-  return { digits, confidences, alternates, text, filled, glyphs, digitHeight: reference };
+  const text = Array.from(digits, (digit) => digit || ".").join("");
+  return { digits, confidences, chances, text, filled, digitHeight: reference, certainty: marks ? certainty / marks : 0 };
 }

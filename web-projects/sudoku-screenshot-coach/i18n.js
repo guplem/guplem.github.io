@@ -645,8 +645,8 @@ export const MESSAGES = {
 
   // --- reading a picture -----------------------------------------------------
   "read.noGrid": {
-    en: "No sudoku grid was found in this image. The grid needs to be fully visible and roughly square. Try a tighter crop, or type the puzzle in by hand below.",
-    es: "No se ha encontrado ninguna cuadrícula de sudoku en esta imagen. La cuadrícula tiene que verse entera y ser más o menos cuadrada. Prueba a recortar más, o escribe el pasatiempo a mano abajo.",
+    en: "No sudoku grid was found in this image. The whole grid needs to be in the picture, from edge to edge. With a photo, try more light, hold the phone still and get closer. You can also type the puzzle in by hand below.",
+    es: "No se ha encontrado ninguna cuadrícula de sudoku en esta imagen. La cuadrícula tiene que salir entera, de borde a borde. Si es una foto, prueba con más luz, sujeta el móvil quieto y acércate. También puedes escribir el pasatiempo a mano abajo.",
   },
   "read.working": { en: "Reading the picture…", es: "Leyendo la imagen…" },
   "read.count": { en: "Read {count} digits.", es: "Leídas {count} cifras." },
@@ -678,18 +678,19 @@ export const MESSAGES = {
   // --- page text -------------------------------------------------------------
   "ui.title": { en: "Sudoku Screenshot Coach", es: "Entrenador de sudoku por captura" },
   "ui.subtitle": {
-    en: "Drop in a screenshot with a sudoku somewhere in it. The tool finds the grid, reads the digits, and tells you the next move to make, and why that move is forced.",
-    es: "Suelta una captura que tenga un sudoku en alguna parte. La herramienta encuentra la cuadrícula, lee las cifras y te dice el siguiente movimiento, y por qué ese movimiento es obligado.",
+    en: "Take a photo of a sudoku on paper, or drop in a screenshot that has one somewhere in it. The tool finds the grid, reads the digits, and tells you the next move to make, and why that move is forced.",
+    es: "Haz una foto a un sudoku en papel, o suelta una captura que tenga uno en alguna parte. La herramienta encuentra la cuadrícula, lee las cifras y te dice el siguiente movimiento, y por qué ese movimiento es obligado.",
   },
   "ui.step1": { en: "1. Load a puzzle", es: "1. Carga un pasatiempo" },
   "ui.drop.title": {
-    en: "Drop a screenshot, paste it, or choose a file",
-    es: "Suelta una captura, pégala o elige un archivo",
+    en: "Drop a screenshot or a photo, paste it, or choose a file",
+    es: "Suelta una captura o una foto, pégala o elige un archivo",
   },
   "ui.drop.hint": {
-    en: "The sudoku can sit anywhere in the picture, next to anything else. Press Ctrl+V (Cmd+V on a Mac) to paste one straight from the clipboard.",
-    es: "El sudoku puede estar en cualquier parte de la imagen, junto a cualquier otra cosa. Pulsa Ctrl+V (Cmd+V en un Mac) para pegar una directamente del portapapeles.",
+    en: "The sudoku can sit anywhere in the picture, on a screen or on paper, printed or filled in by hand. Press Ctrl+V (Cmd+V on a Mac) to paste one straight from the clipboard.",
+    es: "El sudoku puede estar en cualquier parte de la imagen, en pantalla o en papel, impreso o relleno a mano. Pulsa Ctrl+V (Cmd+V en un Mac) para pegar una directamente del portapapeles.",
   },
+  "ui.camera": { en: "Take a photo", es: "Hacer una foto" },
   "ui.example": { en: "Load an example puzzle", es: "Cargar un ejemplo" },
   "ui.clear": { en: "Clear the grid", es: "Vaciar la cuadrícula" },
   "ui.exampleLoaded": {

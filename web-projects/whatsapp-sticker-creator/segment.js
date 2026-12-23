@@ -5,7 +5,7 @@
 // manager (root ADR 0002), so a model would arrive from a content delivery
 // network at page load, weigh several megabytes, and send the person's photo
 // through code nobody in this repository can read. The same reasoning made
-// sudoku-screenshot-coach carry its own digit shapes instead of an OCR library
+// sudoku-screenshot-coach carry its own digit reader instead of an OCR library
 // (that project's ADR 0002).
 //
 // So this file solves a smaller problem honestly instead of a larger one

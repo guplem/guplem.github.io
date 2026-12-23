@@ -5,10 +5,9 @@
 // body text, buttons), so the detector can be tested end to end with no browser
 // and no binary fixture files in the repository.
 //
-// The digits come from a 5x7 pixel font defined below. The real page builds its
-// templates from browser fonts instead, but both go through the same
-// `normalizeGlyph` step, so a test that reads this font back proves the same
-// code path the page uses.
+// The digits come from a 5x7 pixel font defined below. The digit network trained
+// on it too, as one typeface among many, so the tests read it with the same
+// network the page uses.
 
 /** 5 wide, 7 tall, one string per row. `#` is ink. */
 export const FONT_5X7 = {
@@ -56,23 +55,6 @@ function drawGlyph(rgba, width, height, digit, x, y, scale, level) {
       fillRect(rgba, width, height, x + gx * scale, y + gy * scale, scale, scale, level);
     }
   }
-}
-
-/** The ink mask of one digit on its own, at the given scale. */
-export function glyphMask(digit, scale = 4) {
-  const rows = FONT_5X7[digit];
-  const width = 5 * scale;
-  const height = 7 * scale;
-  const mask = new Uint8Array(width * height);
-  for (let gy = 0; gy < rows.length; gy += 1) {
-    for (let gx = 0; gx < rows[gy].length; gx += 1) {
-      if (rows[gy][gx] !== "#") continue;
-      for (let sy = 0; sy < scale; sy += 1) {
-        for (let sx = 0; sx < scale; sx += 1) mask[(gy * scale + sy) * width + gx * scale + sx] = 1;
-      }
-    }
-  }
-  return { mask, width, height };
 }
 
 /**
@@ -203,17 +185,59 @@ export function renderSudokuScreenshot(options = {}) {
   return { rgba, width, height, origin: { x: originX, y: originY }, cell, size };
 }
 
-/** Templates for the classifier, built from the 5x7 font through `normalizeGlyph`. */
-export function fontTemplates(normalizeGlyph, glyphSize) {
-  const templates = [];
-  for (let digit = 1; digit <= 9; digit += 1) {
-    for (const scale of [3, 5]) {
-      const { mask, width, height } = glyphMask(digit, scale);
-      templates.push({
-        digit,
-        ...normalizeGlyph(mask, width, height, { x: 0, y: 0, width, height }, glyphSize),
-      });
+/**
+ * Turn a drawn screenshot into something like a photo of a page: seen at an
+ * angle, on bent paper, out of focus, with a shadow and with sensor noise.
+ * @param {object} shot the result of `renderSudokuScreenshot`
+ * @param {object} [options]
+ * @param {number} [options.turn] degrees the page is turned
+ * @param {number} [options.lean] how much narrower the far edge is, from 0 to 0.5
+ * @param {number} [options.bend] pixels the middle of the page bulges
+ * @param {number} [options.blur] radius of the blur in pixels
+ * @param {number} [options.contrast] what is left of the contrast, from 0 to 1
+ * @param {number} [options.shadow] how much darker the dark side is, from 0 to 1
+ * @param {number} [options.noise] largest change of one pixel
+ * @returns {{rgba: Uint8ClampedArray, width: number, height: number}}
+ */
+export function photograph(shot, options = {}) {
+  const { turn = 0, lean = 0, bend = 0, blur = 0, contrast = 1, shadow = 0, noise = 0 } = options;
+  const side = Math.ceil(Math.hypot(shot.width, shot.height));
+  const cos = Math.cos((turn * Math.PI) / 180);
+  const sin = Math.sin((turn * Math.PI) / 180);
+  let light = new Float32Array(side * side);
+  for (let y = 0; y < side; y += 1) {
+    for (let x = 0; x < side; x += 1) {
+      const dx = x - side / 2;
+      const dy = y - side / 2;
+      let u = cos * dx + sin * dy;
+      let v = cos * dy - sin * dx;
+      const depth = 1 / (1 - lean * (0.5 - v / side));
+      u *= depth;
+      v += bend * Math.sin((u / side) * Math.PI * 2);
+      const px = Math.round(u + shot.width / 2);
+      const py = Math.round(v + shot.height / 2);
+      const inside = px >= 0 && py >= 0 && px < shot.width && py < shot.height;
+      light[y * side + x] = inside ? shot.rgba[(py * shot.width + px) * 4] : 120;
     }
   }
-  return templates;
+  // Two passes of a box in each direction are close to a lens out of focus.
+  for (const step of blur > 0 ? [1, side, 1, side] : []) {
+    const next = new Float32Array(light.length);
+    for (let index = 0; index < light.length; index += 1) {
+      let sum = 0;
+      for (let k = -blur; k <= blur; k += 1) sum += light[Math.max(0, Math.min(light.length - 1, index + k * step))];
+      next[index] = sum / (blur * 2 + 1);
+    }
+    light = next;
+  }
+  let seed = 11;
+  const rgba = new Uint8ClampedArray(side * side * 4);
+  for (let index = 0; index < light.length; index += 1) {
+    seed = (seed * 1103515245 + 12345) % 2147483648;
+    const lit = 1 - shadow * ((index % side) / side);
+    const level = (210 + (light[index] - 210) * contrast) * lit + (seed / 1073741824 - 1) * noise;
+    rgba.fill(level, index * 4, index * 4 + 3);
+    rgba[index * 4 + 3] = 255;
+  }
+  return { rgba, width: side, height: side };
 }

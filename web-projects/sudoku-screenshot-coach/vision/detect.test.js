@@ -1,6 +1,6 @@
 import { describe, test, expect } from "bun:test";
-import { adaptiveThreshold, toGray } from "./imaging.js";
-import { applyHomography, cornersOfComponent, findGrid, labelComponents, scoreGridLines, solveHomography, warpGray } from "./detect.js";
+import { toGray } from "./imaging.js";
+import { applyHomography, cornersOfComponent, findGrid, labelComponents, solveHomography, turnSquare, warpGray } from "./detect.js";
 import { renderSudokuScreenshot } from "./testFixtures.js";
 
 const PUZZLE =
@@ -73,6 +73,21 @@ describe("solveHomography", () => {
     }
   });
 
+  test("fits more than four points as well as it can", () => {
+    // Nine exact points and one that is wrong by a little.
+    const real = solveHomography(
+      [{ x: 0, y: 0 }, { x: 1, y: 0 }, { x: 1, y: 1 }, { x: 0, y: 1 }],
+      [{ x: 10, y: 20 }, { x: 110, y: 25 }, { x: 115, y: 130 }, { x: 5, y: 120 }]
+    );
+    const from = [];
+    for (let row = 0; row <= 4; row += 1) for (let col = 0; col <= 4; col += 1) from.push({ x: col / 4, y: row / 4 });
+    const to = from.map(({ x, y }) => applyHomography(real, x, y));
+    to[12].x += 1;
+    const fit = solveHomography(from, to);
+    const corner = applyHomography(fit, 1, 1);
+    expect(Math.hypot(corner.x - 115, corner.y - 130)).toBeLessThan(0.5);
+  });
+
   test("keeps a straight line straight", () => {
     const source = [
       { x: 0, y: 0 },
@@ -131,54 +146,6 @@ describe("warpGray", () => {
     );
     const warped = warpGray(gray, width, height, matrix, 30);
     expect(warped[15 * 30 + 15]).toBeLessThan(40); // the dark square fills it
-  });
-});
-
-describe("scoreGridLines", () => {
-  test("scores a real grid near 1", () => {
-    const shot = renderSudokuScreenshot({ puzzle: PUZZLE, clutter: false });
-    const gray = toGray(shot.rgba, shot.width, shot.height);
-    const matrix = solveHomography(
-      [
-        { x: 0, y: 0 },
-        { x: 288, y: 0 },
-        { x: 288, y: 288 },
-        { x: 0, y: 288 },
-      ],
-      [
-        { x: shot.origin.x, y: shot.origin.y },
-        { x: shot.origin.x + shot.size, y: shot.origin.y },
-        { x: shot.origin.x + shot.size, y: shot.origin.y + shot.size },
-        { x: shot.origin.x, y: shot.origin.y + shot.size },
-      ]
-    );
-    const warped = warpGray(gray, shot.width, shot.height, matrix, 288);
-    expect(scoreGridLines(adaptiveThreshold(warped, 288, 288), 288)).toBeGreaterThan(0.9);
-  });
-
-  test("scores a blank square near 0", () => {
-    const mask = new Uint8Array(288 * 288);
-    expect(scoreGridLines(mask, 288)).toBeLessThan(0.2);
-  });
-
-  test("scores a completely filled square low, because a grid needs gaps too", () => {
-    // Every row of a solid block is dense, so a check that only looks for lines
-    // calls it a perfect grid. It is the empty space between the rules that
-    // makes a sudoku, so the score must count that as well.
-    const size = 288;
-    expect(scoreGridLines(new Uint8Array(size * size).fill(1), size)).toBeLessThan(0.6);
-  });
-
-  test("scores an empty-bordered box low, because it has no inner lines", () => {
-    const size = 288;
-    const mask = new Uint8Array(size * size);
-    for (let i = 0; i < size; i += 1) {
-      mask[i] = 1;
-      mask[(size - 1) * size + i] = 1;
-      mask[i * size] = 1;
-      mask[i * size + size - 1] = 1;
-    }
-    expect(scoreGridLines(mask, size)).toBeLessThan(0.35);
   });
 });
 
@@ -292,5 +259,15 @@ describe("findGrid", () => {
     const gray = new Uint8ClampedArray(width * height).fill(240);
     for (let y = 40; y < 90; y += 1) for (let x = 40; x < 300; x += 1) gray[y * width + x] = 30;
     expect(findGrid(gray, width, height)).toBeNull();
+  });
+});
+
+describe("turnSquare", () => {
+  test("turns a quarter turn clockwise, and four turns bring it back", () => {
+    const square = Uint8ClampedArray.from([1, 2, 3, 4]);
+    expect([...turnSquare(square, 2)]).toEqual([3, 1, 4, 2]);
+    let turned = square;
+    for (let i = 0; i < 4; i += 1) turned = turnSquare(turned, 2);
+    expect([...turned]).toEqual([1, 2, 3, 4]);
   });
 });
