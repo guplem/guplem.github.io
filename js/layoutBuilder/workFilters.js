@@ -25,7 +25,7 @@ const filterGroups = {
   skills: { containerId: "myWorkSkills", included: includedWorkSkills, excluded: excludedWorkSkills },
 };
 
-// The controls that index.html declares. Both stay hidden until their setup
+// The controls that index.html declares. Both stay null until their setup
 // function finds them, so a page without them still works.
 /** @type {HTMLElement | null} */
 let tagExclusionToggle = null;
@@ -186,9 +186,8 @@ function updateClearFiltersButton() {
  * @param {(arg0: string, arg1: string) => void} onClick
  * @param {string} onClickNavigateTo
  * @param {boolean} sort
- * @param {boolean} showCount
  */
-export async function fillWithGroupedButtons(elementId, dataKeyInGroup, onClick, onClickNavigateTo, sort, showCount = false) {
+export async function fillWithGroupedButtons(elementId, dataKeyInGroup, onClick, onClickNavigateTo, sort) {
   try {
     const element = document.getElementById(elementId);
     if (!element) {
@@ -197,48 +196,23 @@ export async function fillWithGroupedButtons(elementId, dataKeyInGroup, onClick,
 
     const data = await textUtils.fetchAllWorks();
 
-    const allEntriesCount = new Map();
-    const allEntries = new Map();
-    for (const group of data.works) {
-      if (!group[dataKeyInGroup]) {
-        continue;
-      }
-
-      const allAsIds = group[dataKeyInGroup].map((/** @type {string} */ entry) => textUtils.idFromText(entry));
-      const uniqueAsIds = new Set(allAsIds);
-      if (allAsIds.length !== uniqueAsIds.size) {
-        console.warn(`Repeated entries in ${dataKeyInGroup} for group`, group);
-      }
-
-      for (const rawData of group[dataKeyInGroup]) {
-        const entry = textUtils.idFromText(rawData);
-        if (!allEntries.has(entry)) {
-          allEntries.set(entry, rawData);
-        }
-        allEntriesCount.set(entry, (allEntriesCount.get(entry) || 0) + 1);
-      }
-    }
-
-    // Sort the entries by count
-    const sortedEntries = new Map();
-    if (!sort) {
-      for (const [entryId] of allEntries) {
-        sortedEntries.set(entryId, allEntries.get(entryId) + (showCount ? ` (${allEntriesCount.get(entryId)})` : ""));
-      }
-    } else {
-      for (const [entryId, entryCount] of [...allEntriesCount].sort((a, b) => b[1] - a[1])) {
-        sortedEntries.set(entryId, allEntries.get(entryId) + (showCount ? ` (${entryCount})` : ""));
+    for (const work of data.works) {
+      const tagIds = textUtils.allToId(work[dataKeyInGroup] ?? []);
+      if (tagIds.length !== new Set(tagIds).size) {
+        console.warn(`Repeated entries in ${dataKeyInGroup} for work`, work);
       }
     }
 
     const fragment = document.createDocumentFragment();
-    for (const [entryId, entryValue] of sortedEntries) {
-      const buttonText = textUtils.capitalizeFirstLetter(entryValue, false, true);
-      const button = uiUtils.createButton(buttonText, () => onClick(entryId, onClickNavigateTo));
-      paintTagFilterButton(button, dataKeyInGroup, entryId, buttonText);
+    for (const { id, label } of textUtils.collectTags(data.works, dataKeyInGroup, sort)) {
+      const button = uiUtils.createButton(label, () => onClick(id, onClickNavigateTo));
+      paintTagFilterButton(button, dataKeyInGroup, id, label);
       fragment.appendChild(button);
     }
 
+    // The static chips held this space while the data loaded (root ADR 0010).
+    // They are the disabled ones; the collapse button in this row stays.
+    element.querySelectorAll("button[disabled]").forEach((staticChip) => staticChip.remove());
     element.appendChild(fragment);
   } catch (error) {
     console.error(`Error filling data in element with id ${elementId}`, error);
@@ -294,8 +268,9 @@ export function onClickCardSkill(workSkillId, navigateTo) {
  * state: the chip changes together with the button.
  *
  * The button names its target skill in `data-tag-id`, so index.html decides
- * which skill it hides. The button stays hidden while no project carries that
- * skill, so it can never be a control that does nothing.
+ * which skill it hides. The button starts disabled, to hold its space while
+ * the data loads. It becomes hidden when no project carries that skill, so it
+ * can never be a control that does nothing.
  * @param {string} toggleId
  */
 export async function enableTagExclusionToggle(toggleId) {
@@ -315,6 +290,7 @@ export async function enableTagExclusionToggle(toggleId) {
     const { works } = await textUtils.fetchAllWorks();
     const tagIsInUse = works.some((work) => Array.isArray(work.skills) && textUtils.allToId(work.skills).includes(tagId));
     if (!tagIsInUse) {
+      toggle.hidden = true;
       return;
     }
   } catch (error) {
@@ -323,7 +299,7 @@ export async function enableTagExclusionToggle(toggleId) {
   }
 
   tagExclusionToggle = toggle;
-  toggle.hidden = false;
+  toggle.removeAttribute("disabled");
   toggle.addEventListener("click", () => {
     const nextState = getTagFilterState("skills", tagId) === "exclude" ? "none" : "exclude";
     setTagFilterState("skills", tagId, nextState);

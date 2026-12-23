@@ -13,10 +13,10 @@
 
 import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { markdownToPlainText, capitalizeFirstLetter } from "../js/utils/textCore.js";
+import { capitalizeFirstLetter, collectTags } from "../js/utils/textCore.js";
 import { selectWebProjects, sortByDateDescending, entranceDelayMs } from "../web-projects/discovery.js";
 import { loadPosts, sortByPublishedDescending } from "./blogPosts.js";
-import { loadInfo, loadWorks } from "./portfolioData.js";
+import { loadInfo, loadWorks, loadWorksTitle, loadImageSizes } from "./portfolioData.js";
 
 /**
  * Escape a string for safe use as HTML text or attribute content.
@@ -25,15 +25,6 @@ import { loadInfo, loadWorks } from "./portfolioData.js";
  */
 export function escapeHtml(text) {
   return text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
-}
-
-/**
- * Markdown to escaped single-line plain text (newline runs become one space).
- * @param {string} markdown
- * @returns {string}
- */
-function plainLine(markdown) {
-  return escapeHtml(markdownToPlainText(markdown).replace(/\s+/g, " "));
 }
 
 /**
@@ -167,30 +158,75 @@ export function buildAdditionalSectionsHtml(info) {
 }
 
 /**
- * One crawlable <article> per portfolio project (newest first): linked title,
- * date, plain-text description, skills, and the remaining links. Plain
- * semantic markup only -- the masonry layout stays a JS runtime concern
- * (root ADR 0004) and no element ids are set (the dynamic cards create their
- * own; duplicates must never exist).
- * @param {any[]} works the parsed portfolio projects
+ * A section title, as the h1 that dataFiller.js renders. It holds the title's
+ * space until the script runs.
+ * @param {string} title
  * @returns {string}
  */
-export function buildWorksHtml(works) {
+export function buildSectionTitleHtml(title) {
+  return `<h1>${markdownToInlineHtml(title)}</h1>`;
+}
+
+/**
+ * The filter chips of one group, disabled until fillWithGroupedButtons()
+ * replaces them with live ones. They hold the space of the live chips, so the
+ * grid below does not move.
+ * @param {any[]} works the parsed portfolio projects
+ * @param {"types" | "skills"} field
+ * @param {boolean} sortByUse must equal the value that dataFiller.js passes
+ * @returns {string}
+ */
+export function buildTagChipsHtml(works, field, sortByUse) {
+  return collectTags(works, field, sortByUse)
+    .map(({ label }) => `<button type="button" disabled>${escapeHtml(label)}</button>`)
+    .join("\n");
+}
+
+/**
+ * One card per portfolio project (newest first), with the classes and the
+ * structure of createWorkCard() in js/layoutBuilder/workCards.js, so the
+ * reader sees finished cards while the script loads its data. Each image
+ * carries its real size, which holds its space until it loads. The masonry
+ * stays a JS runtime concern (root ADR 0004): css/sections/works.css puts
+ * these cards in a plain grid. No element ids are set (the live cards create
+ * their own; duplicates must never exist).
+ * @param {any[]} works the parsed portfolio projects
+ * @param {Map<string, { width: number, height: number }>} imageSizes keyed by image path
+ * @returns {string}
+ */
+export function buildWorksHtml(works, imageSizes) {
   return sortByDateDescending(works)
     .map((work) => {
       const links = Array.isArray(work.links) ? work.links : [];
       const title = escapeHtml(work.title);
-      const heading = links.length ? `<h3><a href="${escapeHtml(links[0].url)}">${title}</a></h3>` : `<h3>${title}</h3>`;
+      const wrapInPrimaryLink = (html, linkClass) =>
+        links.length ? `<a class="${linkClass}" href="${escapeHtml(links[0].url)}" target="_blank" rel="external noopener">${html}</a>` : html;
 
-      const parts = [heading];
-      if (work.date) parts.push(`<p>${escapeHtml(work.date)}</p>`);
-      for (const paragraph of work.description ?? []) parts.push(`<p>${plainLine(paragraph)}</p>`);
-      if (work.skills?.length) parts.push(`<p>Skills: ${escapeHtml(work.skills.join(", "))}</p>`);
-      for (const link of links.slice(1)) {
-        const label = link.type ? capitalizeFirstLetter(link.type, true, true) : "Website";
-        parts.push(`<p><a href="${escapeHtml(link.url)}">${title} on ${escapeHtml(label)}</a></p>`);
+      const parts = [];
+      if (work.image) {
+        const size = imageSizes.get(work.image);
+        if (!size) throw new Error(`No size is known for the image ${work.image} of "${work.title}".`);
+        const alt = escapeHtml(work.imageAlt || `Image for ${work.title}`);
+        const image = `<img class="workImage" src="${escapeHtml(work.image)}" alt="${alt}" width="${size.width}" height="${size.height}" loading="lazy" onload="this.dataset.loaded=''" />`;
+        parts.push(wrapInPrimaryLink(image, "workImageLink"));
       }
-      return `<article>\n${parts.join("\n")}\n</article>`;
+      parts.push(wrapInPrimaryLink(`<div class="workTitle"><h3>${title}</h3></div>`, "workTitleLink"));
+      if (work.date) parts.push(`<div class="workDate"><p>${escapeHtml(work.date)}</p></div>`);
+      if (work.description?.length) {
+        parts.push(`<div class="workDescription">${work.description.map((paragraph) => `<p>${markdownToInlineHtml(paragraph)}</p>`).join("")}</div>`);
+      }
+      if (work.skills?.length) {
+        parts.push(`<div class="workSkills">${work.skills.map((skill) => `<button type="button" disabled>${escapeHtml(skill)}</button>`).join("")}</div>`);
+      }
+      if (links.length) {
+        const icons = links.map((link) => {
+          const label = escapeHtml(link.type ? capitalizeFirstLetter(link.type, true, true) : "Web");
+          const icon = `resources/images/icons/${escapeHtml(link.type || "link")}.webp`;
+          return `<a href="${escapeHtml(link.url)}" target="_blank" rel="external help" title="${label}"><img src="${icon}" alt="${title} on ${label}" loading="lazy" /></a>`;
+        });
+        parts.push(`<div class="workLinks">${icons.join("")}</div>`);
+      }
+      return `<article class="work">\n${parts.join("\n")}\n</article>`;
     })
     .join("\n");
 }
@@ -259,7 +295,11 @@ if (import.meta.main) {
   let indexHtml = readFileSync(indexPath, "utf8");
   indexHtml = injectBlock(indexHtml, "HERO", buildHeroHtml(info));
   indexHtml = injectBlock(indexHtml, "ABOUT", buildAboutHtml(info));
-  indexHtml = injectBlock(indexHtml, "WORKS", buildWorksHtml(works));
+  indexHtml = injectBlock(indexHtml, "ABOUT-TITLE", buildSectionTitleHtml(info.aboutMeTitle));
+  indexHtml = injectBlock(indexHtml, "WORKS-TITLE", buildSectionTitleHtml(loadWorksTitle(repoRoot)));
+  indexHtml = injectBlock(indexHtml, "WORK-TYPES", buildTagChipsHtml(works, "types", false));
+  indexHtml = injectBlock(indexHtml, "WORK-SKILLS", buildTagChipsHtml(works, "skills", true));
+  indexHtml = injectBlock(indexHtml, "WORKS", buildWorksHtml(works, loadImageSizes(repoRoot, works)));
   indexHtml = injectBlock(indexHtml, "ADDITIONAL", buildAdditionalSectionsHtml(info));
   writeFileSync(indexPath, indexHtml);
 

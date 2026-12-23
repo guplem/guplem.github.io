@@ -9,23 +9,29 @@ import {
   getWorkSearchQuery,
   paintTagFilterButton,
 } from "./workFilters.js";
-import { cardEntranceDelayMs, playsCardEntrance } from "./cardEntrance.js";
 
 const WORK_GRID_MAX_HEIGHT = 1400;
 
-// How many renders of the grid have started. Only the first plays the
-// entrance (see cardEntrance.js).
-let renderCount = 0;
+// Every card image that exists, by its address. A render moves the same <img>
+// into the new card: a new element would show an empty frame again while it
+// decodes. The first render takes the images of the static cards, which also
+// carry the width and height that hold their space (root ADR 0010).
+/** @type {Map<string, HTMLImageElement>} */
+const cardImages = new Map();
 
 /**
  * Display filtered works in a masonry layout
  */
 export async function displayFilteredWorks() {
-  const withEntrance = playsCardEntrance(renderCount);
-  renderCount++;
   const { filteredWorks } = await getFilteredWorks();
 
   const allWorksElement = uiUtils.getElement("myWorkFiltered");
+  if (allWorksElement.hasAttribute("data-static")) {
+    for (const image of allWorksElement.querySelectorAll("img.workImage")) {
+      cardImages.set(image.getAttribute("src") ?? "", /** @type {HTMLImageElement} */ (image));
+    }
+    allWorksElement.removeAttribute("data-static");
+  }
   uiUtils.clearElement(allWorksElement);
 
   const containerWidth = allWorksElement.clientWidth;
@@ -52,8 +58,8 @@ export async function displayFilteredWorks() {
     return 0;
   });
 
-  for (let i = 0; i < filteredWorks.length; i++) {
-    const workElement = await createWorkCard(filteredWorks[i], withEntrance ? i : null);
+  for (const work of filteredWorks) {
+    const workElement = await createWorkCard(work);
     const shortestColumnIndex = columnHeights.indexOf(Math.min(...columnHeights));
     columns[shortestColumnIndex].appendChild(workElement);
     columnHeights[shortestColumnIndex] += workElement.offsetHeight;
@@ -98,20 +104,37 @@ export async function getFilteredWorks(includeSelected = true) {
 }
 
 /**
- * Create a single work card element
+ * Get the image element of a work, and create it when no render made it yet.
  * @param {any} work
- * @param {number | null} entranceIndex - the card's place in the entrance stagger, or null for no entrance
+ * @returns {HTMLImageElement}
+ */
+function getCardImage(work) {
+  const existingImage = cardImages.get(work.image);
+  if (existingImage) return existingImage;
+
+  const imageElement = document.createElement("img");
+  imageElement.classList.add("workImage");
+  imageElement.addEventListener("load", () => imageElement.setAttribute("data-loaded", ""));
+  imageElement.loading = "lazy";
+  imageElement.src = work.image;
+  imageElement.alt = work.imageAlt || `Image for ${work.title}`;
+  cardImages.set(work.image, imageElement);
+  return imageElement;
+}
+
+/**
+ * Create a single work card element.
+ * KEEP IN SYNC: buildWorksHtml() in scripts/generateSeoBlocks.js prints the
+ * same card as static HTML. A change here needs the same change there, or the
+ * cards jump when this render replaces the static ones.
+ * @param {any} work
  * @returns {Promise<HTMLDivElement>}
  */
-async function createWorkCard(work, entranceIndex) {
+async function createWorkCard(work) {
   const workElement = document.createElement("div");
   workElement.classList.add("work");
   workElement.tabIndex = 0;
   workElement.setAttribute("aria-label", work.title);
-  if (entranceIndex !== null) {
-    workElement.classList.add("is-entering");
-    workElement.style.animationDelay = `${cardEntranceDelayMs(entranceIndex)}ms`;
-  }
 
   // The image and the title link to the project's primary link (if any) as
   // real anchors, so crawlers can discover the target pages (issue #37).
@@ -134,11 +157,7 @@ async function createWorkCard(work, entranceIndex) {
   };
 
   if (work.image?.length) {
-    const imageElement = document.createElement("img");
-    imageElement.classList.add("workImage");
-    imageElement.src = work.image;
-    imageElement.alt = work.imageAlt || `Image for ${work.title}`;
-    imageElement.loading = "lazy";
+    const imageElement = getCardImage(work);
     if (work.imageStretched == undefined || work.imageStretched === true) {
       imageElement.classList.add("stretched");
     }

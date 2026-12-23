@@ -89,6 +89,31 @@ export function allToId(array) {
 }
 
 /**
+ * List every distinct tag that the works carry in one field. The live filter
+ * chips and their static copy (scripts/generateSeoBlocks.js) both read this
+ * list, so the two show the same chips in the same order.
+ * @param {any[]} works
+ * @param {"types" | "skills"} field
+ * @param {boolean} sortByUse - true puts the most used tag first; false keeps the first-seen order
+ * @returns {{ id: string, label: string }[]}
+ */
+export function collectTags(works, field, sortByUse) {
+  /** @type {Map<string, { id: string, label: string, count: number }>} */
+  const tags = new Map();
+  for (const work of works) {
+    for (const rawTag of work[field] ?? []) {
+      const id = idFromText(rawTag);
+      const tag = tags.get(id) ?? { id, label: capitalizeFirstLetter(rawTag, false, true), count: 0 };
+      tag.count++;
+      tags.set(id, tag);
+    }
+  }
+  const list = [...tags.values()];
+  if (sortByUse) list.sort((a, b) => b.count - a.count);
+  return list.map(({ id, label }) => ({ id, label }));
+}
+
+/**
  * Strip inline markdown down to plain text: removes `**`/`*` emphasis markers
  * and leading `#` heading markers, and reduces `[text](url)` links to their
  * text. Used to build the crawler-facing static HTML fallback blocks (see

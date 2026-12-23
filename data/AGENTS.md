@@ -71,6 +71,7 @@ See `schemas/project.schema.json` for the full typed schema. Key points:
 - **Optional:** `image`, `imageStretched`, `imageAlt`, `links`
 - `description` is an array of markdown strings: each element becomes a paragraph
 - `types` and `skills` must use consistent naming across projects (check existing files for spelling)
+- `image` must be a local WebP or GIF file: `scripts/generateSeoBlocks.js` reads its pixel size to hold its space on the page, and fails for another format. Run the generator again when you replace an image.
 - `links[].type` maps to an icon file at `resources/images/icons/{type}.webp`
 - A project with a post on the blog links it as `{ "type": "blog", "url": "blog/<slug>/" }`, right after its main link, and the post links back to the project with a `post-project` line under its subtitle
 

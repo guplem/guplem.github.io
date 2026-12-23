@@ -262,6 +262,13 @@
   transition: max-height var(--duration-slow) var(--ease-out);
 }
 
+/* Until the script runs, this rule cuts the static cards at the height that
+   workCards.js uses (WORK_GRID_MAX_HEIGHT), so the sections below do not move
+   when the script takes over. */
+.work-grid-wrapper[data-collapsed="true"] {
+  max-height: 1400px;
+}
+
 .work-grid-wrapper::after {
   content: "";
   position: absolute;
@@ -313,6 +320,8 @@
   }
 }
 
+/* The static cards are open because the script failed: nothing to expand. */
+.work-grid-wrapper[data-collapsed="false"]:has(> .work-grid[data-static]) ~ .works-expand-btn,
 .works-expand-btn[hidden] {
   display: none;
 }
@@ -379,6 +388,15 @@
   gap: var(--sp-sm);
 }
 
+/* The static cards that generateSeoBlocks.js prints, on screen until
+   workCards.js builds the masonry (root ADR 0010). The column width gives the
+   same number of columns as the script, so the first row does not move. */
+.work-grid[data-static] {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 360px - var(--sp-sm)), 1fr));
+  align-items: start;
+}
+
 .myWorkColumn {
   flex: 1;
   display: flex;
@@ -434,6 +452,12 @@
   object-fit: cover;
   display: block;
   transition: transform 0.5s var(--ease-out);
+}
+
+/* The placeholder while an image loads. It goes away on load, because some
+   images are transparent and the card behind them is white. */
+.workImage:not([data-loaded]) {
+  background: var(--bg-light);
 }
 
 /* Only an image that is a link zooms: a hover moves only what a click can
@@ -598,31 +622,4 @@
 /* Card spacing for non-image children (the anchor-wrapped image included) */
 .work > :not(img):not(.workImageLink):not(:last-child) {
   margin-bottom: 4px;
-}
-
-/* Entrance animation for cards. Only the first render of the grid carries
-   .is-entering: a filter, a search or a resize shows the cards at once
-   (js/layoutBuilder/cardEntrance.js). */
-@keyframes cardIn {
-  from {
-    opacity: 0;
-    transform: translateY(20px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
-}
-
-.work.is-entering {
-  animation: cardIn 0.3s var(--ease-out) backwards;
-}
-
-/* base.css shortens every animation under reduced motion, but not its
-   delay, so a card would still wait for its stagger. !important beats the
-   inline delay that workCards.js sets. */
-@media (prefers-reduced-motion: reduce) {
-  .work.is-entering {
-    animation-delay: 0s !important;
-  }
 }

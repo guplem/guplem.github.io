@@ -47,7 +47,7 @@ enableClearFiltersButton("myWorkClearFilters");
     const { setDataInHtmlElement } = await import("../utils/uiUtils.js");
     const fragment = document.createDocumentFragment();
     await setDataInHtmlElement(worksData.title, fragment, new Map([["p", "h1"]]));
-    titleElement.appendChild(fragment);
+    titleElement.replaceChildren(fragment);
   }
 })();
 

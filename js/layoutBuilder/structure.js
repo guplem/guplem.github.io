@@ -4,7 +4,12 @@ import { nextNavScrollState, isPointerInNavRevealZone } from "./navReveal.js";
 
 // === Resize handling ===
 function onResizeWidthEnd() {
-  displayFilteredWorks();
+  displayFilteredWorks().catch((error) => {
+    console.error("Failed to render the works grid", error);
+    // The static cards stay on screen, and no script can open them now.
+    const staticGrid = document.querySelector(".work-grid[data-static]");
+    staticGrid?.closest(".work-grid-wrapper")?.setAttribute("data-collapsed", "false");
+  });
   init();
 }
 

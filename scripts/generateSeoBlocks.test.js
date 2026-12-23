@@ -13,12 +13,14 @@ import {
   buildHeroHtml,
   buildAboutHtml,
   buildWorksHtml,
+  buildTagChipsHtml,
+  buildSectionTitleHtml,
   buildWebProjectsIndexHtml,
   buildAdditionalSectionsHtml,
   buildBlogIndexHtml,
 } from "./generateSeoBlocks.js";
 import { loadPosts } from "./blogPosts.js";
-import { loadInfo, loadWorks } from "./portfolioData.js";
+import { loadInfo, loadWorks, loadWorksTitle, loadImageSizes, readImageSize } from "./portfolioData.js";
 
 // Resolve relative to this test file, not the working directory, so the test
 // passes no matter where `bun test` is invoked from.
@@ -164,37 +166,89 @@ describe("buildWorksHtml", () => {
   const work = {
     title: "Drink & Play",
     date: "2020",
-    description: ["*Drink & Play* is a **party game**."],
+    image: "resources/drink.webp",
+    imageAlt: 'The "menu"',
+    description: ["*Drink & Play* is a **party game**.", "Second."],
     skills: ["Unity", "C#"],
     links: [{ url: "https://example.com/play" }, { type: "github", url: "https://github.com/guplem/drink" }],
   };
+  const imageSizes = new Map([["resources/drink.webp", { width: 1280, height: 720 }]]);
 
-  it("links the title to the primary link and escapes entities", () => {
-    const html = buildWorksHtml([work]);
-    expect(html).toContain(`<h3><a href="https://example.com/play">Drink &amp; Play</a></h3>`);
+  it("links the title and the image to the primary link, with the classes of the live cards", () => {
+    const html = buildWorksHtml([work], imageSizes);
+    expect(html).toContain(`<article class="work">`);
+    expect(html).toContain(`<a class="workTitleLink" href="https://example.com/play"`);
+    expect(html).toContain(`<div class="workTitle"><h3>Drink &amp; Play</h3></div>`);
+    expect(html).toContain(`<a class="workImageLink" href="https://example.com/play"`);
   });
 
-  it("renders date, plain-text description, and skills", () => {
-    const html = buildWorksHtml([work]);
-    expect(html).toContain("<p>2020</p>");
-    expect(html).toContain("<p>Drink &amp; Play is a party game.</p>");
-    expect(html).toContain("<p>Skills: Unity, C#</p>");
+  it("reserves the image's space with its real size", () => {
+    const html = buildWorksHtml([work], imageSizes);
+    expect(html).toContain(`src="resources/drink.webp" alt="The &quot;menu&quot;" width="1280" height="720" loading="lazy"`);
   });
 
-  it("renders the remaining links with a typed label", () => {
-    expect(buildWorksHtml([work])).toContain(`<a href="https://github.com/guplem/drink">Drink &amp; Play on Github</a>`);
+  it("renders no image for a work without one", () => {
+    expect(buildWorksHtml([{ ...work, image: undefined }], imageSizes)).not.toContain("workImage");
+  });
+
+  it("fails when an image has no known size, so no card can jump", () => {
+    expect(() => buildWorksHtml([work], new Map())).toThrow("resources/drink.webp");
+  });
+
+  it("renders date, formatted description, and skills", () => {
+    const html = buildWorksHtml([work], imageSizes);
+    expect(html).toContain(`<div class="workDate"><p>2020</p></div>`);
+    expect(html).toContain(`<div class="workDescription"><p><em>Drink &amp; Play</em> is a <strong>party game</strong>.</p><p>Second.</p></div>`);
+    expect(html).toContain(`<div class="workSkills"><button type="button" disabled>Unity</button><button type="button" disabled>C#</button></div>`);
+  });
+
+  it("renders every link as an icon with a name", () => {
+    const html = buildWorksHtml([work], imageSizes);
+    expect(html).toContain(`<a href="https://github.com/guplem/drink" target="_blank" rel="external help" title="Github"><img src="resources/images/icons/github.webp" alt="Drink &amp; Play on Github"`);
+    expect(html).toContain(`<img src="resources/images/icons/link.webp" alt="Drink &amp; Play on Web"`);
   });
 
   it("renders an unlinked heading when a work has no links", () => {
-    const html = buildWorksHtml([{ title: "No Links", date: "2019", description: ["Text."], skills: ["Design"] }]);
+    const html = buildWorksHtml([{ title: "No Links", date: "2019", description: ["Text."], skills: ["Design"] }], imageSizes);
     expect(html).toContain("<h3>No Links</h3>");
+    expect(html).not.toContain("<a ");
   });
 
   it("orders works newest first and sets no element ids", () => {
     const older = { ...work, title: "Older", date: "2010", links: [] };
-    const html = buildWorksHtml([older, work]);
+    const html = buildWorksHtml([older, work], imageSizes);
     expect(html.indexOf("Drink &amp; Play")).toBeLessThan(html.indexOf("Older"));
     expect(html).not.toContain(" id=");
+  });
+});
+
+describe("buildTagChipsHtml", () => {
+  it("prints one inert chip per tag, with the label of the live chip", () => {
+    const works = [{ skills: ["game design"] }, { skills: ["C#", "Game Design"] }];
+    expect(buildTagChipsHtml(works, "skills", true)).toBe(
+      `<button type="button" disabled>Game Design</button>\n<button type="button" disabled>C#</button>`
+    );
+  });
+});
+
+describe("buildSectionTitleHtml", () => {
+  it("prints the title as the h1 that the live page renders", () => {
+    expect(buildSectionTitleHtml("Me & You")).toBe("<h1>Me &amp; You</h1>");
+  });
+});
+
+describe("readImageSize", () => {
+  it("reads a GIF", () => {
+    const gif = new Uint8Array([0x47, 0x49, 0x46, 0x38, 0x39, 0x61, 0x40, 0x01, 0xf0, 0x00]);
+    expect(readImageSize(gif)).toEqual({ width: 320, height: 240 });
+  });
+
+  it("reads a WebP", () => {
+    expect(readImageSize(readFileSync(join(repoRoot, "resources/images/projects/agentHub.webp"))).width).toBeGreaterThan(0);
+  });
+
+  it("rejects a format it does not know", () => {
+    expect(() => readImageSize(new Uint8Array(16))).toThrow();
   });
 });
 
@@ -238,7 +292,11 @@ describe("static SEO blocks drift", () => {
     const works = loadWorks(repoRoot);
     let regenerated = injectBlock(committed, "HERO", buildHeroHtml(info));
     regenerated = injectBlock(regenerated, "ABOUT", buildAboutHtml(info));
-    regenerated = injectBlock(regenerated, "WORKS", buildWorksHtml(works));
+    regenerated = injectBlock(regenerated, "ABOUT-TITLE", buildSectionTitleHtml(info.aboutMeTitle));
+    regenerated = injectBlock(regenerated, "WORKS-TITLE", buildSectionTitleHtml(loadWorksTitle(repoRoot)));
+    regenerated = injectBlock(regenerated, "WORK-TYPES", buildTagChipsHtml(works, "types", false));
+    regenerated = injectBlock(regenerated, "WORK-SKILLS", buildTagChipsHtml(works, "skills", true));
+    regenerated = injectBlock(regenerated, "WORKS", buildWorksHtml(works, loadImageSizes(repoRoot, works)));
     regenerated = injectBlock(regenerated, "ADDITIONAL", buildAdditionalSectionsHtml(info));
     expect(regenerated).toBe(committed);
   });

@@ -11,6 +11,7 @@ export {
   turnTextArrayIntoDistinctPragraphs,
   idFromText,
   allToId,
+  collectTags,
   workMatchesText,
   workMatchesTagFilters,
   nextTagFilterState,
