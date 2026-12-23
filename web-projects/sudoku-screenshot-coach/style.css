@@ -28,17 +28,23 @@
   padding: 0;
 }
 
+html {
+  /* The colour behind the page when a phone scrolls past its end. */
+  background: var(--bg-1);
+}
+
 body {
   font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
   color: var(--text);
   background: radial-gradient(1200px 600px at 50% -10%, var(--bg-2), var(--bg-1)) fixed;
   min-height: 100vh;
+  min-height: 100svh;
   line-height: 1.55;
   padding: clamp(1rem, 4vw, 3rem) 1rem 3rem;
 }
 
 main {
-  max-width: 900px;
+  max-width: 1120px;
   margin: 0 auto;
   display: grid;
   gap: 1.25rem;
@@ -121,12 +127,19 @@ kbd {
   background: rgba(255, 255, 255, 0.015);
 }
 
-.dropzone:hover,
 .dropzone:focus-visible,
 .dropzone.is-over {
   border-color: var(--accent);
   background: rgba(94, 176, 239, 0.07);
   outline: none;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .dropzone:hover {
+    border-color: var(--accent);
+    background: rgba(94, 176, 239, 0.07);
+    outline: none;
+  }
 }
 
 .dropzone-icon {
@@ -160,10 +173,12 @@ kbd {
   transition: border-color var(--transition), background var(--transition), color var(--transition);
 }
 
-.ghost-button:hover,
-.mode-button:hover {
-  border-color: var(--accent);
-  color: var(--accent);
+@media (hover: hover) and (pointer: fine) {
+  .ghost-button:not(:disabled):hover,
+  .mode-button:hover {
+    border-color: var(--accent);
+    color: var(--accent);
+  }
 }
 
 .ghost-button:disabled {
@@ -183,8 +198,10 @@ kbd {
   transition: filter var(--transition);
 }
 
-.primary-button:hover {
-  filter: brightness(1.08);
+@media (hover: hover) and (pointer: fine) {
+  .primary-button:hover {
+    filter: brightness(1.08);
+  }
 }
 
 .mode-switch {
@@ -338,8 +355,10 @@ kbd {
   font-weight: 600;
 }
 
-.cell:hover {
-  background: #223050;
+@media (hover: hover) and (pointer: fine) {
+  .cell:hover {
+    background: #223050;
+  }
 }
 
 .cell.is-selected {
@@ -383,12 +402,54 @@ kbd {
   grid-template-columns: repeat(3, 1fr);
   width: 100%;
   height: 100%;
-  font-size: clamp(0.4rem, 1.25vw, 0.55rem);
+  grid-template-rows: repeat(3, 1fr);
+  font-size: clamp(0.56rem, 1.25vw, 0.66rem);
   color: var(--text-muted);
   line-height: 1;
   align-items: center;
   justify-items: center;
   padding: 2px;
+}
+
+/* A 1 always sits top left and a 9 bottom right, whichever others are gone. */
+.cell .candidates [data-digit="2"],
+.cell .candidates [data-digit="5"],
+.cell .candidates [data-digit="8"] {
+  grid-column: 2;
+}
+
+.cell .candidates [data-digit="1"],
+.cell .candidates [data-digit="4"],
+.cell .candidates [data-digit="7"] {
+  grid-column: 1;
+}
+
+.cell .candidates [data-digit="3"],
+.cell .candidates [data-digit="6"],
+.cell .candidates [data-digit="9"] {
+  grid-column: 3;
+}
+
+.cell .candidates [data-digit="1"],
+.cell .candidates [data-digit="2"],
+.cell .candidates [data-digit="3"] {
+  grid-row: 1;
+}
+
+.cell .candidates [data-digit="4"],
+.cell .candidates [data-digit="5"],
+.cell .candidates [data-digit="6"] {
+  grid-row: 2;
+}
+
+.cell .candidates [data-digit="7"],
+.cell .candidates [data-digit="8"],
+.cell .candidates [data-digit="9"] {
+  grid-row: 3;
+}
+
+.cell .ghost-digit {
+  opacity: 0.75;
 }
 
 .cell .candidates span.is-move {
@@ -518,9 +579,14 @@ kbd {
   font-family: inherit;
 }
 
-.step:hover,
 .step.is-active {
   border-color: var(--accent);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .step:hover {
+    border-color: var(--accent);
+  }
 }
 
 .step-index {
@@ -658,8 +724,10 @@ kbd {
   cursor: pointer;
 }
 
-.language-picker select:hover {
-  border-color: var(--accent);
+@media (hover: hover) and (pointer: fine) {
+  .language-picker select:hover {
+    border-color: var(--accent);
+  }
 }
 
 /* --- digit pad --- */
@@ -686,10 +754,16 @@ kbd {
   touch-action: manipulation;
 }
 
-.pad-button:hover,
 .pad-button:focus-visible {
   border-color: var(--accent);
   color: var(--accent);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .pad-button:hover {
+    border-color: var(--accent);
+    color: var(--accent);
+  }
 }
 
 .pad-button.is-erase {
@@ -705,6 +779,20 @@ kbd {
     display: grid;
     grid-template-columns: 1fr 1fr;
     width: 100%;
+  }
+
+  .mode-button {
+    padding-inline: 0.4rem;
+    font-size: 0.9rem;
+  }
+
+  .grid-actions {
+    gap: 0.4rem;
+  }
+
+  .grid-actions .ghost-button {
+    padding-inline: 0.6rem;
+    font-size: 0.9rem;
   }
 
   .summary-grid {
@@ -793,4 +881,76 @@ kbd {
   color: var(--text);
   font-weight: 600;
   text-align: center;
+}
+
+.notes-gone {
+  color: var(--text-muted);
+}
+
+.cell-notes summary {
+  cursor: pointer;
+}
+
+/* --- the grid and the coaching, together --- */
+
+.workspace {
+  display: grid;
+  gap: 1.25rem;
+  scroll-margin-top: 0.75rem;
+}
+
+.grid-column {
+  display: contents;
+}
+
+/* Grid children may not grow past their column. */
+.workspace .panel {
+  min-width: 0;
+}
+
+.notes-panel {
+  order: 1;
+}
+
+.notes-toggle + .panel-note {
+  margin: 0.5rem 0 0;
+}
+
+.toggle input {
+  flex: none;
+}
+
+[hidden] {
+  display: none !important;
+}
+
+.grid-actions {
+  justify-content: center;
+}
+
+@media (min-width: 60rem) {
+  .workspace {
+    grid-template-columns: minmax(0, 30rem) minmax(0, 1fr);
+    align-items: start;
+  }
+
+  /* The grid stays in view while the player reads a long explanation. */
+  .grid-column {
+    display: grid;
+    gap: 1.25rem;
+    position: sticky;
+    top: 1rem;
+    max-height: calc(100svh - 2rem);
+    overflow-y: auto;
+  }
+}
+
+/* With a puzzle loaded, the drop zone is only the way to load another one. */
+.has-puzzle .dropzone {
+  padding: 0.8rem 1rem;
+}
+
+.has-puzzle .dropzone-icon,
+.has-puzzle .dropzone-hint {
+  display: none;
 }

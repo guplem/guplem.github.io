@@ -25,6 +25,17 @@ const LINE_DENSITY = 0.55;
 const MAX_INK_SHARE = 0.5;
 
 /**
+ * How the rules of a candidate are judged, one search after the other.
+ *
+ * The first is the normal threshold. Many apps draw the rules inside a box so
+ * faint that it misses them, because a bright digit or a thick border nearby
+ * outweighs them in its wide window. The second looks through a narrow window
+ * and accepts a small step in brightness. It runs only when the first finds no
+ * grid, because it also picks up more noise. See adr/0005.
+ */
+const RULE_SEARCHES = [{ radius: undefined, tolerance: undefined }, { radius: 8, tolerance: 3 }];
+
+/**
  * Group the ink into connected shapes, counting diagonal contact as connected.
  * @returns {{labels: Int32Array, components: Array<{id, count, minX, minY, maxX, maxY}>}}
  *   `labels` holds 0 for background and the component id, starting at 1, elsewhere.
@@ -295,8 +306,9 @@ function isBetter(candidate, best) {
  * @param {{gray, width, height, back}} work the downscaled image; `back` maps
  *   a working coordinate to a full-resolution one
  * @param {{gray, width, height}} full the image at its own resolution
+ * @param {{radius?: number, tolerance?: number}} rules the threshold that judges the rules
  */
-function searchOnce(work, full, dilateRadius, warpSize) {
+function searchOnce(work, full, dilateRadius, warpSize, rules) {
   const { gray, width, height } = work;
   const mask = dilate(adaptiveThreshold(gray, width, height), width, height, dilateRadius);
   const { labels, components } = labelComponents(mask, width, height);
@@ -322,10 +334,32 @@ function searchOnce(work, full, dilateRadius, warpSize) {
     const matrix = solveHomography(FLAT_SQUARE(warpSize), quad);
     if (!matrix) continue;
     const warped = warpGray(full.gray, full.width, full.height, matrix, warpSize);
-    const score = scoreGridLines(adaptiveThreshold(warped, warpSize, warpSize), warpSize);
+    const score = scoreGridLines(adaptiveThreshold(warped, warpSize, warpSize, rules.radius, rules.tolerance), warpSize);
     const area = (component.maxX - component.minX + 1) * (component.maxY - component.minY + 1);
     const candidate = { quad, warped, score, area };
     if (isBetter(candidate, best)) best = candidate;
+  }
+  return best;
+}
+
+/** The best candidate over both polarities and every amount of gap-closing. */
+function searchPolarities(small, back, original, warpSize, rules) {
+  let best = null;
+  for (const inverted of [false, true]) {
+    // A light grid on a dark page becomes a dark grid on a light page.
+    const work = {
+      gray: inverted ? invertGray(small.data) : small.data,
+      width: small.width,
+      height: small.height,
+      back,
+    };
+    const full = { ...original, gray: inverted ? invertGray(original.gray) : original.gray };
+    for (const dilateRadius of [0, 1, 2]) {
+      const found = searchOnce(work, full, dilateRadius, warpSize, rules);
+      if (found && isBetter(found, best)) best = { ...found, inverted };
+      // A perfect score cannot be beaten, so stop early.
+      if (best && best.score >= 1) return best;
+    }
   }
   return best;
 }
@@ -348,22 +382,9 @@ export function findGrid(gray, width, height, options = {}) {
   const back = 1 / small.scale;
 
   let best = null;
-  for (const inverted of [false, true]) {
-    // A light grid on a dark page becomes a dark grid on a light page.
-    const work = {
-      gray: inverted ? invertGray(small.data) : small.data,
-      width: small.width,
-      height: small.height,
-      back,
-    };
-    const full = { gray: inverted ? invertGray(gray) : gray, width, height };
-    for (const dilateRadius of [0, 1, 2]) {
-      const found = searchOnce(work, full, dilateRadius, warpSize);
-      if (found && isBetter(found, best)) best = { ...found, inverted };
-      // A perfect score cannot be beaten, so stop early.
-      if (best && best.score >= 1) break;
-    }
-    if (best && best.score >= 1) break;
+  for (const rules of RULE_SEARCHES) {
+    best = searchPolarities(small, back, { gray, width, height }, warpSize, rules);
+    if (best && best.score >= minScore) break;
   }
 
   if (!best || best.score < minScore) return null;

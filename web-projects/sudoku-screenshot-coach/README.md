@@ -4,9 +4,9 @@ Drop in a screenshot that has a sudoku somewhere in it. The tool finds the grid,
 reads the digits, and tells you the next move to make and why that move is
 forced. In English or Spanish.
 
-It is a coach, not just a solver. Every hint names the technique a human player
-would use, and the exact cells that force the move, so you can check it yourself
-on the board.
+It is a coach, not just a solver. It starts with a nudge, then names the technique
+a human player would use, and then shows the exact cells that force the move, so
+you can stop as soon as you see it yourself.
 
 ## Features
 
@@ -21,6 +21,14 @@ on the board.
 - **Fixes its own misreadings.** After reading, it checks the grid against the
   rules of sudoku. When a reading breaks them, it corrects the cell it was least
   sure about and tells you what it changed.
+- **Reads faint grids too**, such as a dark theme with rules barely lighter than
+  the page.
+- **Gives hints in three steps.** First where to look, then which technique, then
+  the move. You can jump to the answer at any point, or turn the steps off.
+- **Tells you which digit is wrong.** When a digit you added cannot be right, it
+  names the cell and offers to take the digit out, without giving the answer away.
+- **Undo and redo** for every change, with the buttons or `Ctrl+Z` and
+  `Ctrl+Shift+Z`.
 - **Explains the next best move.** It always offers the easiest technique that
   works on your grid, names it, explains how the technique works in general, and
   then names the cells that force it here.
@@ -28,8 +36,8 @@ on the board.
   impossible, so the notes are as tight as a good player's from the moment you
   open it. Under the move, "how the candidates were narrowed" walks you through
   every elimination it applied and the technique behind each one.
-- **Every cell explains its own notes.** Select a cell and the panel under the
-  grid shows what the rules alone allow, what is still possible, and the
+- **Every cell explains its own notes.** Select a cell and the notes panel
+  shows what the rules alone allow, what is still possible, and the
   technique that ruled out each of the rest. These notes are worked out from the
   grid and never read from your picture, so a shorter list than your sudoku app's
   means the tool proved something extra, not that it misread a digit.
@@ -38,7 +46,7 @@ on the board.
   and BUG+1. Every one has a plain-language description in the glossary at the
   bottom of the page. The last two argue from the puzzle having a single answer,
   so the coach uses them only after it has checked that the grid does.
-- **Full solution too**, with every step in order, the technique each step used,
+- **Full solution too**, with every step in order on the grid as it stood then, the technique each step used,
   and a difficulty rating drawn from the hardest technique the puzzle needed.
 - **English and Spanish**, chosen from the picker or from your browser, and
   carried in the link.

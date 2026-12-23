@@ -209,6 +209,23 @@ export function wrongEntries(board, solution) {
   return wrong;
 }
 
+/**
+ * The digits the player added that cannot be right.
+ *
+ * The starting digits decide the answer when they allow exactly one, so every
+ * later digit can be checked against it. When they allow several answers, or
+ * none, nothing can be proved and the list is empty: the coach never accuses a
+ * digit it cannot prove wrong.
+ * @param {Int8Array} board the grid as it stands
+ * @param {ArrayLike<number>} givens 1 where the cell holds a starting digit
+ * @returns {Array<{cell: number, placed: number, expected: number}>}
+ */
+export function findMistakes(board, givens) {
+  const start = board.map((digit, cell) => (givens[cell] ? digit : 0));
+  if (!hasOneSolution(start)) return [];
+  return wrongEntries(board, solve(start));
+}
+
 /** Debug helper: a one-line view of a grid. */
 export function boardLine(board) {
   return formatBoard(board);
