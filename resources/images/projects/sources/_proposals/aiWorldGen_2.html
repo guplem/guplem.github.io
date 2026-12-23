@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>aiWorldGen_2 portfolio image</title><link rel="stylesheet" href="../shared/base.css">
+<style>
+body{background:#000}h1{font:400 46px/1.35 "Press Start 2P",monospace;letter-spacing:-2px;color:#fff;top:40px}
+</style></head><body>
+<link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&display=block" rel="stylesheet"><h1>An AI places every tile</h1>
+<script type="module">
+import { THREE, stage } from "./stage.js"; import { tile, code } from "./map.js";
+const s = stage({ bg: "#000000", eye: [0, 118, 212], look: [0, 6, 4], fov: 38 });
+const tex = (c) => { const t = new THREE.CanvasTexture(c); t.magFilter = THREE.NearestFilter; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t; };
+const flat = new THREE.PlaneGeometry(11.7, 11.7), up = new THREE.PlaneGeometry(12, 12);
+for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) { const c = code(x, y), X = (x - 7.5) * 12, Z = (y - 7.5) * 12, soil = "gdrf".includes(c);
+  const g = document.createElement("canvas"); g.width = g.height = 96; const k = g.getContext("2d"); k.drawImage(soil ? tile(x, y, 96) : tile(0, 13, 96), 0, 0);
+  const f = new THREE.Mesh(flat, new THREE.MeshBasicMaterial({ map: tex(g) })); f.rotation.x = -Math.PI / 2; f.position.set(X, 0, Z); s.scene.add(f);
+  if (soil) continue; const wall = "SW".includes(c), t = tex(tile(x, y, 96, !wall));
+  for (let i = 0; i < 5; i++) { const b = new THREE.Mesh(up, new THREE.MeshBasicMaterial({ map: t, transparent: !wall, alphaTest: wall ? 0 : .5, side: THREE.DoubleSide, color: i === 4 ? "#ffffff" : "#5a5a5a" })); b.position.set(X, 6, Z + (wall ? 5.6 : 0) - 2 + i * .5 - (wall ? 0 : 0)); s.scene.add(b); }
+  if (wall) { const top = new THREE.Mesh(new THREE.PlaneGeometry(12, 11.6), new THREE.MeshBasicMaterial({ map: t, color: "#8c8c8c" })); top.rotation.x = -Math.PI / 2; top.position.set(X, 12, Z - .2); s.scene.add(top); } }
+s.done();
+</script>
+</body></html>

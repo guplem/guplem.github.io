@@ -1,0 +1,13 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>aiWorldGen_5 portfolio image</title><link rel="stylesheet" href="../shared/base.css">
+<style>
+body{background:#000}.q{position:absolute;left:56px;top:120px;width:470px;font:400 41px/1.75 'Press Start 2P';letter-spacing:-4px;color:#fff}.q b{color:#3fe06a;font-weight:400}.q i{color:#ff8a3c;font-style:normal}.q u{color:#f2d64b;text-decoration:none}.q s{display:inline-block;width:26px;height:38px;background:#a48cff;vertical-align:-6px}canvas{left:560px;top:40px;inset:auto;}
+</style></head><body>
+<link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&display=block" rel="stylesheet"><div class="q">“A small farming <i>village</i> at the edge of a dark <b>forest</b>...”<s></s></div><canvas width="720" height="720" style="left:548px;top:40px"></canvas>
+<script type="module">
+import { tile } from "./map.js";
+const c = document.querySelector("canvas").getContext("2d"), Z = 60; c.imageSmoothingEnabled = false;
+// The top left 12 by 12 of the map, filled in the order a scan places it: the last rows are still empty.
+for (let y = 0; y < 12; y++) for (let x = 0; x < 12; x++) { const k = y * 12 + x; if (k < 116) c.drawImage(tile(x, y, 96), x * Z, y * Z, Z, Z); else { c.fillStyle = (x + y) % 2 ? "#1a1826" : "#13121c"; c.fillRect(x * Z, y * Z, Z, Z); } if (k === 116) { c.fillStyle = "rgba(164,140,255,.4)"; c.fillRect(x * Z, y * Z, Z, Z); c.strokeStyle = "#c9bcff"; c.lineWidth = 6; c.strokeRect(x * Z + 3, y * Z + 3, Z - 6, Z - 6); } }
+</script>
+</body></html>
