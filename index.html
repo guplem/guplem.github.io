@@ -368,7 +368,7 @@
 <h3><a href="web-projects/rps-mind-reader/">RPS Mind Reader · Adaptive AI Opponent</a></h3>
 <p>2026</p>
 <p>RPS Mind Reader is a rock-paper-scissors web game where an AI learns your habits and tries to beat you — the more you play, the better it reads you, so the only way to win consistently is to stay genuinely unpredictable.</p>
-<p>Rather than a heavy neural network, the opponent is a custom Bayesian mixture of variable-order context models: each forecasts your next-move distribution and votes for the expected-value-optimal counter, weighted by how well it has predicted you lately. See ADR 0001 for the algorithm choice.</p>
+<p>Rather than a heavy neural network, the opponent is a custom mixture of context models: each forecasts your next-move distribution, weighted by how well it has predicted you lately, and the bot plays the expected-value-optimal counter to the blend. It was tuned on recorded games between real people. See ADR 0001 for the algorithm choice.</p>
 <p>Skills: Vibe Coded, AI Integration, Architecture</p>
 <p><a href="https://github.com/guplem/guplem.github.io/tree/main/web-projects/rps-mind-reader">RPS Mind Reader · Adaptive AI Opponent on Github</a></p>
 </article>

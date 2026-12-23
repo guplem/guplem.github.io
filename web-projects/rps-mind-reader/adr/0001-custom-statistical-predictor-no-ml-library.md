@@ -30,33 +30,30 @@ scored by net win rate) after a from-scratch exploration of several algorithm
 families; the selected design beat the alternatives on both the benchmark and a
 held-out set of unseen opponents. Its structure:
 
-- **Variable-order context models.** A family of cheap models each predict the
-  player's next-move *distribution* from a different slice of recent history: the
-  player's own last 0–5 moves (a variable-order Markov / PPM family), the last
-  one–two `(player, AI)` interaction pairs, the last one–two outcomes, the
-  `(last move, last outcome)` win-stay/lose-shift signature, and the AI's last move
-  (for players who chase or counter the bot), plus joint situational contexts,
-  `(AI move, outcome)` and `(player move, AI move, outcome)`, that capture how a
-  reacting human conditions on the whole situation. Counts use Krichevsky–Trofimov
-  add-K smoothing.
-- **Bayesian weighting by predictive log-likelihood.** Each model carries a
-  recency-decayed sum of the log-likelihood it assigned to the moves that actually
-  occurred; its weight is a softmax over that score. Log-likelihood is a denser,
-  less noisy selection signal than realized game value, and it automatically
-  down-weights high-order models that overfit when the true pattern is low-order.
-  Exponential forgetting -- of both the scores and the within-context counts (the
-  `CTX_DECAY` and `COUNT_DECAY` layers; see History) -- tracks a player who changes
-  tactics.
-- **Expected-value voting.** Each model votes (with its weight) for the AI move that
-  maximizes expected game value against *its own* predicted distribution; the AI
-  plays the top-voted move. Reasoning over the full distribution, not just the
-  single most likely move, is what exploits 50/50 opponents (e.g. "never repeat"),
-  where one reply is uniquely EV-optimal even though no move is "most likely".
-- **Robustness.** Against a uniform-random player there is no signal, weights stay
-  ~uniform, and since the opponent is independent of our move every play is
-  expected-value 0, so the worst case is the unavoidable noise floor (~0) and the
-  bot cannot be exploited. The only randomness is the cold-start fallback before any
-  context has data.
+- **Context models that count turns.** Each cheap model forecasts the player's next move from
+  one slice of recent history. It counts how many steps the player turned round the
+  rock -> paper -> scissors wheel from an *anchor* move. The anchor gives three families:
+  - *Absolute* (anchor = rock): a concrete hand, given the last 0-3 hands or the last round.
+  - *Relative* (anchor = the player's last hand): the direction of the change, given the last
+    outcomes, the last turns, or both. "Turn one step on after a loss" is one habit here and
+    three separate facts in the absolute family, so this family learns about three times faster.
+  - *Second-guess* (anchor = the move the first two families would play): a player who beats
+    the bot's obvious move.
+- **Human prior.** Relative contexts start with the turns measured on 50 real people, worth 3
+  observations. People repeat a hand less than a third of the time, and tend to keep turning the same way.
+- **Weights by predictive log-likelihood.** Each model carries a recency-decayed sum of the
+  log-likelihood it gave to the player's real moves; its weight is a softmax over that score,
+  with a floor. Counts fade too (`COUNT_DECAY`). Both track a player who changes tactics.
+- **Expected-value play on the blend.** The bot blends the weighted forecasts and plays the
+  move with the best expected value. The full distribution, not only the most likely move, is
+  what exploits 50/50 opponents such as "never repeat".
+- **Robustness.** Against a uniform-random player every move is worth 0, so the net is ~0.
+  A deterministic bot with public code can still be read: a player who runs a copy of it and
+  throws the counter won 99.8% net against the previous version. The **guard** answers that.
+  `learn()` scores the bot's own plan, and when the plan keeps losing the bot plays uniform
+  random for 20 rounds, doubled at each relapse up to 80. The loss to an exact copy falls to
+  about 10% net, and the guard costs real people's games nothing measurable (it is active in
+  about 0.5% of their rounds).
 - **Fairness.** `decide()` is pure and reads only past rounds (it never sees the
   current move), so the AI predicts rather than peeks. For the UI it reports the move
   it is countering, so "I predicted X" always matches the move played.
@@ -124,13 +121,29 @@ the committed gate exercises the post-switch transient. Accepted residuals: that
 stays briefly negative on a cold bias→beat-last-AI switch and on long noisy phases, though
 both opponents are net-positive overall.
 
+The current design (2026-12) came from the first evaluation on a real corpus: 62 people from
+OpenNeuro ds006761 (ADR 0002). It added the relative family, the human prior, the second-guess
+family and the guard, replaced the weighted vote with one blended forecast, and removed the
+absolute contexts that the relative family covers. Net on real throws, previous -> current:
+
+| Data | Previous | Current | Paired gain (± standard error) |
+|---|---|---|---|
+| 50 people, used to tune | +16.4% | +21.8% | +5.4 ± 0.7 |
+| 12 people, held out | +12.9% | +16.5% | +3.6 ± 0.9 |
+| 52 people against a scripted AI, held out (R package `sdamr`, GPL-3, not stored here) | +30.4% | +37.1% | +6.7 ± 1.6 |
+
+`switchPostW10` rose from +11.9% to +21.0%, and the general battery from +69.8% to +70.7%.
+On the 12 held-out people the first 50 rounds showed no gain (-1.3 ± 3.6): the early-game
+benefit of the prior is measured on the other two groups only. Logistic mixing with
+gradient-learned weights was measured and rejected.
+
 ## Consequences
 
 **Positive:**
 
 - Zero runtime dependencies; aligns with root ADR 0002 (no build) and root ADR 0005 (no unnecessary CDN deps). Works fully offline.
 - Trains in microseconds per round (decayed float count bumps + a decayed score update); trivial on mobile.
-- Stronger at RPS than a neural net would be, and resistant to a player trying to game it; the design was chosen, and future changes can be guarded, by a reproducible benchmark (`benchmark.js`).
+- Stronger at RPS than a neural net would be, and bounded against a player trying to game it; the design was chosen, and future changes can be guarded, by a reproducible benchmark (`benchmark.js`).
 - Deterministic replay makes persistence simple and testable, and keeps the stored payload minimal.
 - The behaviour is documented by tests, so future agents can change it safely.
 

@@ -120,6 +120,8 @@ function showOutcome(decision, outcome) {
   if (decision.confident && decision.predictedPlayerMove) {
     const conf = typeof decision.confidence === "number" ? ` (${pct(decision.confidence)})` : "";
     dom.prediction.textContent = `🧠 I predicted you'd throw ${LABEL[decision.predictedPlayerMove]}${conf}.`;
+  } else if (decision.guarded) {
+    dom.prediction.textContent = "🎲 You've read me — I'm playing at random for a while.";
   } else {
     dom.prediction.textContent = "🎲 Still reading you — I played at random.";
   }
