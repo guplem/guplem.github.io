@@ -9,12 +9,18 @@ describe("readState", () => {
       day: "2026-08-30",
       story: "a-strike-on-belgorod",
       lang: "es",
+      category: null,
     });
   });
 
+  test("reads the category filter, and drops one that does not exist", () => {
+    expect(readState("?category=sports", NOW).category).toBe("sports");
+    expect(readState("?category=gossip", NOW).category).toBeNull();
+  });
+
   test("gives nulls for an empty address", () => {
-    expect(readState("", NOW)).toEqual({ day: null, story: null, lang: null });
-    expect(readState(undefined, NOW)).toEqual({ day: null, story: null, lang: null });
+    expect(readState("", NOW)).toEqual({ day: null, story: null, lang: null, category: null });
+    expect(readState(undefined, NOW)).toEqual({ day: null, story: null, lang: null, category: null });
   });
 
   test("drops a day that is not a real date", () => {
@@ -63,6 +69,12 @@ describe("buildSearch", () => {
   test("writes nothing at all when there is nothing to record", () => {
     expect(buildSearch({})).toBe("");
     expect(buildSearch(null)).toBe("");
+  });
+
+  test("writes the category filter only when one is on", () => {
+    expect(buildSearch({ day: "2026-08-30", category: "sports" })).toBe("?day=2026-08-30&category=sports");
+    expect(buildSearch({ day: "2026-08-30", category: null })).toBe("?day=2026-08-30");
+    expect(buildSearch({ category: "gossip" })).toBe("");
   });
 
   test("refuses to write a day or a story it would not read back", () => {

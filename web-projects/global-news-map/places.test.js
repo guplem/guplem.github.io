@@ -7,6 +7,7 @@ import {
   choosePlace,
   countryName,
   locateStories,
+  markerPlaces,
   nextPlaceOnMarker,
   placeTitlesOf,
   storyIdsAtPlace,
@@ -400,5 +401,22 @@ describe("nextPlaceOnMarker", () => {
       seen.add(title);
     }
     expect([...seen].sort()).toEqual(["Aarau", "Amsterdam"]);
+  });
+});
+
+describe("markerPlaces", () => {
+  const pin = (id, title) => ({ story: { id }, place: { title } });
+
+  test("lists each place on a marker once, with its number of stories", () => {
+    const places = markerPlaces([pin("a", "Amsterdam"), pin("b", "Aarau"), pin("c", "Amsterdam")]);
+    expect(places.map(({ place, count }) => [place.title, count])).toEqual([
+      ["Amsterdam", 2],
+      ["Aarau", 1],
+    ]);
+  });
+
+  test("answers an empty list for an empty marker", () => {
+    expect(markerPlaces([])).toEqual([]);
+    expect(markerPlaces(undefined)).toEqual([]);
   });
 });

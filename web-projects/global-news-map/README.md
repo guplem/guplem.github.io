@@ -28,6 +28,9 @@ reported by, so you can read the original article.
   move. Only the list of stories scrolls under them, and the story at the top of
   that list is the one the map marks, so scrolling the list walks the map. Choose
   a pin and the list scrolls to its story.
+- **Filter by category.** One row of buttons shows how many stories each category
+  has, and filters the map and the list together. The filter is in the link.
+- **Point at a pin** with a mouse to see its places and its headline.
 - **Zoom in and the map follows what you read.** Once you have zoomed in, the map
   slides to keep the story you are reading in the middle of it. Zoomed all the
   way out it holds still, because every pin is already on screen. Your own
@@ -44,11 +47,12 @@ reported by, so you can read the original article.
 - **The sources**, linked, on every story. The page never becomes the source.
 - **Stories with no place** are still listed, under their own heading, rather than
   being dropped.
-- **Pan, zoom and pinch**, on a map drawn from coastline data the page carries
-  itself. There is no tile server, so nothing is requested while you move around.
+- **Pan, zoom and pinch.** On a wide screen, hold Ctrl (or Command) and scroll to
+  zoom; a bare wheel scrolls the page. The map is drawn from coastline data the
+  page carries itself. There is no tile server, so nothing is requested while you move around.
 - **English and Spanish**, chosen by your browser. The page shows no language
   picker; add `?lang=es` or `?lang=en` to the address to override it.
-- **A shareable link.** The day, the open story and the language all live in the
+- **A shareable link.** The day, the open story, the filter and the language all live in the
   address bar.
 - **No key, no account, no tracking.** The page talks only to Wikipedia and
   Wikidata, and to nothing else at all once the day has loaded.

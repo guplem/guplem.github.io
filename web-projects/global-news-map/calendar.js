@@ -86,3 +86,29 @@ export function defaultDay(now = new Date()) {
 export function isSelectableDay(date, now = new Date()) {
   return date instanceof Date && !Number.isNaN(date.getTime()) && date.getTime() <= todayUtc(now).getTime();
 }
+
+/**
+ * The day as a person reads it: "Tuesday, 22 December 2026".
+ *
+ * The browser's own date box writes its date in the browser's format, not in the
+ * page's language, so 12/22/2026 stood on a Spanish page. This is what the page
+ * shows instead.
+ *
+ * @param {Date} date
+ * @param {string} locale a language tag, such as "es" or "en-GB"
+ * @param {{short?: boolean}} [options] `short` cuts the names, for a phone
+ */
+export function formatDay(date, locale, { short = false } = {}) {
+  const names = short ? "short" : "long";
+  try {
+    return new Intl.DateTimeFormat(locale, {
+      weekday: names,
+      day: "numeric",
+      month: names,
+      year: "numeric",
+      timeZone: "UTC",
+    }).format(date);
+  } catch {
+    return toIsoDay(date);
+  }
+}

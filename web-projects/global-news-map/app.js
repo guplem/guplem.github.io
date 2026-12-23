@@ -13,13 +13,14 @@
 // no way for an edit to become markup. The one exception is the deploy line,
 // which needs a link inside a sentence and carries its own escaper.
 
-import { addDays, defaultDay, fromIsoDay, isSelectableDay, portalPageUrl, toIsoDay, todayUtc } from "./calendar.js";
+import { addDays, defaultDay, formatDay, fromIsoDay, isSelectableDay, portalPageUrl, toIsoDay, todayUtc } from "./calendar.js";
 import { CATEGORY_ICONS, classifyCategory } from "./categories.js";
 import { NoNewsForDay, loadDay } from "./dataSource.js";
 import { readStamp, renderDeployLine } from "./deployStamp.js";
-import { MIN_ZOOM, clampView, clusterPoints, groupMatesOf, project, splitAtAntimeridian, zoomAt } from "./geo.js";
+import { MAX_ZOOM, MIN_ZOOM, clampView, clusterPoints, groupMatesOf, project, splitAtAntimeridian, zoomAt } from "./geo.js";
+import { matchesCategory, tallyCategories } from "./filters.js";
 import { makeSay, pickLanguage } from "./i18n.js";
-import { nextPlaceOnMarker, placeLabel, storyIdsAtPlace } from "./places.js";
+import { markerPlaces, nextPlaceOnMarker, placeLabel, storyIdsAtPlace } from "./places.js";
 import { MAP_COLUMNS, columnCountFor, placeCards } from "./masonry.js";
 import { summarise, tapUnfolds, topmostRow } from "./reading.js";
 import { buildSearch, readState } from "./urlState.js";
@@ -34,8 +35,10 @@ const elements = {
   prevDay: $("prev-day"),
   nextDay: $("next-day"),
   latestDay: $("latest-day"),
+  latestText: $("latest-text"),
   dayInput: $("day-input"),
   dayLabel: $("day-label"),
+  dayText: $("day-text"),
   main: document.querySelector("main"),
   stage: $("stage"),
   map: $("map"),
@@ -44,6 +47,11 @@ const elements = {
   zoomOut: $("zoom-out"),
   resetView: $("reset-view"),
   status: $("status"),
+  statusText: $("status-text"),
+  statusAction: $("status-action"),
+  mapTip: $("map-tip"),
+  mapHint: $("map-hint"),
+  filters: $("filters"),
   nextPlace: $("next-place"),
   reading: $("reading"),
   listHeading: $("story-list-heading"),
@@ -91,6 +99,13 @@ const FOLD_MS = 220;
 /** The easing the style sheet uses, so the two agree about how motion looks. */
 const FOLD_EASE = "cubic-bezier(0.25, 1, 0.5, 1)";
 
+/** How long the "hold Ctrl to zoom" line stays after the last turn of the wheel. */
+const HINT_MS = 1400;
+/** How many places the label of a marker lists before it says "and more". */
+const TIP_PLACES = 3;
+/** How many grey cards stand in for the stories while a day loads. */
+const SKELETONS = 6;
+
 const SVG_NS = "http://www.w3.org/2000/svg";
 /** The chevron on the fold button. It points down when the row is folded. */
 const CHEVRON = ["M6 9.5 12 15.5 18 9.5"];
@@ -119,9 +134,16 @@ const state = {
   lang: "en",
   day: defaultDay(),
   view: { zoom: MIN_ZOOM, cx: 0.5, cy: 0.5 },
+  /**
+   * The pins and the stories on screen: the whole day, or what the category
+   * filter leaves of it. Everything that draws reads these two.
+   */
   pins: [],
   unplaced: [],
-  stories: [],
+  /** The whole day, with no filter. Only `applyCategory` reads it. */
+  whole: { pins: [], unplaced: [] },
+  /** The category key the reader filters by, or null for the whole day. */
+  category: null,
   selectedId: null,
   /**
    * The story whose card the pointer rests on, on a wide screen. Its pin is
@@ -319,6 +341,7 @@ function updateMarkers() {
 
 function draw() {
   if (!size.width) return;
+  renderZoomLimits();
   const ocean = cssColour("--ocean") || "#dfe4ee";
   const land = cssColour("--land") || "#c3c9d6";
   const landEdge = cssColour("--land-edge") || "#a8b0c1";
@@ -367,11 +390,14 @@ function scheduleDraw() {
  * second story chosen while the map is still moving replaces the first.
  */
 let glide = null;
+/** Where the slide in progress ends, so a second press of a zoom button adds to it. */
+let glideTarget = null;
 
 /** Stop a slide, so the reader's own hand on the map always wins. */
 function cancelGlide() {
   if (glide !== null) cancelAnimationFrame(glide);
   glide = null;
+  glideTarget = null;
 }
 
 /**
@@ -385,12 +411,14 @@ function cancelGlide() {
  */
 function glideTo(target) {
   cancelGlide();
+  hideTip();
   if (reducedMotion()) {
     state.view = target;
     scheduleDraw();
     return;
   }
 
+  glideTarget = target;
   const from = state.view;
   const started = performance.now();
   const step = (now) => {
@@ -404,6 +432,7 @@ function glideTo(target) {
     );
     draw();
     glide = part < 1 ? requestAnimationFrame(step) : null;
+    if (glide === null) glideTarget = null;
   };
   glide = requestAnimationFrame(step);
 }
@@ -462,6 +491,7 @@ function setMapCollapsed(collapsed) {
  */
 function renderMapCollapsed() {
   cancelGlide();
+  hideTip();
   elements.stage.toggleAttribute("data-collapsed", state.mapCollapsed);
   elements.map.setAttribute("role", state.mapCollapsed ? "button" : "img");
   elements.map.setAttribute("aria-label", say(state.mapCollapsed ? "map.expand" : "map.label"));
@@ -480,6 +510,7 @@ function renderMapCollapsed() {
     if (held) elements.toggleMap.focus();
   }
   elements.toggleMap.setAttribute("aria-expanded", String(!state.mapCollapsed));
+  renderDayText();
   resizeCanvas();
   draw();
   moveMapToSelection();
@@ -487,18 +518,91 @@ function renderMapCollapsed() {
 
 // --- the elements -----------------------------------------------------------
 
-/** The day, written the way a reader of this language expects. */
-function formatDay(date) {
-  try {
-    return new Intl.DateTimeFormat(state.lang, { dateStyle: "long", timeZone: "UTC" }).format(date);
-  } catch {
-    return toIsoDay(date);
-  }
+/**
+ * The day in words, short wherever the day bar is narrow.
+ *
+ * The browser's own language tag decides the order of the parts, so a British
+ * reader sees "22 December" and an American one "December 22". It is used only
+ * while it is the page's language, or the date would not match the page.
+ */
+function renderDayText() {
+  const locale = navigator.languages?.find((tag) => tag.toLowerCase().split("-")[0] === state.lang) ?? state.lang;
+  elements.dayText.textContent = formatDay(state.day, locale, { short: !isWide() || state.mapCollapsed });
 }
 
-function setStatus(text, stateName = "") {
-  elements.status.textContent = text;
+/**
+ * Say what the page is doing.
+ *
+ * @param {string} text
+ * @param {"loading"|"counts"|"empty"|"failed"} stateName
+ */
+function setStatus(text, stateName) {
+  elements.statusText.textContent = text;
   elements.status.dataset.state = stateName;
+  // A day that did not open leaves the reader one way on: ask again, or step
+  // back from a day nobody has written yet.
+  const action = { failed: "status.retry", empty: "day.previous" }[stateName];
+  elements.statusAction.hidden = !action;
+  elements.statusAction.textContent = action ? say(action) : "";
+}
+
+/** Fade the zoom buttons that have nowhere left to go. */
+function renderZoomLimits() {
+  const limits = [
+    [elements.zoomIn, state.view.zoom >= MAX_ZOOM],
+    [elements.zoomOut, state.view.zoom <= MIN_ZOOM],
+    [elements.resetView, state.view.zoom <= MIN_ZOOM],
+  ];
+  // `aria-disabled` and not `disabled`: the button the reader just pressed is
+  // often the one that ran out, and `disabled` would drop the focus off it.
+  for (const [button, done] of limits) button.setAttribute("aria-disabled", String(done));
+}
+
+// --- the label of a pin ------------------------------------------------------
+
+/**
+ * Name the marker under the mouse: its place and its headline, or its places
+ * when it covers more than one.
+ *
+ * Only a mouse gets this. A finger has no hover, and a tap on a phone already
+ * brings the story to the top of the list.
+ */
+function showTip(marker) {
+  const line = (className, text) => {
+    const element = document.createElement("span");
+    element.className = className;
+    element.textContent = text;
+    return element;
+  };
+  const places = markerPlaces(marker.items);
+  const lines = places
+    .slice(0, TIP_PLACES)
+    .map(({ place, count }) =>
+      line("tip-place", `${placeLabel(place, state.lang)}${marker.items.length > 1 ? ` · ${count}` : ""}`),
+    );
+  if (places.length > TIP_PLACES) {
+    lines.push(line("tip-text", say("map.morePlaces", { count: places.length - TIP_PLACES })));
+  }
+  if (marker.items.length === 1) {
+    const { story } = marker.items[0];
+    const topic = story.topics.at(-1);
+    lines.push(line("tip-text", topic && topic !== story.category ? topic : summarise(story.text, 80).summary));
+  }
+  const tip = elements.mapTip;
+  tip.replaceChildren(...lines);
+  tip.hidden = false;
+
+  // Over the pin, or under it when there is no room above, and never past the
+  // edge of the map, which clips what it holds.
+  const { offsetWidth: width, offsetHeight: height } = tip;
+  const left = Math.min(Math.max(marker.x - width / 2, 8), Math.max(8, size.width - width - 8));
+  const above = marker.y - height - 22;
+  tip.style.left = `${left}px`;
+  tip.style.top = `${above >= 8 ? above : marker.y + 22}px`;
+}
+
+function hideTip() {
+  elements.mapTip.hidden = true;
 }
 
 /**
@@ -688,11 +792,28 @@ function fadeIn(element) {
   });
 }
 
+/** A grey card, holding the place of a story that has not arrived. */
+function skeletonItem() {
+  const item = document.createElement("li");
+  item.className = "story-item skeleton";
+  item.setAttribute("aria-hidden", "true");
+  for (const part of ["where", "topic", "text", "text", "text-end"]) {
+    const bar = document.createElement("span");
+    bar.className = `bar bar-${part}`;
+    item.append(bar);
+  }
+  return item;
+}
+
 function renderLists() {
   // The portal's own order, always. The chosen story is marked where it stands,
   // never moved: on a wide screen every card is already open, and on a phone the
   // list scrolls to it.
-  elements.stories.replaceChildren(...state.pins.map((pin) => storyItem(pin.story, pin.place)));
+  elements.stories.replaceChildren(
+    ...(state.loading
+      ? Array.from({ length: SKELETONS }, skeletonItem)
+      : state.pins.map((pin) => storyItem(pin.story, pin.place))),
+  );
   elements.unplaced.replaceChildren(...state.unplaced.map((story) => storyItem(story, null)));
   // The card under the pointer was just thrown away, and it never said so.
   state.hoveredId = null;
@@ -707,6 +828,81 @@ function renderLists() {
   refreshHighlight();
   layoutCards();
   watchCards();
+}
+
+// --- the category filter ----------------------------------------------------
+
+/**
+ * Build the row of filters: "All", then one button per category of the day.
+ *
+ * Called once per day and never on a press. `markFilters` moves the mark on the
+ * buttons that are already there, so the focus stays on the one just pressed.
+ */
+function renderFilters() {
+  const tally = tallyCategories([...state.whole.pins.map((pin) => pin.story), ...state.whole.unplaced]);
+  const total = state.whole.pins.length + state.whole.unplaced.length;
+  // One category is no choice, so the row would be two buttons doing one thing.
+  elements.filters.hidden = tally.length < 2;
+  const button = (key, name, count) => {
+    const element = document.createElement("button");
+    element.type = "button";
+    element.className = "filter";
+    element.dataset.category = key ?? "";
+    if (key) element.append(iconSvg(CATEGORY_ICONS[key], "filter-icon"));
+    const number = document.createElement("span");
+    number.className = "filter-count";
+    number.textContent = String(count);
+    element.append(name, number);
+    // A second press on the chosen category goes back to the whole day.
+    element.addEventListener("click", () => chooseCategory(key === state.category ? null : key));
+    return element;
+  };
+  elements.filters.replaceChildren(
+    button(null, say("filter.all"), total),
+    ...tally.map(({ key, count }) => button(key, say(`category.${key}.short`), count)),
+  );
+  markFilters();
+}
+
+function markFilters() {
+  for (const button of elements.filters.children) {
+    button.setAttribute("aria-pressed", String(button.dataset.category === (state.category ?? "")));
+  }
+}
+
+/** Put on screen the part of the day that the filter keeps. */
+function applyCategory() {
+  state.pins = state.whole.pins.filter((pin) => matchesCategory(pin.story, state.category));
+  state.unplaced = state.whole.unplaced.filter((story) => matchesCategory(story, state.category));
+}
+
+/**
+ * Filter the map and the list, both at once.
+ *
+ * Nothing animates here: a filter is pressed often, and the reader wants the
+ * answer (root ADR 0018).
+ */
+function chooseCategory(key) {
+  if (state.loading) return;
+  state.category = key;
+  applyCategory();
+  markFilters();
+  hideTip();
+  const kept = [...state.pins.map((pin) => pin.story), ...state.unplaced].some(
+    (story) => story.id === state.selectedId,
+  );
+  // A phone always reads the story at the top of the list, and the list starts
+  // again from the top here, so its old choice never carries over.
+  if (!kept || !isWide()) state.selectedId = null;
+  updateMarkers();
+  captureGroup();
+  renderLists();
+  renderNextPlace();
+  renderCounts();
+  if (!isWide()) elements.reading.scrollTop = 0;
+  startReadingList();
+  writeUrl();
+  scheduleDraw();
 }
 
 // --- the cards (wide layout) ------------------------------------------------
@@ -1059,7 +1255,10 @@ function renderChrome() {
   elements.about.textContent = say("app.about");
   elements.prevDay.setAttribute("aria-label", say("day.previous"));
   elements.nextDay.setAttribute("aria-label", say("day.next"));
-  elements.latestDay.textContent = say("day.latest");
+  elements.latestText.textContent = say("day.latest");
+  // A narrow day bar shows the icon alone, so the name has to be a label too.
+  elements.latestDay.setAttribute("aria-label", say("day.latest"));
+  elements.latestDay.title = say("day.latest");
   elements.dayLabel.textContent = say("day.pick");
   elements.zoomIn.setAttribute("aria-label", say("map.zoomIn"));
   elements.zoomOut.setAttribute("aria-label", say("map.zoomOut"));
@@ -1071,6 +1270,7 @@ function renderChrome() {
   // Names the canvas for both states, and marks it a button while it is small.
   renderMapCollapsed();
   elements.listHeading.textContent = say("story.listHeading");
+  elements.filters.setAttribute("aria-label", say("filter.label"));
   elements.unplacedHeading.textContent = say("story.unplacedHeading");
   elements.unplacedWhy.textContent = say("story.unplacedWhy");
   elements.backLink.textContent = say("ui.backToProjects");
@@ -1082,6 +1282,7 @@ function renderChrome() {
 
 function renderDayBar() {
   elements.dayInput.value = toIsoDay(state.day);
+  renderDayText();
   elements.dayInput.max = toIsoDay(todayUtc());
   elements.nextDay.disabled = !isSelectableDay(addDays(state.day, 1));
   elements.latestDay.disabled = toIsoDay(state.day) === toIsoDay(defaultDay());
@@ -1105,7 +1306,12 @@ function renderListHint() {
 
 function writeUrl() {
   clearTimeout(urlTimer);
-  const search = buildSearch({ day: toIsoDay(state.day), story: state.selectedId, lang: state.lang });
+  const search = buildSearch({
+    day: toIsoDay(state.day),
+    story: state.selectedId,
+    category: state.category,
+    lang: state.lang,
+  });
   history.replaceState(null, "", `${location.pathname}${search}${location.hash}`);
 }
 
@@ -1202,18 +1408,23 @@ async function showDay(date, { keepStory = null } = {}) {
   state.loading = true;
   state.pins = [];
   state.unplaced = [];
-  state.stories = [];
+  state.whole = { pins: [], unplaced: [] };
   state.expanded.clear();
   state.markers = [];
   travellingTo = null;
   cancelGlide();
+  hideTip();
   renderDayBar();
+  // The last day's row stays, faded, until the new one is known. Taking it away
+  // would move the whole page up and then down again.
+  elements.filters.inert = true;
   renderLists();
   renderNextPlace();
   renderCredits();
   writeUrl();
   scheduleDraw();
   setStatus(say("status.loading"), "loading");
+  renderListHint();
 
   state.request?.abort();
   const controller = new AbortController();
@@ -1233,9 +1444,16 @@ async function showDay(date, { keepStory = null } = {}) {
     });
     if (controller.signal.aborted) return;
     state.loading = false;
-    state.stories = day.stories;
-    state.pins = day.pins;
-    state.unplaced = day.unplaced;
+    state.whole = { pins: day.pins, unplaced: day.unplaced };
+    // A filter carried from the last day, or from the link, has to keep
+    // something on this one: the day's own stories, and the story the link opens.
+    // An empty page with a filter the reader forgot reads as a broken day.
+    const kept = day.stories.filter((story) => matchesCategory(story, state.category));
+    const asked = day.stories.some((story) => story.id === state.selectedId);
+    if (!kept.length || (asked && !kept.some((story) => story.id === state.selectedId))) state.category = null;
+    applyCategory();
+    renderFilters();
+    elements.filters.inert = false;
     // A story kept from the URL may not exist on this day.
     if (state.selectedId && !day.stories.some((story) => story.id === state.selectedId)) state.selectedId = null;
     // The markers only exist once the day's pins do, so a story carried in from
@@ -1251,7 +1469,9 @@ async function showDay(date, { keepStory = null } = {}) {
   } catch (error) {
     if (controller.signal.aborted || error?.name === "AbortError") return;
     state.loading = false;
-    setStatus(say(error instanceof NoNewsForDay ? "status.empty" : "status.failed"), "failed");
+    renderFilters();
+    if (error instanceof NoNewsForDay) setStatus(say("status.empty"), "empty");
+    else setStatus(say("status.failed"), "failed");
     renderLists();
     scheduleDraw();
   }
@@ -1305,6 +1525,27 @@ function wireMap() {
     setMapCollapsed(false);
   });
 
+  /** Name the marker the mouse rests on, and mark it. Null takes both away. */
+  let looking = null;
+  const lookAt = (marker) => {
+    // The markers are built again on every draw, so they are told apart by what
+    // they hold and not by which object they are.
+    const key = marker ? marker.items.map((item) => item.story.id).join(" ") : null;
+    if (key === looking) return;
+    looking = key;
+    setHoveredStory(marker?.items[0].story.id ?? null);
+    if (marker) showTip(marker);
+    else hideTip();
+  };
+  canvas.addEventListener("pointerleave", () => lookAt(null));
+
+  // Two quick presses on the open map go one step closer, right there.
+  canvas.addEventListener("dblclick", (event) => {
+    const point = canvasPoint(event);
+    if (state.mapCollapsed || markerAt(point.x, point.y)) return;
+    glideTo(zoomAt(state.view, size, point, 2));
+  });
+
   canvas.addEventListener("pointerdown", (event) => {
     if (state.mapCollapsed) return;
     // The reader's own hand wins over a slide the list started.
@@ -1318,6 +1559,7 @@ function wireMap() {
     }
     canvas.classList.add("dragging");
     canvas.classList.remove("over-pin");
+    lookAt(null);
   });
 
   canvas.addEventListener("pointermove", (event) => {
@@ -1325,8 +1567,11 @@ function wireMap() {
     // turns into a pointing hand, because a click there chooses a story;
     // anywhere else it stays the open hand that says the map can be dragged.
     if (!pointers.has(event.pointerId)) {
+      if (event.pointerType === "touch") return;
       const point = canvasPoint(event);
-      canvas.classList.toggle("over-pin", !state.mapCollapsed && Boolean(markerAt(point.x, point.y)));
+      const marker = state.mapCollapsed ? null : markerAt(point.x, point.y);
+      canvas.classList.toggle("over-pin", Boolean(marker));
+      lookAt(marker);
       return;
     }
     const previous = pointers.get(event.pointerId);
@@ -1396,26 +1641,79 @@ function wireMap() {
     "wheel",
     (event) => {
       if (state.mapCollapsed) return;
+      // On a wide screen the page scrolls and the map is most of its first
+      // screen, so a bare wheel belongs to the page. A pinch on a trackpad
+      // arrives as a wheel with `ctrlKey` set, so it zooms with no key held. On
+      // a narrow screen the page never scrolls, and the wheel is the map's.
+      if (isWide() && !event.ctrlKey && !event.metaKey) {
+        showWheelHint();
+        return;
+      }
       event.preventDefault();
       cancelGlide();
-      const factor = Math.exp(-event.deltaY * 0.0015);
+      lookAt(null);
+      // A pinch sends far smaller steps than a wheel does.
+      const factor = Math.exp(-event.deltaY * (event.ctrlKey && Math.abs(event.deltaY) < 50 ? 0.01 : 0.0015));
       state.view = zoomAt(state.view, size, canvasPoint(event), factor);
       scheduleDraw();
     },
     { passive: false },
   );
 
-  const zoomFromCentre = (factor) => {
-    cancelGlide();
-    state.view = zoomAt(state.view, size, { x: size.width / 2, y: size.height / 2 }, factor);
-    scheduleDraw();
-  };
+  // Counted from where a slide is going and not from where it is, so two quick
+  // presses zoom twice.
+  const zoomFromCentre = (factor) =>
+    glideTo(zoomAt(glideTarget ?? state.view, size, { x: size.width / 2, y: size.height / 2 }, factor));
   elements.zoomIn.addEventListener("click", () => zoomFromCentre(1.7));
   elements.zoomOut.addEventListener("click", () => zoomFromCentre(1 / 1.7));
   elements.resetView.addEventListener("click", () => {
-    cancelGlide();
-    state.view = clampView({ zoom: MIN_ZOOM, cx: 0.5, cy: 0.5 }, size);
-    scheduleDraw();
+    glideTo(clampView({ zoom: MIN_ZOOM, cx: 0.5, cy: 0.5 }, size));
+  });
+}
+
+let hintTimer = null;
+let hintsLeft = 2;
+/**
+ * Say how the wheel zooms, to a reader who has just turned it with no key held.
+ *
+ * Twice and then never again on this visit. Most of those turns are a reader
+ * scrolling past the map, and a line that came back every time would nag them.
+ */
+function showWheelHint() {
+  const shown = elements.mapHint.hasAttribute("data-shown");
+  if (!shown && hintsLeft === 0) return;
+  if (!shown) hintsLeft -= 1;
+  const mac = /mac/i.test(navigator.userAgentData?.platform ?? navigator.platform ?? "");
+  elements.mapHint.textContent = say("map.wheelHint", { key: mac ? "⌘" : "Ctrl" });
+  elements.mapHint.toggleAttribute("data-shown", true);
+  clearTimeout(hintTimer);
+  hintTimer = setTimeout(() => elements.mapHint.removeAttribute("data-shown"), HINT_MS);
+}
+
+/**
+ * The date box, which lies transparent over the day in words.
+ *
+ * A press anywhere on it opens the calendar. A keyboard gets the browser's own
+ * box back for as long as it holds the focus, because the reader types into its
+ * parts and has to see them.
+ */
+function wireDayInput() {
+  const field = elements.dayInput.parentElement;
+  let byKeyboard = true;
+  document.addEventListener("keydown", () => (byKeyboard = true), true);
+  document.addEventListener("pointerdown", () => (byKeyboard = false), true);
+  elements.dayInput.addEventListener("focus", () => field.toggleAttribute("data-typing", byKeyboard));
+  elements.dayInput.addEventListener("keydown", (event) => {
+    if (event.key !== "Tab") field.toggleAttribute("data-typing", true);
+  });
+  elements.dayInput.addEventListener("blur", () => field.removeAttribute("data-typing"));
+  elements.dayInput.addEventListener("click", () => {
+    try {
+      elements.dayInput.showPicker?.();
+    } catch {
+      // The browser would not open its calendar. Show the box it can type into.
+      field.toggleAttribute("data-typing", true);
+    }
   });
 }
 
@@ -1460,6 +1758,11 @@ function wireChrome() {
     if (chosen && isSelectableDay(chosen)) showDay(chosen);
     else renderDayBar();
   });
+  wireDayInput();
+  elements.statusAction.addEventListener("click", () => {
+    if (elements.status.dataset.state === "empty") showDay(addDays(state.day, -1));
+    else showDay(state.day, { keepStory: state.selectedId });
+  });
   elements.toggleMap.addEventListener("click", () => setMapCollapsed(!state.mapCollapsed));
   document.addEventListener("keydown", (event) => {
     if (event.key === "Escape") clearSelection();
@@ -1490,6 +1793,7 @@ function wireChrome() {
   wideLayout.addEventListener?.("change", () => {
     // A row is a folded line on a phone and an open card on a wide screen, so
     // the rows are built again for the new layout, and placed or unplaced.
+    renderDayText();
     renderLists();
     resizeCanvas();
     draw();
@@ -1509,6 +1813,7 @@ function start() {
 
   const day = url.day ? fromIsoDay(url.day) : null;
   state.day = day && isSelectableDay(day) ? day : defaultDay();
+  state.category = url.category;
 
   resizeCanvas();
   renderChrome();

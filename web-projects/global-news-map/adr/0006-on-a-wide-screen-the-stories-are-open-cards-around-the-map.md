@@ -21,7 +21,8 @@ That layout had three faults:
 **On a wide screen (60rem and up) the stories are open cards in a masonry, and
 the map is part of that masonry, at the top left. There is no panel.**
 
-- The map (the day bar and the canvas) spans two columns. The page uses two or
+- The map spans two columns. The day bar stands in the page's header, across from
+  the title, and the category filter (ADR 0007) runs across the page under it. The page uses two or
   three columns, never a card narrower than 300px (`columnCountFor`).
 - Every card shows the full text and the sources, with no chevron to fold it.
 - `placeCards` puts each card in the shortest column at that moment. The map's
@@ -33,11 +34,12 @@ the map is part of that masonry, at the top left. There is no panel.**
 - A click on a pin chooses the story, marks its card (or cards, when the pin
   groups several) and scrolls the card into view with `block: "nearest"`. A click
   on a card still centres and zooms the map.
-- A hover on a card draws its pin like a chosen one. The state is transient and
+- A hover on a card draws its pin like a chosen one, and a hover on a pin shows
+  a label with its places. The state is transient and
   is not in the link.
 - The "next place" button, which a phone already had, replaces the panel's note.
-  It sits in the map's bottom right corner, and the counts pill holds the bottom
-  left.
+  It sits beside the zoom buttons in the map's bottom right corner, and the counts
+  pill holds the bottom left.
 
 **The map scrolls away with the page.** A sticky map was rejected, and so was a
 small second map: a day is about two screens tall, so the reader is never far
