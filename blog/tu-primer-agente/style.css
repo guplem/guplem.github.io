@@ -1688,6 +1688,22 @@ body:not(.js-ready) .js-only {
   .carry .cy-squash { transform: scaleX(0.2) !important; }
 }
 
+/* === The video version of the guide ===
+   The frame keeps the 16:9 shape of the video at every width, so the page does
+   not move when the player loads. */
+.agente .post .video-lead {
+  margin-top: var(--sp-lg);
+}
+
+.agente .post .post-video iframe {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 16 / 9;
+  border: 0;
+  border-radius: var(--radius-md);
+}
+
 /* === Contents ===
    One list, two layouts, as in the reference posts. In the text column it is
    a folded box. From 1280px it sits fixed on the left and works as the
