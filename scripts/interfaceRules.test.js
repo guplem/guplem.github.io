@@ -15,7 +15,6 @@ import { describe, it, expect } from "bun:test";
 import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { loadPosts } from "./blogPosts.js";
-import { cardEntranceDelayMs } from "../js/layoutBuilder/cardEntrance.js";
 import { entranceDelayMs as playgroundEntranceDelayMs } from "../web-projects/discovery.js";
 
 const repoRoot = join(import.meta.dir, "..");
@@ -524,10 +523,9 @@ describe("page heads", () => {
 });
 
 describe("card entrances", () => {
-  it("stay inside the 300ms stagger budget, on the main page and in the Playground", () => {
+  it("stay inside the 300ms stagger budget in the Playground", () => {
     for (let index = 0; index < 200; index++) {
-      expect(cardEntranceDelayMs(index)).toBeLessThanOrEqual(300);
-      expect(playgroundEntranceDelayMs(index)).toBe(cardEntranceDelayMs(index));
+      expect(playgroundEntranceDelayMs(index)).toBeLessThanOrEqual(300);
     }
   });
 });

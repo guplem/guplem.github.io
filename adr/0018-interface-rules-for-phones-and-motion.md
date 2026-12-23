@@ -27,7 +27,7 @@ It also checks these points:
 
 **One escape hatch, with a reason.** A comment holding `interface-rule-exception: <reason>` right before a rule or a declaration exempts it. Two exist. The "Show more projects" `max-height` transition must push the sections below it down. The Playground's `100vh` search height needs the largest viewport.
 
-**Motion needs a purpose.** The entrance of the work cards plays on the first render only, and it lasts 300ms. Its stagger stops at 300ms (`js/layoutBuilder/cardEntrance.js`). The Playground repeats the numbers in `web-projects/discovery.js`, and the guard test keeps them equal. The scroll reveal is gone. A hover moves only a link, a button or a project card.
+**Motion needs a purpose.** The work cards have no entrance: static cards are on screen before the script runs (root ADR 0010), so an entrance would make them blink. The entrance of the Playground cards plays once and its stagger stops at 300ms (`entranceDelayMs()` in `web-projects/discovery.js`), which the guard test checks. The scroll reveal is gone. A hover moves only a link, a button or a project card.
 
 **Scope.** The CSS rules cover the main site and the shared skeleton. A web-project or a blog post's own `style.css` owns its look, so the test does not read it. The head checks also cover the blog posts, and the touch-listener check covers every page that loads `base.css`.
 

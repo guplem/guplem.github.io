@@ -19,6 +19,8 @@ pre-commit:
       glob:
         - "data/info.json"
         - "data/projects/*.json"
+        # The static cards carry the pixel size of each project image.
+        - "resources/images/projects/*"
         - "blog/*/index.html"
         - "scripts/*.js"
         # Modules the generators import; changing them can change the output.

@@ -1,5 +1,6 @@
 import { describe, it, expect } from "bun:test";
 import {
+  collectTags,
   capitalizeFirstLetter,
   allToLower,
   turnTextArrayIntoDistinctPragraphs,
@@ -279,5 +280,21 @@ describe("turnTextArrayIntoDistinctPragraphs", () => {
 
   it("passes a plain string through unchanged", () => {
     expect(turnTextArrayIntoDistinctPragraphs("just a string")).toBe("just a string");
+  });
+});
+
+describe("collectTags", () => {
+  const works = [{ skills: ["C#", "game design"] }, {}, { skills: ["Game Design", "JS/TS"] }];
+
+  it("lists each tag once, in first-seen order, with the first spelling as its label", () => {
+    expect(collectTags(works, "skills", false)).toEqual([
+      { id: idFromText("C#"), label: "C#" },
+      { id: idFromText("game design"), label: "Game Design" },
+      { id: idFromText("JS/TS"), label: "JS/TS" },
+    ]);
+  });
+
+  it("puts the most used tag first when it sorts by use, and keeps ties in first-seen order", () => {
+    expect(collectTags(works, "skills", true).map((tag) => tag.label)).toEqual(["Game Design", "C#", "JS/TS"]);
   });
 });
