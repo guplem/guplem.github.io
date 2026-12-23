@@ -112,7 +112,8 @@ function linkOver(pc, channel) {
   });
   link.listen({
     status(status) {
-      if (status === "closed") pc.close();
+      // Give a last "bye" time to leave: closing at once throws it away.
+      if (status === "closed") setTimeout(() => pc.close(), 500);
     },
   });
   return link;

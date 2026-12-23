@@ -184,3 +184,15 @@ describe("linkFor and readLink", () => {
     expect(readLink("hello world")).toBeNull();
   });
 });
+
+describe("room links", () => {
+  const code = "abcdefghijklmnopqrst_-";
+
+  it("round-trips a room code through a link, a message, and on its own", () => {
+    const link = linkFor("https://x.test/game/?a=1#old", "room", code);
+    expect(link).toBe(`https://x.test/game/?a=1#room=${code}`);
+    expect(readLink(link)).toEqual({ kind: "room", code });
+    expect(readLink(`Join my table: ${link} now`)).toEqual({ kind: "room", code });
+    expect(readLink(code)).toEqual({ kind: "room", code });
+  });
+});
