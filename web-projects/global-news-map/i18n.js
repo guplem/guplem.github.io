@@ -33,7 +33,6 @@ export const MESSAGES = {
   "day.previous": { en: "Previous day", es: "Día anterior" },
   "day.next": { en: "Next day", es: "Día siguiente" },
   "day.latest": { en: "Latest", es: "Lo último" },
-  "day.showing": { en: "Showing {date}", es: "Mostrando {date}" },
   "day.pick": { en: "Choose a day", es: "Elegir un día" },
 
   // --- what the map found ---------------------------------------------------
@@ -44,12 +43,12 @@ export const MESSAGES = {
     es: "{placed} noticias en el mapa, {unplaced} sin lugar.",
   },
   "status.empty": {
-    en: "Wikipedia has no news written for this day yet. Try the day before.",
-    es: "Wikipedia todavía no tiene noticias de este día. Prueba el día anterior.",
+    en: "Wikipedia has no news written for this day yet.",
+    es: "Wikipedia todavía no tiene noticias de este día.",
   },
   "status.failed": {
-    en: "Could not reach Wikipedia. Check your connection and try again.",
-    es: "No se pudo conectar con Wikipedia. Revisa tu conexión e inténtalo de nuevo.",
+    en: "Wikipedia did not answer. Check your connection, or wait a moment.",
+    es: "Wikipedia no ha respondido. Revisa tu conexión o espera un momento.",
   },
   "status.retry": { en: "Try again", es: "Intentar de nuevo" },
 
@@ -63,12 +62,21 @@ export const MESSAGES = {
   // the collapsed bar still carries a small one.
   "map.collapse": { en: "Collapse map", es: "Contraer mapa" },
   "map.expand": { en: "Expand map", es: "Expandir mapa" },
+  // The marker's label shows three places at most. This stands for the rest.
+  "map.morePlaces": { en: "+{count} more places", es: "+{count} lugares más" },
+  // Shown when the wheel turns over the map with no key held. The page scrolls
+  // then, because the map is most of the first screen and would trap the reader.
+  "map.wheelHint": { en: "Hold {key} and scroll to zoom", es: "Mantén {key} y desplaza para acercar" },
+
+  // --- the category filter ---------------------------------------------------
+  "filter.label": { en: "Filter by category", es: "Filtrar por categoría" },
+  "filter.all": { en: "All", es: "Todas" },
 
   // --- a story --------------------------------------------------------------
   "story.sources": { en: "Sources", es: "Fuentes" },
   "story.readMore": { en: "Read {title} on Wikipedia", es: "Leer {title} en Wikipedia" },
   "story.listHeading": { en: "All the day's stories", es: "Todas las noticias del día" },
-  "story.unplacedHeading": { en: "Named no place", es: "Sin lugar indicado" },
+  "story.unplacedHeading": { en: "Without a place", es: "Sin lugar indicado" },
   "story.unplacedWhy": {
     en: "Wikipedia geotags places, not ideas. These stories link to neither a town nor a country.",
     es: "Wikipedia geolocaliza lugares, no ideas. Estas noticias no enlazan ni un pueblo ni un país.",

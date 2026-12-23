@@ -80,8 +80,8 @@ Five decisions follow from that one:
    the reader scrolled, would resize the column under them. Each row opens in
    place instead: the summary becomes the whole
    story with its sources. Two things open a row, and the row is the only way to
-   a source on a phone, so both are needed. A chevron at the foot of the row
-   opens and folds it. A tap on the story itself opens it as well, because the
+   a source on a phone, so both are needed. A chevron in the top right corner of the
+   row opens and folds it, and takes no line of its own. A tap on the story itself opens it as well, because the
    chevron is one small target and a reader who taps a story means "show me this
    story"; that tap never folds a row back, since the row a reader taps is also
    the row the map marks, so a tap on an open row is a request to go back to it.
@@ -94,7 +94,9 @@ Five decisions follow from that one:
    bottom left corner, where a thumb reaches it, and it appears
    only when the chosen marker covers more than one place. The pill shares that
    corner, and the two are never on screen together: on a phone the pill only
-   speaks about a day that has no pins yet.
+   speaks about a day that has no pins yet. The zoom buttons are one strip in the
+   bottom right corner. As a column in the top right corner they covered Japan
+   and New Zealand.
 3. **The phone screen holds the news and nothing else.** Everything that is not
    the day, the map or the stories is off it. The counts ("17 stories on the map,
    2 without a place") are the clearest case: they stand over the map and no

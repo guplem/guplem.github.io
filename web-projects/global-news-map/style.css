@@ -6,8 +6,8 @@
  * is self-contained and never imports the site's global CSS.
  *
  * Three rules shape the layout:
- *   - on a wide screen the map and the reading column sit side by side, because a
- *     reader compares the pins against the stories
+ *   - on a wide screen the map stands top left and the stories are cards around it,
+ *     because a reader compares the pins against the stories
  *   - on a phone the day and the map hold the top of the screen and the list of
  *     stories scrolls under them, for the same reason: the reader must see the
  *     map while they read
@@ -18,7 +18,7 @@
 :root {
   color-scheme: light dark;
 
-  --bg: #eef0f5;
+  --bg: #f3f4f7;
   --surface: #ffffff;
   --surface-sunk: #f4f5f8;
   --border: rgba(20, 20, 34, 0.09);
@@ -26,17 +26,17 @@
 
   --text: #141422;
   --text-body: #2e2e3e;
-  --muted: #6b6b80;
+  --muted: #626276;
 
   --accent: rgb(220 90 0);
   --accent-ink: rgb(150 58 0);
   --accent-soft: rgba(220, 90, 0, 0.12);
 
   /* The map's own colours. Land is quiet so the pins are what the eye finds. */
-  --ocean: #dfe4ee;
-  --land: #c3c9d6;
-  --land-edge: #a8b0c1;
-  --graticule: rgba(20, 20, 34, 0.06);
+  --ocean: #d9e4ee;
+  --land: #f8f7f3;
+  --land-edge: #b3c0ce;
+  --graticule: rgba(40, 70, 110, 0.07);
   --pin: rgb(220 90 0);
   --pin-ink: #ffffff;
 
@@ -72,9 +72,9 @@
     --accent-ink: rgb(255 173 117);
     --accent-soft: rgba(255, 138, 61, 0.14);
 
-    --ocean: #0d1220;
-    --land: #232a3b;
-    --land-edge: #38415a;
+    --ocean: #0c1320;
+    --land: #283145;
+    --land-edge: #414d68;
     --graticule: rgba(255, 255, 255, 0.05);
     --pin: rgb(255 138 61);
     --pin-ink: #14141d;
@@ -87,6 +87,19 @@
 
 * {
   box-sizing: border-box;
+}
+
+/* Several elements here carry a `display` of their own, which beats the
+   browser's own rule for `hidden`. */
+[hidden] {
+  display: none !important;
+}
+
+button,
+a,
+input {
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
 }
 
 html {
@@ -108,6 +121,7 @@ body {
   font-size: 1rem;
   line-height: 1.6;
   -webkit-font-smoothing: antialiased;
+  text-wrap: pretty;
 }
 
 .visually-hidden {
@@ -146,25 +160,43 @@ body {
 
 .masthead {
   display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 0.75rem 1.5rem;
+  align-items: center;
+  gap: 0.75rem;
   margin-bottom: 1.25rem;
+}
+
+/* The page's own tab icon, so the tab and the page read as one thing. */
+.brand {
+  width: 2.75rem;
+  height: 2.75rem;
+  flex: 0 0 auto;
+  border-radius: 12px;
+  background: rgb(220 90 0);
+  fill: none;
+  stroke: #fff;
+  stroke-width: 2.2;
+  stroke-linecap: round;
+}
+
+.brand .brand-pin {
+  fill: #fff;
+  stroke: none;
 }
 
 h1 {
   margin: 0;
   color: var(--text);
-  font-size: clamp(1.6rem, 4vw, 2.3rem);
-  line-height: 1.15;
+  font-size: 1.5rem;
+  font-weight: 700;
+  line-height: 1.2;
   letter-spacing: -0.02em;
 }
 
 .tagline {
-  margin: 0.35rem 0 0;
+  margin: 0.1rem 0 0;
   color: var(--muted);
-  font-size: 0.98rem;
+  font-size: 0.92rem;
+  line-height: 1.4;
 }
 
 /* --- the day bar ---------------------------------------------------------- */
@@ -172,31 +204,82 @@ h1 {
 .daybar {
   display: flex;
   align-items: center;
-  gap: 0.5rem;
+  gap: 0.4rem;
   margin-bottom: 1rem;
 }
 
+/* The day in words. The browser's date box lies over it, see-through, so the
+   whole field is one press that opens the calendar. */
 .day-field {
+  position: relative;
   display: flex;
   align-items: center;
-}
-
-#day-input {
-  padding: 0.5rem 0.75rem;
+  justify-content: center;
+  gap: 0.5rem;
+  height: 2.5rem;
+  padding: 0 0.9rem;
   border: 1px solid var(--border-strong);
   border-radius: var(--radius-sm);
   background: var(--surface);
   color: var(--text);
-  font: inherit;
   font-size: 0.95rem;
+  font-weight: 600;
+  white-space: nowrap;
+  transition: border-color var(--fast) var(--ease);
+}
+
+.day-icon {
+  width: 1.1rem;
+  height: 1.1rem;
+  flex: 0 0 auto;
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 1.9;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.day-text {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-variant-numeric: tabular-nums;
+}
+
+#day-input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  margin: 0;
+  padding: 0 0.6rem;
+  border: 0;
+  border-radius: inherit;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  /* Under 16px, iOS zooms the whole page in when the box takes the focus. */
+  font-size: 1rem;
+  opacity: 0;
+  cursor: pointer;
+}
+
+/* A keyboard types into the parts of the box, so it has to see them. */
+.day-field[data-typing] #day-input {
+  opacity: 1;
+}
+
+.day-field:focus-within {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
 }
 
 .icon-button {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 2.4rem;
-  height: 2.4rem;
+  width: 2.5rem;
+  height: 2.5rem;
   flex: 0 0 auto;
   padding: 0;
   border: 1px solid var(--border-strong);
@@ -204,16 +287,13 @@ h1 {
   background: var(--surface);
   color: var(--text);
   cursor: pointer;
-  transition: background var(--fast) var(--ease), border-color var(--fast) var(--ease);
+  transition: background var(--fast) var(--ease), border-color var(--fast) var(--ease),
+    color var(--fast) var(--ease);
 }
 
-.icon-button:hover:not(:disabled) {
-  border-color: var(--accent);
-  color: var(--accent-ink);
-}
-
-.icon-button:disabled {
-  opacity: 0.4;
+.icon-button:disabled,
+.icon-button[aria-disabled="true"] {
+  color: color-mix(in srgb, var(--text) 32%, transparent);
   cursor: default;
 }
 
@@ -228,25 +308,157 @@ h1 {
 }
 
 .text-button {
-  padding: 0.5rem 0.9rem;
-  border: 1px solid var(--border-strong);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 auto;
+  height: 2.5rem;
+  padding: 0 0.9rem;
+  border: 1px solid transparent;
   border-radius: var(--radius-sm);
-  background: var(--surface);
-  color: var(--text);
-  font: inherit;
-  font-size: 0.9rem;
-  cursor: pointer;
-  transition: border-color var(--fast) var(--ease), color var(--fast) var(--ease);
-}
-
-.text-button:hover:not(:disabled) {
-  border-color: var(--accent);
+  background: transparent;
   color: var(--accent-ink);
+  font: inherit;
+  font-size: 0.92rem;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background var(--fast) var(--ease);
 }
 
+.text-button svg {
+  display: none;
+  width: 1.15rem;
+  height: 1.15rem;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* The words do not fit beside the day on a phone, nor beside the title on the
+   narrowest wide screen, so the icon stands for them there. */
+@media (max-width: 75rem) {
+  .text-button {
+    width: 2.5rem;
+    padding: 0;
+    border-color: var(--border-strong);
+    background: var(--surface);
+  }
+
+  .text-button svg {
+    display: block;
+  }
+
+  .text-button span {
+    display: none;
+  }
+}
+
+/* On the latest day already, so there is nowhere for this button to go. */
 .text-button:disabled {
-  opacity: 0.4;
-  cursor: default;
+  display: none;
+}
+
+/* Every hover on this page stands behind this query. A finger leaves a hover
+   behind it, which reads as a button that stayed pressed. */
+@media (hover: hover) {
+  .icon-button:hover:not(:disabled, [aria-disabled="true"]),
+  .day-field:hover {
+    border-color: var(--accent);
+  }
+
+  .icon-button:hover:not(:disabled, [aria-disabled="true"]) {
+    color: var(--accent-ink);
+  }
+
+  .text-button:hover {
+    background: var(--accent-soft);
+  }
+}
+
+/* The answer to a press, which on a phone is the only one there is. */
+.icon-button:active:not(:disabled, [aria-disabled="true"]),
+.text-button:active,
+.map-toggle:active,
+.filter:active,
+.next-place:active,
+.status-action:active {
+  scale: 0.96;
+}
+
+/* --- the category filter -------------------------------------------------- */
+
+.filters {
+  display: flex;
+  gap: 0.4rem;
+  min-height: 2.25rem;
+  margin-bottom: 0.7rem;
+}
+
+.filters[inert] {
+  opacity: 0.5;
+}
+
+.filter {
+  display: inline-flex;
+  align-items: center;
+  flex: 0 0 auto;
+  gap: 0.4rem;
+  height: 2.25rem;
+  padding: 0 0.8rem;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-full);
+  background: var(--surface);
+  color: var(--text-body);
+  font: inherit;
+  font-size: 0.86rem;
+  font-weight: 500;
+  white-space: nowrap;
+  cursor: pointer;
+  user-select: none;
+  -webkit-user-select: none;
+  transition: background var(--fast) var(--ease), border-color var(--fast) var(--ease),
+    color var(--fast) var(--ease);
+}
+
+.filter-icon {
+  width: 1rem;
+  height: 1rem;
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 1.9;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.filter-count {
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+@media (hover: hover) {
+  .filter:hover {
+    border-color: var(--accent);
+  }
+}
+
+/* Dark on light, or light on dark, rather than orange: orange means "this story"
+   everywhere else on the page. */
+.filter[aria-pressed="true"] {
+  border-color: var(--text);
+  background: var(--text);
+  color: var(--surface);
+}
+
+.filter[aria-pressed="true"] .filter-icon {
+  stroke: currentColor;
+}
+
+.filter[aria-pressed="true"] .filter-count {
+  color: inherit;
+  opacity: 0.75;
 }
 
 :focus-visible {
@@ -300,9 +512,7 @@ main {
 
    It carries an icon and no words. A word in that corner covers a piece of the
    map, and on a phone "Collapse map" covered about a third of its width; the
-   icon covers a corner the eye already reads as a control. It is a circle the
-   size of the zoom buttons on the other corner, so every control over the map is
-   the same target. `app.js` keeps the button's name in `aria-label`. */
+   icon covers a corner the eye already reads as a control. `app.js` keeps the button's name in `aria-label`. */
 .map-toggle {
   position: absolute;
   z-index: 1;
@@ -311,8 +521,8 @@ main {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 2.4rem;
-  height: 2.4rem;
+  width: 2.5rem;
+  height: 2.5rem;
   padding: 0;
   border: 1px solid var(--border-strong);
   border-radius: var(--radius-full);
@@ -337,9 +547,11 @@ main {
   stroke-linejoin: round;
 }
 
-.map-toggle:hover {
-  border-color: var(--accent);
-  color: var(--accent-ink);
+@media (hover: hover) {
+  .map-toggle:hover {
+    border-color: var(--accent);
+    color: var(--accent-ink);
+  }
 }
 
 /* The collapsed map: ONE card holding the day, the pill and the map itself,
@@ -412,10 +624,11 @@ main {
   grid-area: 2 / 2 / 3 / 3;
 }
 
-.stage[data-collapsed] #day-input {
-  width: 100%;
-  min-width: 5rem;
-  padding: 0.3rem 0.4rem;
+.stage[data-collapsed] .day-field {
+  height: 2rem;
+  min-width: 8.5rem;
+  padding: 0 0.5rem;
+  gap: 0.35rem;
   font-size: 0.85rem;
 }
 
@@ -444,6 +657,8 @@ main {
 /* No room for these on a bar, and nothing to aim them at: the small map is a
    picture to glance at, not a map to work. */
 .stage[data-collapsed] .map-controls,
+.stage[data-collapsed] .map-tip,
+.stage[data-collapsed] .map-hint,
 .stage[data-collapsed] .next-place {
   display: none;
 }
@@ -462,6 +677,7 @@ main {
   padding: 0;
   background: none;
   box-shadow: none;
+  translate: none;
 }
 
 .stage[data-collapsed] #map {
@@ -475,11 +691,11 @@ main {
      that work: a flex row WRAPS before it shrinks, so a basis of 10rem sent the
      map to a second row on a phone and cost the height this card is meant to
      save. From 3rem it fits beside the day on every phone, then grows into
-     whatever room is left, to the 8rem it stops at. That ceiling is the height
+     whatever room is left, ahead of the day bar, to the 8rem it stops at. That ceiling is the height
      of the day stepper beside it: a wider map is a taller card, and the card
      should be no taller than the controls it holds. */
   order: 1;
-  flex: 1 1 3rem;
+  flex: 10 1 3rem;
   /* This floor is required, and a written one is required: a flex item's
      `min-width: auto` is its own content's width, a canvas carries an intrinsic
      width, so with `auto` the map refuses to shrink one pixel and the row wraps
@@ -500,35 +716,154 @@ main {
   cursor: zoom-in;
 }
 
+/* One strip in the bottom right corner. That corner is the South Pacific and
+   Antarctica, where next to no news happens. The strip used to stand as a column
+   in the top right one, and on a phone it covered Japan and New Zealand. */
 .map-controls {
   position: absolute;
-  top: 0.6rem;
   right: 0.6rem;
+  bottom: 0.6rem;
   display: flex;
-  flex-direction: column;
-  gap: 0.35rem;
+  overflow: hidden;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  background: color-mix(in srgb, var(--surface) 94%, transparent);
+  box-shadow: var(--shadow-sm);
 }
 
 .map-controls .icon-button {
-  box-shadow: var(--shadow-sm);
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+}
+
+.map-controls .icon-button + .icon-button {
+  border-left: 1px solid var(--border);
+}
+
+.map-controls .icon-button:focus-visible {
+  outline-offset: -2px;
 }
 
 .status {
   position: absolute;
   left: 0.6rem;
   bottom: 0.6rem;
-  margin: 0;
-  max-width: calc(100% - 5rem);
-  padding: 0.35rem 0.7rem;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  max-width: calc(100% - 9.5rem);
+  padding: 0.35rem 0.75rem;
   border-radius: var(--radius-full);
-  background: color-mix(in srgb, var(--surface) 88%, transparent);
+  background: color-mix(in srgb, var(--surface) 92%, transparent);
   color: var(--text-body);
   font-size: 0.82rem;
+  line-height: 1.4;
   box-shadow: var(--shadow-sm);
 }
 
-.status[data-state="failed"] {
-  color: var(--accent-ink);
+/* A ring that turns while the page waits for Wikipedia. */
+.status[data-state="loading"]::before {
+  content: "";
+  width: 0.85rem;
+  height: 0.85rem;
+  flex: 0 0 auto;
+  border: 2px solid var(--border-strong);
+  border-top-color: var(--accent);
+  border-radius: 50%;
+  animation: turn 800ms linear infinite;
+}
+
+@keyframes turn {
+  to {
+    rotate: 1turn;
+  }
+}
+
+/* The day did not open, so there are no pins to cover, and this is the one thing
+   the reader has to see. It takes the middle of the map, with the way out. */
+.status[data-state="failed"],
+.status[data-state="empty"] {
+  left: 50%;
+  bottom: 50%;
+  translate: -50% 50%;
+  flex-direction: column;
+  gap: 0.75rem;
+  width: max-content;
+  max-width: min(22rem, calc(100% - 2rem));
+  padding: 1rem 1.25rem;
+  border-radius: var(--radius-md);
+  background: var(--surface);
+  color: var(--text);
+  font-size: 0.92rem;
+  text-align: center;
+  box-shadow: var(--shadow-lg);
+}
+
+/* Nothing on the map to work, and on a phone the message would stand under the
+   buttons. */
+.map-wrap:has(.status:is([data-state="failed"], [data-state="empty"])) :is(.map-toggle, .map-controls) {
+  visibility: hidden;
+}
+
+.status-action {
+  height: 2.5rem;
+  padding: 0 1.1rem;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: var(--text);
+  color: var(--surface);
+  font: inherit;
+  font-size: 0.9rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+/* The name of the pin under the mouse. */
+.map-tip {
+  position: absolute;
+  z-index: 2;
+  display: grid;
+  width: max-content;
+  max-width: min(18rem, calc(100% - 1rem));
+  padding: 0.5rem 0.75rem;
+  border-radius: var(--radius-sm);
+  background: var(--text);
+  color: var(--surface);
+  font-size: 0.82rem;
+  line-height: 1.4;
+  box-shadow: var(--shadow-md);
+  pointer-events: none;
+}
+
+.tip-place {
+  font-weight: 600;
+}
+
+.tip-text {
+  opacity: 0.8;
+}
+
+/* How the wheel zooms, said for a moment to a reader who has just tried it. */
+.map-hint {
+  position: absolute;
+  top: 0.9rem;
+  left: 50%;
+  margin: 0;
+  padding: 0.4rem 0.9rem;
+  border-radius: var(--radius-full);
+  background: var(--text);
+  color: var(--surface);
+  font-size: 0.85rem;
+  white-space: nowrap;
+  opacity: 0;
+  translate: -50% 0;
+  pointer-events: none;
+  transition: opacity var(--normal) var(--ease);
+}
+
+.map-hint[data-shown] {
+  opacity: 0.92;
 }
 
 /* The way to the other places on the chosen pin. Both layouts show it, and it
@@ -542,14 +877,15 @@ main {
    pill only ever says that the day is loading, is empty, or could not be
    reached, and each of those states has no pin at all, so nothing is chosen and
    this button is hidden. Give the pill anything to say about a loaded day and
-   these two will overlap. The wide layout moves the button to the bottom right
-   (see its own block below). */
+   these two will overlap. The wide layout moves the button beside the zoom
+   buttons (see its own block below). */
 .next-place {
   display: none;
   position: absolute;
   left: 0.6rem;
   bottom: 0.6rem;
-  padding: 0.3rem 0.75rem;
+  height: 2.5rem;
+  padding: 0 0.85rem;
   border: 1px solid var(--border-strong);
   border-radius: var(--radius-full);
   background: color-mix(in srgb, var(--surface) 92%, transparent);
@@ -568,33 +904,25 @@ main {
    it widens to the category's full name when the row opens. A card on a wide
    screen is always open, so there it always carries the full name.
 
-   It is deliberately quieter than the place beside it. The icon carries the
-   colour and the name is muted, so the chip is read second and the row still
-   leads with where the story happened. A chip in the same loud orange as the
-   place made the two compete, and the full name shouted over the headline. */
+   It is deliberately quieter than the place beside it: a muted icon and a muted
+   name, with no box round them. The place is what the row leads with. */
 .item-category {
   display: inline-flex;
   align-items: center;
   flex: 0 0 auto;
   gap: 0.3rem;
-  padding: 0.08rem 0.5rem 0.08rem 0.4rem;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-full);
-  background: color-mix(in srgb, var(--text) 5%, transparent);
   color: var(--muted);
-  font-size: 0.68rem;
-  font-weight: 600;
-  letter-spacing: 0.03em;
-  line-height: 1.5;
+  font-size: 0.78rem;
+  line-height: 1.45;
   white-space: nowrap;
 }
 
 .item-category-icon {
-  width: 0.85rem;
-  height: 0.85rem;
+  width: 0.95rem;
+  height: 0.95rem;
   flex: 0 0 auto;
   fill: none;
-  stroke: var(--accent);
+  stroke: currentColor;
   stroke-width: 1.9;
   stroke-linecap: round;
   stroke-linejoin: round;
@@ -607,17 +935,20 @@ main {
 }
 
 .story-sources a {
-  padding: 0.22rem 0.6rem;
-  border: 1px solid var(--border-strong);
-  border-radius: var(--radius-full);
-  color: var(--accent-ink);
+  padding: 0.2rem 0.6rem;
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--text) 6%, transparent);
+  color: var(--text-body);
   font-size: 0.8rem;
   text-decoration: none;
+  transition: background var(--fast) var(--ease), color var(--fast) var(--ease);
 }
 
-.story-sources a:hover {
-  border-color: var(--accent);
-  background: var(--accent-soft);
+@media (hover: hover) {
+  .story-sources a:hover {
+    background: var(--accent-soft);
+    color: var(--accent-ink);
+  }
 }
 
 /* --- the story list ------------------------------------------------------- */
@@ -625,10 +956,9 @@ main {
 .section-heading {
   margin: 0 0 0.3rem;
   color: var(--text);
-  font-size: 0.78rem;
-  font-weight: 600;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
+  font-size: 1.05rem;
+  font-weight: 700;
+  letter-spacing: -0.01em;
 }
 
 .hint {
@@ -642,7 +972,7 @@ main {
   padding: 0;
   list-style: none;
   display: grid;
-  gap: 0.5rem;
+  gap: 0.6rem;
 }
 
 .stories + .section-heading {
@@ -650,8 +980,10 @@ main {
 }
 
 .story-item {
+  /* The fold button is placed against this box. */
+  position: relative;
   border: 1px solid var(--border);
-  border-radius: var(--radius-sm);
+  border-radius: 14px;
   background: var(--surface);
   overflow: hidden;
 }
@@ -659,9 +991,7 @@ main {
 .story-item .item-main {
   display: block;
   width: 100%;
-  /* Little room under the text: the chevron sits right below it and carries its
-     own padding, and the two together made the folded row look half empty. */
-  padding: 0.7rem 0.85rem 0.45rem;
+  padding: 0.85rem 1rem;
   border: 0;
   background: transparent;
   color: inherit;
@@ -671,19 +1001,10 @@ main {
   transition: background var(--fast) var(--ease);
 }
 
-/* Only where there is a pointer to hover with. A finger leaves the tint behind
-   on a phone, which makes an opened row look like two boxes of different
-   colours. */
-@media (hover: hover) {
-  .story-item .item-main:hover {
-    background: var(--accent-soft);
-  }
-}
-
 /* Two levels of marking, and the open story must be the louder of them.
    The open story keeps the plain surface behind its text, so it stays the most
    readable row, and earns its weight from one accent frame the same width on
-   all four sides: the 1px border, plus 2px of it drawn inside the box.
+   all four sides: the 1px border, plus 1px of it drawn inside the box.
 
    Two rules decide that shape, and breaking either one is visible:
 
@@ -702,7 +1023,7 @@ main {
    a bar and a frame look the same when both are drawn in the accent colour. */
 .story-item[aria-current="true"] {
   border-color: var(--accent);
-  box-shadow: inset 0 0 0 2px var(--accent);
+  box-shadow: inset 0 0 0 1px var(--accent);
 }
 
 /* The other stories standing on the same pin: tinted, but with no bar and no
@@ -710,7 +1031,9 @@ main {
    plainly reads as the one on screen. */
 .story-item[data-grouped] {
   border-color: color-mix(in srgb, var(--accent) 40%, var(--border));
-  background: var(--accent-soft);
+  /* Mixed with the card and not see-through, or the grey page behind it turns
+     the tint brown. */
+  background: color-mix(in srgb, var(--accent) 8%, var(--surface));
 }
 
 /* The row's first line carries both facts a reader sorts stories by: where it
@@ -728,49 +1051,65 @@ main {
 .story-item .item-where {
   min-width: 0;
   color: var(--accent-ink);
-  font-size: 0.73rem;
+  font-size: 0.8rem;
   font-weight: 600;
-  letter-spacing: 0.05em;
   line-height: 1.45;
-  text-transform: uppercase;
 }
 
 .story-item .item-topic {
   display: block;
-  margin-top: 0.1rem;
+  margin-top: 0.35rem;
   color: var(--text);
-  font-size: 0.95rem;
-  font-weight: 600;
-  line-height: 1.25;
+  font-size: 1.02rem;
+  font-weight: 650;
+  letter-spacing: -0.01em;
+  line-height: 1.3;
 }
 
 .story-item .item-text {
   display: block;
-  margin-top: 0.15rem;
-  font-size: 0.9rem;
-  line-height: 1.45;
+  margin-top: 0.3rem;
+  font-size: 0.92rem;
+  line-height: 1.5;
 }
 
 /* The rest of the story, which the row shows only once the reader opens it.
    On a phone this is the only way to the sources. A wide card always shows it. */
 .item-more {
-  padding: 0.15rem 0.85rem 0;
+  padding: 0 1rem 0.95rem;
 }
 
 /* The chevron that opens the row. It says "there is more here" with no words at
    all, which is what leaves the folded row for the story itself. `app.js` keeps
-   its label in `aria-label`, so a screen reader still hears "Show more". */
+   its label in `aria-label`, so a screen reader still hears "Show more".
+
+   It stands in the row's top right corner and takes no line of its own. It used
+   to stand under the text, and that empty line cost a phone about one story in
+   every six. The first line leaves it the room (`.item-head`, narrow layout). */
 .item-fold {
+  position: absolute;
+  top: 0;
+  right: 0;
   display: flex;
   align-items: center;
   justify-content: center;
-  width: 100%;
-  padding: 0.1rem 0 0.25rem;
+  width: 2.75rem;
+  height: 2.75rem;
+  padding: 0;
   border: 0;
   background: transparent;
   color: var(--muted);
   cursor: pointer;
-  transition: color var(--fast) var(--ease), background var(--fast) var(--ease);
+  transition: color var(--fast) var(--ease);
+}
+
+.item-fold:focus-visible {
+  outline-offset: -4px;
+}
+
+.item-main:focus-visible {
+  outline-offset: -3px;
+  border-radius: inherit;
 }
 
 .item-chevron {
@@ -791,7 +1130,6 @@ main {
 
 @media (hover: hover) {
   .item-fold:hover {
-    background: var(--accent-soft);
     color: var(--accent-ink);
   }
 }
@@ -801,6 +1139,47 @@ main {
 @media (prefers-reduced-motion: reduce) {
   .item-chevron {
     transition: none;
+  }
+}
+
+/* The stories that have not arrived yet. */
+.skeleton {
+  padding: 1rem;
+}
+
+.bar {
+  display: block;
+  height: 0.75rem;
+  margin-top: 0.6rem;
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--text) 9%, transparent);
+  animation: breathe 1.4s ease-in-out infinite alternate;
+}
+
+.bar-where {
+  width: 32%;
+  margin-top: 0.15rem;
+}
+
+.bar-topic {
+  width: 64%;
+  height: 1rem;
+}
+
+.bar-text-end {
+  width: 78%;
+}
+
+@keyframes breathe {
+  to {
+    opacity: 0.45;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .bar,
+  .status[data-state="loading"]::before {
+    animation: none;
   }
 }
 
@@ -816,13 +1195,14 @@ main {
 
 .footer {
   margin-top: 2.5rem;
-  padding-top: 1.25rem;
+  padding-top: 1.5rem;
   border-top: 1px solid var(--border);
   color: var(--muted);
   font-size: 0.82rem;
 }
 
 .footer p {
+  max-width: 75ch;
   margin: 0 0 0.35rem;
 }
 
@@ -888,12 +1268,80 @@ main {
     /* The stage takes the room it needs; the list takes the rest and scrolls
        inside it. `minmax(0, 1fr)` is what lets it be shorter than its content. */
     grid-template-rows: auto minmax(0, 1fr);
+    /* Without this the column is as wide as the widest line that cannot wrap,
+       and the day bar pushes the map off a narrow phone. */
+    grid-template-columns: minmax(0, 1fr);
     gap: 0.6rem;
     min-height: 0;
   }
 
   .daybar {
     margin-bottom: 0.6rem;
+  }
+
+  /* The day takes the room between the arrows, so they stand at the same place
+     on every day and a thumb can step through a week without looking. */
+  .day-field {
+    flex: 1 1 auto;
+    min-width: 0;
+  }
+
+  /* The smallest phones: the words of the day matter more than the icon. */
+  @media (max-width: 24rem) {
+    .day-field {
+      padding: 0 0.4rem;
+      font-size: 0.9rem;
+    }
+
+    .day-icon {
+      display: none;
+    }
+  }
+
+  /* One line that slides sideways, out to both edges of the screen, so a button
+     cut by the edge says that there is more. */
+  .filters {
+    overflow-x: auto;
+    margin-inline: -0.8rem;
+    padding: 0.1rem 0.8rem;
+    scrollbar-width: none;
+  }
+
+  /* The filters already say what the list is, so its heading would only repeat
+     them. A screen reader still reads it. */
+  #story-list-heading {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  #list-hint:empty {
+    display: none;
+  }
+
+  /* The room the chevron stands in. */
+  .story-item .item-head {
+    padding-right: 1.6rem;
+  }
+
+  .map-controls .icon-button {
+    height: 2.25rem;
+  }
+
+  .map-controls {
+    right: 0.4rem;
+    bottom: 0.4rem;
+  }
+
+  @media (max-width: 24rem) {
+    .map-controls .icon-button {
+      width: 2.1rem;
+      height: 2rem;
+    }
   }
 
   #map {
@@ -916,6 +1364,10 @@ main {
   .side {
     flex: 1 1 auto;
     min-height: 0;
+    /* Out to both edges of the screen, so the filters slide under them and the
+       scroll bar stands at the edge. The padding puts the rows back in line. */
+    margin-inline: -0.8rem;
+    padding-inline: 0.8rem;
     overflow-y: auto;
     /* A list scrolled to its end must not start scrolling the page behind it. */
     overscroll-behavior: contain;
@@ -943,18 +1395,74 @@ main {
     gap: 0;
   }
 
-  /* The stage and the reading column share one grid cell, so the first column
-     of cards starts level with the top of the map. The stage stands over the
-     column's empty corner; `app.js` keeps the cards out of it. */
-  .stage,
+  .page {
+    position: relative;
+    padding: 1.5rem 1.5rem 3rem;
+  }
+
+  .masthead {
+    min-height: 2.75rem;
+  }
+
+  /* The column's own box goes away, so the filters, the list and the footer are
+     rows of the page: the filters run across the top, over the map and the
+     cards both. */
   .side {
+    display: contents;
+  }
+
+  .filters {
     grid-area: 1 / 1;
+    flex-wrap: wrap;
+    margin-bottom: 1rem;
+  }
+
+  /* The stage and the list share one grid cell, so the first column of cards
+     starts level with the top of the map. The stage stands over the list's empty
+     corner; `app.js` keeps the cards out of it. */
+  .stage,
+  .list {
+    grid-area: 2 / 1;
+    min-width: 0;
+  }
+
+  .footer {
+    grid-area: 3 / 1;
   }
 
   .stage {
-    position: relative;
-    z-index: 1;
     align-self: start;
+  }
+
+  .stage[data-collapsed],
+  .map-wrap {
+    z-index: 1;
+  }
+
+  .stage[data-collapsed] {
+    position: relative;
+  }
+
+  /* The day stands in the page's header, across from the title, where the empty
+     half of the header used to be. It stays in the stage in the document, because
+     the folded map takes it back into its card. */
+  .stage:not([data-collapsed]) .daybar {
+    position: absolute;
+    top: 1.6rem;
+    right: 1.5rem;
+    margin: 0;
+  }
+
+  /* First in the row, so it comes and goes at the open end and the arrows never
+     move under the pointer. */
+  .stage:not([data-collapsed]) .text-button {
+    order: -1;
+  }
+
+  /* The longest day of the year, in either language, so the arrows hold still
+     while the reader steps from "Monday 1 May" to "Wednesday 23 September". */
+  .stage:not([data-collapsed]) .day-field {
+    min-width: 19.5rem;
   }
 
   .stories {
@@ -966,18 +1474,15 @@ main {
     position: absolute;
   }
 
-  /* On a phone the chevron under the sources gives the row its bottom space.
-     A card has no chevron, so the sources need that space of their own, or
-     they touch the card's bottom border. */
-  .stories .item-more {
-    padding-bottom: 0.85rem;
+  /* The whole card is one target on a wide screen (`app.js` passes a click on
+     the sources' row to the story button), so the whole card answers a hover. */
+  .stories .story-item:not(.skeleton) {
+    cursor: pointer;
+    transition: border-color var(--fast) var(--ease);
   }
 
-  /* The whole card is one target on a wide screen (`app.js` passes a click on
-     the sources' row to the story button), so the whole card takes the tint. */
-  .stories .story-item {
-    cursor: pointer;
-    transition: background var(--fast) var(--ease);
+  .stories .item-main {
+    padding-bottom: 0.75rem;
   }
 
   /* The list's own heading would stand under the map. A screen reader still
@@ -1004,23 +1509,18 @@ main {
   }
 
   /* The pill holds the bottom left corner on a wide screen, where it carries the
-     counts, so the "next place" button takes the bottom right. */
+     counts, so the "next place" button stands beside the zoom buttons. */
   .next-place:not([hidden]) {
     display: block;
     left: auto;
-    right: 0.6rem;
+    right: 9rem;
   }
 }
 
-/* Only where there is a pointer to hover with, like the phone's row tint. */
+/* The border alone. A tint is what marks the stories of the chosen place, so a
+   tint under the pointer would say the same thing about a card nobody chose. */
 @media (min-width: 60rem) and (hover: hover) {
-  .stories .story-item:hover {
-    background: var(--accent-soft);
-  }
-
-  /* The tint is see-through, so the button's own hover tint on top of the
-     card's made the top of the card a darker second tone. */
-  .stories .story-item .item-main:hover {
-    background: transparent;
+  .stories .story-item:not(.skeleton):hover {
+    border-color: var(--accent);
   }
 }

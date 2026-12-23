@@ -14,16 +14,18 @@ Human docs: [README.md](README.md). Decision records:
 [ADR 0003](adr/0003-draw-the-map-from-carried-coastlines.md),
 [ADR 0004](adr/0004-on-a-phone-the-list-drives-the-map.md),
 [ADR 0005](adr/0005-a-fixed-set-of-ten-categories-with-a-fallback.md),
-[ADR 0006](adr/0006-on-a-wide-screen-the-stories-are-open-cards-around-the-map.md).
+[ADR 0006](adr/0006-on-a-wide-screen-the-stories-are-open-cards-around-the-map.md),
+[ADR 0007](adr/0007-one-category-filter-and-the-page-keeps-the-wheel.md).
 
 ## Module map (pure logic is separated from the DOM so it can be unit-tested)
 
 | File | Pure? | Responsibility |
 |---|---|---|
-| `calendar.js` | yes | Which day is shown, and its Wikipedia page title. Every date is UTC. |
+| `calendar.js` | yes | Which day is shown, its Wikipedia page title, and the day in words (`formatDay`). Every date is UTC. |
 | `stories.js` | yes | One day's portal HTML into stories: text, category, topic trail, sources, linked titles. |
 | `categories.js` | yes (data) | The ten categories the portal uses, the words that name each one (`classifyCategory`), and an icon for each (`CATEGORY_ICONS`). See ADR 0005. |
-| `places.js` | yes | Which point a story belongs to: candidate titles, the coordinate index, the specificity ranking, how a place is written (`placeLabel`, `countryName`), which places need a country (`placeTitlesOf`), and grouping by place (`storyIdsAtPlace`, `nextPlaceOnMarker`). |
+| `filters.js` | yes | The category filter: how many stories each category of the day has, and which stories a chosen one keeps. See ADR 0007. |
+| `places.js` | yes | Which point a story belongs to: candidate titles, the coordinate index, the specificity ranking, how a place is written (`placeLabel`, `countryName`), which places need a country (`placeTitlesOf`), and grouping by place (`storyIdsAtPlace`, `nextPlaceOnMarker`, `markerPlaces`). |
 | `geo.js` | yes | Degrees to pixels, pan, zoom, the grouping of pins that overlap, `groupMatesOf` to name every story sharing one marker, and `splitAtAntimeridian` to cut a coastline where it crosses the 180th meridian. |
 | `reading.js` | yes | The list as the reader uses it: `summarise` folds a story to a summary, `topmostRow` says which row stands at the top of the scrolling list, and `tapUnfolds` says whether a tap on a row also opens it. |
 | `masonry.js` | yes | The wide layout's arithmetic: `columnCountFor` says how many columns fit, `placeCards` puts each card in the shortest column, and `MAP_COLUMNS` is how many columns the map spans. |
@@ -184,9 +186,7 @@ list, where `reading.topmostRow` decides which story the map marks. See ADR 0004
   the "whole world" button. Miss one and the slide fights the reader's finger.
 - **The fold button carries an icon and no words.** It stands over the map's top
   left corner, and a word there covers a piece of the map: "Collapse map" took
-  about a third of the width of a phone's map. It is a circle the size of the
-  zoom buttons on the other corner, so every control over the map is the same
-  target. Its name lives in `aria-label`, which is the only place a screen reader
+  about a third of the width of a phone's map. Its name lives in `aria-label`, which is the only place a screen reader
   can now read it, so `renderChrome` **must not** write `textContent` on it: that
   would throw the icon away.
 - **The collapsed map is still a live map, drawn and measured like the big one.**
@@ -257,8 +257,7 @@ list, where `reading.topmostRow` decides which story the map marks. See ADR 0004
     `#next-day`). Auto-placement gives the date box a row of its own the moment
     it spans two columns, so the arrows fall above and below it and the block
     grows to three rows and 106 pixels.
-  - **"Latest" is dropped, not shrunk** (`display: none` on the card's
-    `.text-button`). It is the one day control the reader can do without here,
+  - **"Latest" is dropped** (`display: none` on the card's `.text-button`). It is the one day control the reader can do without here,
     because the next-day arrow walks the same way, and dropping it is what buys
     the stepper its narrow column. The button is still on the full-size map, one
     tap away, so a reader deep in the past expands the map to jump back.
@@ -337,8 +336,8 @@ list, where `reading.topmostRow` decides which story the map marks. See ADR 0004
   that pin.
 - **A wide card is one target, but its sources stay outside the button.** A link
   inside a button is invalid HTML. So the card passes a click outside any link or
-  button on to the story button, and `style.css` tints the whole card on hover.
-  Tint only the button and the sources' row reads as a separate box.
+  button on to the story button, and `style.css` changes the border of the whole
+  card on hover. Never tint it: a tint marks the stories of the chosen place.
 - **`refreshHighlight` toggles attributes on existing rows; it never rebuilds.**
   Rebuilding would throw away keyboard focus, fold up any story the reader had
   opened, and move the list under a reader who is scrolling it. `selectStory` and
@@ -362,7 +361,7 @@ list, where `reading.topmostRow` decides which story the map marks. See ADR 0004
     With the 1px border under it the left edge was 5px against the right edge's
     1px.
 
-  What stands there now is `inset 0 0 0 2px` over the accent border: one 3px
+  What stands there now is `inset 0 0 0 1px` over the accent border: one 2px
   frame, equal on every side, costing no layout.
 - **A tap on a row opens the row too, on a phone.** `tapUnfolds` in `reading.js`
   holds the rule and the two limits on it: a tap never folds a row back (the row
@@ -373,8 +372,8 @@ list, where `reading.topmostRow` decides which story the map marks. See ADR 0004
   does not move and `revealInList` still aims true.
 - **A folded row carries the place and the category, and the chip is the quieter
   of the two.** `.item-head` puts the place on the left and the category chip on
-  the right. The chip's icon takes the accent colour and its name is muted, so the
-  row still leads with where the story happened. A chip in the same loud orange as
+  the right. The chip's icon and name are both muted, with no box round them, so the
+  row leads with where the story happened. A chip in the same loud orange as
   the place made the two compete, and the full name shouted over the headline.
 - **The chip is the only place the category is written.** It stands on the folded
   row and widens to the full name when the row opens, so `item-more` holds the
@@ -410,12 +409,14 @@ list, where `reading.topmostRow` decides which story the map marks. See ADR 0004
   reason and because the reader is reading that place in the list anyway.
 - **On a phone the "next place" button and the pill share the map's bottom left
   corner, and they are never on screen together.** The button sits there because a thumb
-  reaches that corner and because the zoom buttons hold the other side. The pill
+  reaches that corner and because the zoom buttons hold the bottom right. The pill
   sits there too, and on a phone it only ever says that the day is loading, is
   empty, or could not be reached. Each of those states has no pins, so nothing is
   chosen and `renderNextPlace` hides the button. Give the pill anything to say
   about a loaded day and the two will overlap. On a wide screen the pill carries
-  the counts in that corner, so the button takes the bottom right.
+  the counts in that corner, so the button stands beside the zoom buttons. "Loading"
+  is the only state of the pill that stays in the corner on a phone: a failed or
+  an empty day takes the middle of the map.
 - **The counts stay off the phone.** `renderCounts` marks the pill
   `data-state="counts"` and `style.css` hides that one state on a narrow screen,
   so the pill still carries the loading line, the empty day and the failure.
@@ -431,6 +432,25 @@ list, where `reading.topmostRow` decides which story the map marks. See ADR 0004
 - **A story the reader opened stays open when the rows are rebuilt.** The ids live
   in `state.expanded`, not in the DOM, because the countries land about half a
   second after the map and rebuild every row.
+- **`state.pins` is what the filter leaves, and `state.whole` is the day.** Every
+  part that draws, groups or lists reads `state.pins` and `state.unplaced`. Only
+  the filter code reads `state.whole`. Read `state.whole` anywhere else and the
+  map shows a pin that the list does not hold.
+- **`renderFilters` runs once per day, and `markFilters` on each press.** A rebuild
+  on a press would take the focus off the button that the reader pressed. While a
+  day loads, the old row stays, `inert`, so the page does not jump up and down.
+- **The date box is transparent on purpose.** `#day-input` lies over `#day-text`,
+  because the browser writes the date in its own format and not in the page's
+  language. `data-typing` on the field makes the box visible for a keyboard.
+  Never hide the box with `display: none`: it is the control.
+- **The zoom buttons use `aria-disabled`, never `disabled`.** The button that the
+  reader pressed is often the one that ran out, and `disabled` drops its focus.
+- **A failed or an empty day must offer one button.** `setStatus` shows "Try
+  again" or "Previous day". The message takes the middle of the map, and
+  `style.css` hides the map's own buttons under it.
+- **On a wide screen `.side` is `display: contents`** and the day bar is placed
+  absolutely in the header. Both stay where they are in the document, because the
+  phone layout and the folded map need them there.
 - **A tap is told from a drag by distance, not by time.** Without that check a
   drag that ends over a pin opens a story the reader never asked for.
 - **The map redraws from scratch every frame that changes.** The whole world is
@@ -478,3 +498,4 @@ a test that needs Wikipedia fails in CI for reasons of its own.
 | [0004](adr/0004-on-a-phone-the-list-drives-the-map.md) | On a phone the map holds still and the list drives it |
 | [0005](adr/0005-a-fixed-set-of-ten-categories-with-a-fallback.md) | A fixed set of ten categories, and the portal's own words when it is none of them |
 | [0006](adr/0006-on-a-wide-screen-the-stories-are-open-cards-around-the-map.md) | On a wide screen the stories are open cards in a masonry around the map, with no panel |
+| [0007](adr/0007-one-category-filter-and-the-page-keeps-the-wheel.md) | One category filter for the map and the list, and on a wide screen the wheel scrolls the page |

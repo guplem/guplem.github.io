@@ -105,6 +105,7 @@ describe("makeSay", () => {
     unplaced: 0,
     portal: "portal",
     licence: "CC",
+    key: "Ctrl",
   };
 
   test("the sample covers every slot the catalogue uses", () => {

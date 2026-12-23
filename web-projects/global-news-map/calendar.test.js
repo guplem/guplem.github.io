@@ -2,6 +2,7 @@ import { describe, expect, test } from "bun:test";
 import {
   addDays,
   defaultDay,
+  formatDay,
   fromIsoDay,
   isSelectableDay,
   portalPageTitle,
@@ -95,5 +96,26 @@ describe("isSelectableDay", () => {
   test("refuses a broken date rather than throwing", () => {
     expect(isSelectableDay(new Date("nonsense"), now)).toBe(false);
     expect(isSelectableDay(null, now)).toBe(false);
+  });
+});
+
+describe("formatDay", () => {
+  test("writes the day in full, in the reader's own language", () => {
+    expect(formatDay(day("2026-08-30"), "en-GB")).toMatch(/^Sunday,? 30 August 2026$/);
+    expect(formatDay(day("2026-08-30"), "es")).toBe("domingo, 30 de agosto de 2026");
+  });
+
+  test("has a short form for a narrow screen, which still carries the weekday", () => {
+    const short = formatDay(day("2026-08-30"), "en-GB", { short: true });
+    expect(short).toMatch(/^Sun,? 30 Aug 2026$/);
+  });
+
+  // The day is a UTC day. A local reading would print the day before in Lima.
+  test("reads the date in UTC", () => {
+    expect(formatDay(new Date("2026-08-30T00:00:00Z"), "en-GB")).toContain("30");
+  });
+
+  test("falls back to the plain day on a language tag the browser rejects", () => {
+    expect(formatDay(day("2026-08-30"), "not_a_tag!")).toBe("2026-08-30");
   });
 });

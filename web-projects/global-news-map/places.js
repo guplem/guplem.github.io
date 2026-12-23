@@ -312,6 +312,25 @@ export function nextPlaceOnMarker(markerPins, currentPlaceTitle) {
 }
 
 /**
+ * The places standing on one marker, each once, with its number of stories.
+ *
+ * One marker can cover several real places, so the label that names a marker has
+ * to list them rather than borrow the name of the first.
+ *
+ * @param {Array<{place: object}>} pins the pins on the marker
+ * @returns {Array<{place: object, count: number}>} in the marker's own order
+ */
+export function markerPlaces(pins) {
+  const places = new Map();
+  for (const { place } of pins ?? []) {
+    const known = places.get(place.title);
+    if (known) known.count += 1;
+    else places.set(place.title, { place, count: 1 });
+  }
+  return [...places.values()];
+}
+
+/**
  * Turn the day's stories into map pins.
  * @returns {{pins: Array<object>, unplaced: Array<object>}} every story lands in
  *   exactly one of the two lists
