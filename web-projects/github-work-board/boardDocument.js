@@ -342,6 +342,20 @@ export function writeCopyAction(document, id, { label, template, icon, areas, po
 }
 
 /**
+ * The same document with some words of one action changed.
+ *
+ * The changes go over the record as it is stored now, never over a copy the
+ * caller read earlier: a row in Settings stays on the page while the reader
+ * types in it, so its copy is one edit behind. The raw record is read, not
+ * `readCopyActions`, which leaves out a line whose text was just cleared.
+ */
+export function editCopyAction(document, id, changes, now) {
+  const base = migrate(document, now);
+  const stored = withStartingActions(base.copyActions)[id];
+  return writeCopyAction(base, id, { ...(isPlainObject(stored) ? stored : {}), ...changes }, now);
+}
+
+/**
  * The same document with one action removed.
  *
  * The record stays, with nothing left to copy. A deleted key would come back

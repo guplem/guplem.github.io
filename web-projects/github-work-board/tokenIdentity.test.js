@@ -7,6 +7,7 @@ import {
   maskToken,
   offersTokenSettings,
   suggestedTokenName,
+  keepProvedRows,
 } from "./tokenIdentity.js";
 
 describe("maskToken", () => {
@@ -131,5 +132,30 @@ describe("offersTokenSettings", () => {
     expect(offersTokenSettings({ ok: true })).toBe(false);
     expect(offersTokenSettings({ ok: null })).toBe(false);
     expect(offersTokenSettings(null)).toBe(false);
+  });
+});
+
+// A scheduled read proves only what it needed, so its row can say "nothing was
+// asked" about a permission that Settings proved a minute ago (ADR 0005).
+describe("keepProvedRows", () => {
+  const row = (id, ok, detail = "") => ({ id, label: id, ok, detail });
+
+  test("a row that asked nothing keeps the earlier answer", () => {
+    const before = { t1: [row("identity", true), row("checks", true, "Read the runs.")] };
+    const after = { t1: [row("identity", true), row("checks", null, "Nothing was asked.")] };
+    expect(keepProvedRows(before, after).t1[1]).toEqual(row("checks", true, "Read the runs."));
+  });
+
+  test("a row with an answer replaces the earlier one", () => {
+    const before = { t1: [row("identity", true)] };
+    const after = { t1: [row("identity", false, "Bad credentials.")] };
+    expect(keepProvedRows(before, after)).toEqual(after);
+  });
+
+  test("with nothing earlier, the rows come back as they are", () => {
+    const after = { t1: [row("checks", null)] };
+    expect(keepProvedRows({}, after)).toEqual(after);
+    expect(keepProvedRows(null, after)).toEqual(after);
+    expect(keepProvedRows({ t1: [row("checks", null, "")], gone: [row("checks", true)] }, after)).toEqual(after);
   });
 });

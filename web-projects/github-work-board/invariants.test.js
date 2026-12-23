@@ -1429,3 +1429,73 @@ describe("an issue and its pull request pass the filters together (ADR 0054)", (
     expect(app).not.toMatch(/filterWorkItems\(/);
   });
 });
+
+describe("a scheduled read touches nothing the reader is doing (ADR 0025)", () => {
+  const app = read("app.js");
+  const connect = functionBody(app, "async function connectAll(");
+
+  // `showView` on Settings proves every permission of every token, and on the
+  // cleanup it asks GitHub about every note. A quiet read that called it paid
+  // for both every minute (ADR 0005, ADR 0043, ADR 0048).
+  test("a quiet read never opens the view again", () => {
+    const calls = [...connect.matchAll(/^(.*)showView\(/gm)].map((match) => match[1].trim());
+    expect(calls).toEqual(["", "if (!quiet)"]);
+    expect(connect.indexOf("showView(")).toBeGreaterThan(connect.indexOf("if (!quiet) {"));
+  });
+
+  // The entry a read started with is old by the time the read ends. Written
+  // back whole, it undid a name typed while the read ran.
+  test("a read writes back only what it learned about a token", () => {
+    expect(connect).toContain("const { owners, itemCount } = result.entry;");
+    expect(connect).not.toMatch(/updateToken\([^)]*result\.entry\)/);
+  });
+
+  // A removed token, a new range or a sign-out starts over while a read is
+  // still out. The old read can end last, and must then write nothing.
+  test("a read that another one replaced writes nothing", () => {
+    expect(connect).toContain("const turn = ++readTurn;");
+    const answered = connect.indexOf("if (turn !== readTurn) return;", connect.indexOf("await Promise.all("));
+    expect(answered).toBeGreaterThan(-1);
+    expect(answered).toBeLessThan(connect.indexOf("state.tokens = updateToken("));
+    expect(connect.slice(connect.indexOf("} finally {"))).toContain("if (turn === readTurn)");
+    expect(functionBody(app, "function signOut(")).toContain("readTurn += 1;");
+  });
+
+  // "Note removed ... Undo" was wiped a second later by the save it caused,
+  // because a save that worked cleared the line whatever the line said.
+  test("a read and a save take back only their own status line", () => {
+    expect(app).not.toMatch(/setStatus\(sync\.state/);
+    expect(connect).not.toContain('setStatus("")');
+  });
+
+  // Removing a token says "Token removed ..." and reads again at once, and the
+  // read's own line covered it before anybody could see it.
+  test("a read does not cover a confirmation or a save that fails", () => {
+    expect(connect).toContain('if (statusPassing === null && statusOwner !== "save") setStatus("Reading GitHub..."');
+  });
+
+  // The cards are rebuilt when a read or another device's save lands. The box
+  // being typed in goes with them, so the cursor has to be put back.
+  test("a redraw gives the cursor back to the note being written", () => {
+    const body = functionBody(app, "function renderBoard(");
+    expect(body.indexOf("noteBeingWritten()")).toBeLessThan(body.indexOf("replaceChildren("));
+    expect(body).toContain("resumeWriting(");
+  });
+});
+
+describe("a search sets every filter aside (ADR 0038)", () => {
+  test("each filter group that a search skips fades", () => {
+    const body = functionBody(read("app.js"), "function renderBoard(");
+    for (const id of ["board-filters", "assignee-group", "review-draft-group", "review-approval-group"]) {
+      expect(body).toContain(`element("${id}").classList.toggle("filters-set-aside"`);
+    }
+  });
+});
+
+describe("an edited copy line starts from the stored line (ADR 0031)", () => {
+  // The row keeps the line as it was drawn. Spreading that copy into a write
+  // put the old name back when the reader typed in the other box.
+  test("no edit writes the line the row was drawn with", () => {
+    expect(read("app.js")).not.toContain("{ ...action,");
+  });
+});

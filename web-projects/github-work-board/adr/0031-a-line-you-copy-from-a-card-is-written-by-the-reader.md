@@ -57,6 +57,8 @@ filled in.**
   branch name" stays off an issue (ADR 0021), and `cardMenu.cardMenuRows`
   decides it with every other row rather than `app.js` deciding it alone
   (ADR 0022).
+- **An edit writes over the stored line** (`boardDocument.editCopyAction`),
+  never over the copy that the Settings row was drawn with.
 - **The lines live in `board.json`**, one record per line, so they follow the
   reader to every machine (ADR 0024) and two devices that each add one keep
   both (ADR 0002). A removed line keeps its key with an empty template, the

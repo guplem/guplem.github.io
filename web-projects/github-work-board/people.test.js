@@ -70,6 +70,11 @@ describe("initialsOf", () => {
     expect(initialsOf({ login: "PaulNdrei", name: "PaulNdrei" })).toBe("P");
   });
 
+  // An emoji is two units of a JavaScript string, and half of one is a broken box.
+  test("a name that starts with an emoji keeps the whole emoji", () => {
+    expect(initialsOf({ login: "rocket", name: "🚀 Rocket" })).toBe("🚀R");
+  });
+
   test("never throws, and never returns nothing to draw", () => {
     expect(initialsOf(null)).toBe("?");
     expect(initialsOf({ login: "", name: "" })).toBe("?");

@@ -50,6 +50,15 @@ describe("stackedUnder", () => {
     expect(stackedUnder(there, [here, there])).toBe(null);
   });
 
+  // A fork's pull request often comes from the fork's own `main`, and a release
+  // one goes from the main branch to another. Every other pull request targets
+  // `main`, so each one read as stacked on it.
+  test("a pull request from a branch named like the default branch holds up nobody", () => {
+    const fromMain = alone(pull(1, "main", "main", { defaultBranch: "main" }));
+    const ordinary = alone(pull(2, "feat", "main", { defaultBranch: "main" }));
+    expect(stackedUnder(ordinary, [fromMain, ordinary])).toBe(null);
+  });
+
   test("a pull request whose base nobody owns is the bottom of its own stack", () => {
     const only = alone(pull(5102, "tech-debt-markers-bulk", "tech-debt-boy-scout-marker"));
     expect(stackedUnder(only, [only])).toBe(null);

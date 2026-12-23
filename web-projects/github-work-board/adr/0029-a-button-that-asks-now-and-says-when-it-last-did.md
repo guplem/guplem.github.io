@@ -79,6 +79,7 @@ named `.icon-only` rather than dodged around.
   after it. This and the thin read bar (ADR 0039) are the two things a
   scheduled read is not silent about (ADR 0025): everything else about it stays
   quiet.
-- **The button must always come back up.** `connectAll` gives it back in a `finally`, which means a read that
+- **The button must always come back up.** `connectAll` gives it back in a `finally` (a replaced read leaves
+  that to the newer read or to the sign-out), which means a read that
   fails halfway leaves a working button rather than a board that can never ask
   again.

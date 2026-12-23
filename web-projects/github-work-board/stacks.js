@@ -28,9 +28,16 @@ function pullRequestsIn(group) {
   return all.filter((one) => one && typeof one === "object" && one.kind === "pull-request");
 }
 
-/** The branches a group adds. Another group targeting one of these sits on top of it. */
+/**
+ * The branches a group adds. Another group targeting one of these sits on top of it.
+ *
+ * The default branch is never one of them. A fork's pull request can come from
+ * the fork's own `main`, and a release goes from the main branch to another.
+ * Counted here, either one would put every other pull request on top of it.
+ */
 function headsOf(group) {
   return pullRequestsIn(group)
+    .filter((one) => typeof one.defaultBranch !== "string" || one.defaultBranch === "" || one.headRefName !== one.defaultBranch)
     .map((one) => branchKey(one.repository, one.headRefName))
     .filter(Boolean);
 }

@@ -67,7 +67,7 @@ It is the short procedure for all of the above.
 | `boardSearch.js` | Yes | The find box: part of a number, a pasted GitHub link or words, the match-case and whole-word choices, and which cards stay (ADR 0038) |
 | `skeletons.js` | Yes | What to draw while the board waits: how many placeholders, how many cards in each column, which rows a card carries, and which filter menus the bar shows (ADR 0004) |
 | `readProgress.js` | Yes | How full the thin bar at the top of the window is, one step per call of each token, counted over every token at once, and which step the read waits on (ADR 0039, ADR 0040) |
-| `tokenIdentity.js` | Yes | Masking a token, naming it, saying where it found work (`describeTokenFound`), which check rows link to GitHub's token page (`offersTokenSettings`), and which tokens failed to read (`failedReads`, ADR 0005, ADR 0007) |
+| `tokenIdentity.js` | Yes | Masking a token, naming it, saying where it found work (`describeTokenFound`), which check rows link to GitHub's token page (`offersTokenSettings`), which tokens failed to read (`failedReads`), and keeping the check answers that a later read did not ask for (`keepProvedRows`) (ADR 0005, ADR 0007) |
 | `approval.js` | Yes | Whether a token that found nothing may wait for an organisation's approval, which organisation, and the page where its owners approve it (ADR 0041) |
 | `tokenBackup.js` | Yes | Every token as one text, and reading that text back (ADR 0015) |
 | `relationships.js` | Yes | GitHub's own links between items, the children of an issue, which linked pull request an item is read from, nesting a pull request under its issue, and putting back the other half of a pair that a filter dropped (`withLinkedWork`) (ADR 0010, ADR 0028, ADR 0054) |
@@ -328,7 +328,9 @@ Data flow, saving: a keystroke, a card moved, a colour, a part of the board or o
   list appears to shuffle itself while somebody is reading it.
 - **A stack is read from `headRefName` and `baseRefName`, never from a
   description.** A pull request sits on another when its base branch is that
-  one's head branch, in the same repository (ADR 0016). `blockedBy` does not
+  one's head branch, in the same repository (ADR 0016). A head branch named like
+  the default branch does not count, or a pull request from a fork's `main`
+  holds up every other one. `blockedBy` does not
   exist on a `PullRequest` in GraphQL, so it cannot answer this.
 - **The smart order is a comparator plus a pass**, and it is the only order
   that is not a plain comparison. "Keep this group together, in this internal
@@ -755,7 +757,23 @@ Data flow, saving: a keystroke, a card moved, a colour, a part of the board or o
   snackbar sits outside every view, so it speaks on every screen. Add `action` (`{ passing, action }`) for a line with one press, such as the "Undo" on a removed note. Call it without `passing` for a line that is still true
   (a read under way, a save that does not get through): that one stays until
   the next `setStatus` replaces it. Mark a still-true line as passing and the
-  warning vanishes while the fault is still there (ADR 0004).
+  warning vanishes while the fault is still there (ADR 0004). Give that line an
+  `owner` (`"read"`, `"save"`) and take it back with `clearStatus(owner)`, never
+  with `setStatus("")`: a blind clear wiped "Note removed ... Undo" when the
+  save it caused succeeded.
+- **A read that another read replaced writes nothing.** `connectAll` takes a
+  number from `readTurn` and compares it after the wait. A new range, a removed
+  token and a sign-out all start over while a read is out, and the old read can
+  end last. Write no answer of the read before that comparison.
+- **A quiet read never calls `showView`.** That function proves every permission
+  on the tokens section and asks about every note on the cleanup, so each
+  scheduled read paid for both (ADR 0025, ADR 0043, ADR 0048).
+- **A read writes back only `owners` and `itemCount` of a token.** The rest of
+  the entry is as old as the start of the read, so a whole write undid a name
+  typed in the meantime.
+- **Change a copy line with `editCopyAction`, never with a spread of the line
+  that the row was drawn with.** The row stays on the page while the reader
+  types, so its copy is one edit behind (ADR 0031).
 - **A lane's colour is a wash and a heading shade, never an outline.** The
   heading shade is `color-mix` of the tint with `--foreground`, which is what
   makes one rule work on both themes. Putting an outline back round each lane
