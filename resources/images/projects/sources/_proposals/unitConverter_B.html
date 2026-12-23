@@ -1,0 +1,14 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>unitConverter_B portfolio image</title><link rel="stylesheet" href="../shared/base.css">
+<style>
+body{background:#dc5a00;background:linear-gradient(150deg,#f07a1c,#cf4a00)}h1{color:#fff;font-size:100px;top:52px}svg{position:absolute;inset:0}
+</style></head><body>
+<h1>Type 5′10″. Get 177.8 cm.</h1><style>h1{font-size:92px}</style><svg width="1280" height="800" font-family="Inter" font-weight="800"></svg>
+<script>
+// A tape measure drawn to scale: 1 inch is 2.54 cm, so both edges agree.
+const S=62,X=(cm)=>640+(cm-177.8)*S;let h='<defs><linearGradient id="t" x2="0" y2="1"><stop stop-color="#e6ac12"/><stop offset=".12" stop-color="#ffd43a"/><stop offset=".8" stop-color="#ffcb1f"/><stop offset="1" stop-color="#d79a08"/></linearGradient><filter id="s"><feDropShadow dy="26" stdDeviation="22" flood-color="#5a1a00" flood-opacity=".5"/></filter></defs><g transform="rotate(-4 640 480)"><rect x="-60" y="290" width="1400" height="380" fill="url(#t)" filter="url(#s)"/>';
+for(let mm=1660;mm<=1900;mm++){const x=X(mm/10),l=mm%10===0?84:mm%5===0?56:34;h+=`<path d="M${x} 670v${-l}" stroke="#1b1400" stroke-width="${mm%10===0?5:2.5}"/>`;if(mm%10===0)h+=`<text x="${x}" y="566" font-size="${mm%50===0?46:32}" text-anchor="middle" fill="#1b1400" letter-spacing="-1.5">${mm/10}</text>`}
+for(let e=64*16;e<=76*16;e++){const x=X(e/16*2.54),l=e%16===0?84:e%8===0?60:e%4===0?44:26;h+=`<path d="M${x} 290v${l}" stroke="#1b1400" stroke-width="${e%16===0?5:2.5}"/>`;if(e%16===0){const i=e/16;h+=`<text x="${x}" y="432" font-size="54" text-anchor="middle" fill="${i===70?"#c81e1e":"#1b1400"}" letter-spacing="-2">${Math.floor(i/12)}′${i%12}″</text>`}}
+h+=`<path d="M640 262v118M640 446v74M640 578v120" stroke="#d3111b" stroke-width="9"/><path d="M612 250h56l-28 44zM612 710h56l-28-44z" fill="#d3111b"/></g>`;document.querySelector("svg").innerHTML=h;
+</script>
+</body></html>

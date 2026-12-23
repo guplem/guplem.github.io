@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>aiWorldGen portfolio image</title><link rel="stylesheet" href="../shared/base.css">
+<style>
+body{background:#000}h1{font:400 58px/1 "Press Start 2P",monospace;letter-spacing:-3px;color:#fff;top:64px}
+</style></head><body>
+<link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&display=block" rel="stylesheet">
+<h1>An AI places<br>every tile</h1><style>h1{font-size:50px;line-height:1.35;top:44px}</style>
+<script type="module">
+// The real generated map with its own sprites and colours. Each lit pixel keeps
+// its exact colour on top and only gains a short side, so the 1-bit look stays.
+import { THREE, stage } from "./stage.js";
+const s = stage({ bg: "#000000", eye: [-86, 190, 214], look: [17, 0, -28], fov: 36 });
+const im = new Image(); im.src = "/resources/images/projects/aiWorldGen.webp"; await im.decode();
+const cv = document.createElement("canvas"); cv.width = cv.height = 768; const g = cv.getContext("2d"); g.drawImage(im, 0, 0); const d = g.getImageData(0, 0, 768, 768).data;
+const at = (x, y) => { const k = ((y * 4 + 2) * 768 + x * 4 + 2) * 4; return [d[k], d[k + 1], d[k + 2]]; };
+const air = { "13,13": 14, "14,14": 28, "12,15": 18, "15,12": 26, "15,15": 40, "13,15": 26, "15,14": 34, "14,13": 20, "15,13": 30, "14,15": 36, "12,14": 9, "14,12": 13, "13,14": 20 };
+// Flat colours: a lit top and two darker sides, with no lamp to change the palette.
+const shade = [.42, .42, 1, .3, .62, .3], box = new THREE.BoxGeometry(1, 1, 1), c0 = []; shade.forEach((v) => { for (let i = 0; i < 4; i++) c0.push(v, v, v); }); box.setAttribute("color", new THREE.Float32BufferAttribute(c0, 3));
+const mesh = new THREE.InstancedMesh(box, new THREE.MeshBasicMaterial({ vertexColors: true }), 80000), m = new THREE.Matrix4(), col = new THREE.Color(); let n = 0;
+const put = (x, y, z, h, w, rgb) => { m.makeScale(w, h, w); m.setPosition(x, y + h / 2, z); mesh.setMatrixAt(n, m); mesh.setColorAt(n++, col.setRGB(...rgb.map((v) => Math.min(1, v / 255)), THREE.SRGBColorSpace)); };
+for (let ty = 0; ty < 16; ty++) for (let tx = 0; tx < 16; tx++) { const lift = air[`${tx},${ty}`] ?? 0; put((tx - 7.5) * 12, lift, (ty - 7.5) * 12, 2.4, 11.8, [19, 18, 22]);
+  for (let y = 0; y < 12; y++) for (let x = 0; x < 12; x++) { const p = at(tx * 12 + x, ty * 12 + y), top = Math.max(...p); if (top < 24) continue; const thing = top > 90; put((tx - 8) * 12 + x + .5, lift + 2.4, (ty - 8) * 12 + y + .5, thing ? 7 : .5, 1.001, thing ? p : p.map((v) => v * 1.5)); } }
+mesh.count = n; s.scene.add(mesh); s.done();
+</script>
+</body></html>
