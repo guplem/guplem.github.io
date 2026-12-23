@@ -1,29 +1,49 @@
 # online-sync
 
-A shared module that lets web-projects play in real time between devices,
-**with no server**. It is used by [Ghana Ludo](../ghana-ludo/).
+A shared module that lets web-projects play in real time between devices, from
+a static site, **with nothing to host**. It is used by [Ghana Ludo](../ghana-ludo/).
 
 ## What it does
 
-- **Connects two browsers directly** over WebRTC, the technology video calls use.
-- **Pairs them without a server.** The host shows an invite as a QR code or a
-  link; the guest's phone answers with a link of its own. A connection
-  description of about 900 characters is packed into a code of about 125.
+- **One link for everybody.** The host shows a link or a QR code. Every friend
+  who opens it joins the table.
+- **Comes back by itself.** After a lost connection or a reload, a player gets
+  the same seat back with no new invite, as long as the host's page is open.
+- **Connects the browsers directly** over WebRTC, the technology video calls use.
 - **Keeps one true state.** The host's page holds the game and applies every
   move; the other pages send what they want to do and draw what comes back.
   Two devices can never disagree.
-- **Survives a lost connection.** A quiet phone is marked as away, not dropped.
-  A player who reconnects with a new invite gets their seat back, and a host
-  that lost its state can take it back from a guest.
-- **Draws its own QR codes.** No library and no third-party script.
+- **Keeps the screen on** while people play.
+- **Works without the public brokers too.** Two people can connect by hand, with
+  one link in each direction.
+
+## Use it in a game
+
+```js
+// The host's page
+const host = createHost({ app: "my-game", room: "Table 1", self, state, apply, admit, onChange: draw });
+const room = openRoom({ app: "my-game", host });
+const link = linkFor(location.href, "room", room.code);
+
+// A guest's page, opened from that link
+const { code } = readLink(location.hash);
+const game = joinRoom({ app: "my-game", code, self, onChange: draw });
+game.dispatch({ t: "roll" });
+```
+
+`apply(state, intent, playerId)` holds the rules of the game, and `admit(state, player)`
+gives a player a seat. [`AGENTS.md`](AGENTS.md) has the full checklist.
 
 ## Limits
 
+- The devices find each other through free public MQTT brokers (small message
+  servers). They carry only encrypted connection details, never a move. They
+  promise nothing, so the module uses three at once.
 - There is no relay server (TURN). Some mobile networks block direct
-  connections; two phones on the same Wi-Fi always connect.
+  connections. The same Wi-Fi usually helps.
 - Google's public STUN servers tell each device its own internet address.
   They never see a message.
-- A reload drops the connections, and each guest then needs a fresh invite.
+- The host's page must stay open: it holds the game.
 
 ## Tests
 

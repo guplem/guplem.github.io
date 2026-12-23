@@ -259,7 +259,8 @@ body[data-screen="table"] .hero {
   color: var(--muted);
 }
 
-.bar__conn[data-state="quiet"] {
+.bar__conn[data-state="quiet"],
+.bar__conn[data-state="reconnecting"] {
   color: var(--danger);
 }
 
@@ -308,6 +309,25 @@ body[data-screen="table"] .hero {
 .dot.seat-1 { background: var(--seat-1); }
 .dot.seat-2 { background: var(--seat-2); }
 .dot.seat-3 { background: var(--seat-3); }
+
+.bar__trouble {
+  flex: 1 1 100%;
+  margin: 0;
+  font-size: 0.9rem;
+}
+
+.bar__trouble:empty {
+  display: none;
+}
+
+.by-hand {
+  margin-top: 0.75rem;
+}
+
+.by-hand summary {
+  padding: 0.5rem 0;
+  cursor: pointer;
+}
 
 .presence {
   width: 0.55rem;

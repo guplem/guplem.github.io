@@ -1,5 +1,15 @@
 import { describe, expect, it } from "bun:test";
-import { clearTable, loadName, loadPlayerId, loadTable, saveName, saveTable } from "./store.js";
+import {
+  clearSitting,
+  clearTable,
+  loadName,
+  loadPlayerId,
+  loadSitting,
+  loadTable,
+  saveName,
+  saveSitting,
+  saveTable,
+} from "./store.js";
 
 function memory() {
   const data = new Map();
@@ -35,6 +45,25 @@ describe("store", () => {
     expect(loadTable(s, () => 1000 + 13 * 3600 * 1000)).toBeNull();
     clearTable(s);
     expect(loadTable(s, () => 2000)).toBeNull();
+  });
+
+  it("keeps the room code with the table, so the same link works after a reload", () => {
+    const s = memory();
+    saveTable(s, { room: "R1", code: "abc", state: {}, version: 1 });
+    expect(loadTable(s).code).toBe("abc");
+  });
+
+  it("knows what this tab was doing, and ignores anything else", () => {
+    const s = memory();
+    expect(loadSitting(s)).toBeNull();
+    saveSitting(s, { role: "guest", code: "abc" });
+    expect(loadSitting(s)).toEqual({ role: "guest", code: "abc" });
+    saveSitting(s, { role: "host" });
+    expect(loadSitting(s)).toEqual({ role: "host" });
+    saveSitting(s, { role: "guest" });
+    expect(loadSitting(s)).toBeNull();
+    clearSitting(s);
+    expect(loadSitting(s)).toBeNull();
   });
 
   it("never throws without storage", () => {

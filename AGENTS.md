@@ -72,7 +72,7 @@ When adding new content, ask: "Would a human need this to get started?" (README)
 | `web-projects/ai-world-gen/AGENTS.md` | ai-world-gen: module map, the two OpenRouter endpoints and their shapes, the per-cell state rules, the tileset gotchas |
 | `web-projects/ai-world-gen/README.md` | ai-world-gen: the concept, the phase roadmap with progress, and the open questions (the project's memory between sessions) |
 | `web-projects/image-enhancer/AGENTS.md` | image-enhancer: module map, the Images API, print-size and cut-out rules, the model guide and price rules, the classic upscale, the full-quality download rule, the hidden-attribute and 1:1 gotchas |
-| `web-projects/online-sync/AGENTS.md` | online-sync: the shared real-time module map, its rules, the adoption checklist, the WebRTC and QR gotchas |
+| `web-projects/online-sync/AGENTS.md` | online-sync: the shared real-time module map, its rules, the adoption checklist, the WebRTC, broker and QR gotchas |
 | `web-projects/ghana-ludo/AGENTS.md` | ghana-ludo: module map, the rules-module invariants, the side-kick and target-layer gotchas |
 | `web-projects/github-work-board/AGENTS.md` | github-work-board: module map, the higher reliability bar and why, the GitHub API gotchas |
 | `web-projects/cloud-storage/AGENTS.md` | cloud-storage: the shared storage module map, its rules, the adoption checklist |
@@ -213,7 +213,7 @@ Reference a project ADR with its project so the number is unambiguous (path, or 
 | [0014](adr/0014-three-state-work-filters.md) | Three-state work filter chips, with one button that teaches the third state |
 | [0015](adr/0015-blog-posts-are-plain-html-read-from-the-page.md) | Blog posts are plain HTML, and the post's own head is its only metadata record |
 | [0016](adr/0016-shared-cloud-storage-for-web-projects.md) | Shared cloud storage for web-projects: one token, one private repository, one folder per project, and a local mirror as the fallback |
-| [0017](adr/0017-peer-to-peer-sync-for-web-projects-with-one-host.md) | Peer-to-peer sync for web-projects: WebRTC paired by hand, one authoritative host, the shared `online-sync/` module |
+| [0017](adr/0017-peer-to-peer-sync-for-web-projects-with-one-host.md) | Peer-to-peer sync for web-projects: WebRTC behind one link, public brokers as the meeting point, one authoritative host, the shared `online-sync/` module |
 | [0018](adr/0018-interface-rules-for-phones-and-motion.md) | Interface rules for phones and motion, guarded by `scripts/interfaceRules.test.js` |
 
 ### Per-project ADRs
