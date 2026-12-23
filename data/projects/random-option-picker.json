@@ -11,7 +11,7 @@
   "skills": ["Vibe Coded"],
   "image": "resources/images/projects/randomOptionPicker.webp",
   "imageStretched": true,
-  "imageAlt": "Headline \"One link. The same random result.\" above one link with the seed friday, which leads to a laptop and a phone that both show Pizza, Tacos and Burgers",
+  "imageAlt": "Headline \"One link. The same random result.\" above one link with the seed friday, which opens on a laptop and then on a phone. The reels spin on each one and both stop at Pizza, Tacos and Burgers",
   "links": [
     {
       "url": "web-projects/random-option-picker/"
