@@ -13,9 +13,9 @@ Ghana Ludo is Ludo with the Ghanaian house rules (back kick, side kick, home kic
 | `bot.js` | The greedy computer player: `chooseAction(state, random)`. |
 | `demo.js` | `demoTable()`: a seeded round in progress, opened by `#demo`. The portfolio image uses it. |
 | `captions.js` | Every sentence the game says. |
-| `store.js` | What this device keeps: name, player id, the host's table. |
+| `store.js` | What this device keeps: name, player id, the host's table with its room code, and what this tab was doing. |
 | `render.js` | The SVG board, the piece walk, the die. DOM only. |
-| `app.js` | Screens and clicks, the host and guest roles. DOM only. |
+| `app.js` | Screens and clicks, the host and guest roles, the room link and the pairing by hand. DOM only. |
 
 ## Rules
 

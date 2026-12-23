@@ -4,7 +4,8 @@
 //   ghana-ludo.playerId   this browser's player id: a guest who reloads gets
 //                         the same seat back, because the host knows the id
 //   ghana-ludo.table      the host's table and its version, so a host who
-//                         reloads mid-round can resume and re-invite
+//                         reloads mid-round can resume; it holds the room code
+//                         too, so the friends' link still works
 //
 // Nothing here is worth syncing across devices, and the table goes stale
 // in half a day.
@@ -38,9 +39,9 @@ export function loadPlayerId(storage, makeId) {
   return id;
 }
 
-/** Keeps the host's table. */
-export function saveTable(storage, { room, state, version }, now = Date.now) {
-  writeJson(storage, key("table"), { room, state, version, savedAt: now() });
+/** Keeps the host's table. `code` is the online room's code, once there is one. */
+export function saveTable(storage, { room, code, state, version }, now = Date.now) {
+  writeJson(storage, key("table"), { room, code, state, version, savedAt: now() });
 }
 
 /** The host's saved table, or null when there is none or it is stale. */
@@ -52,4 +53,25 @@ export function loadTable(storage, now = Date.now) {
 
 export function clearTable(storage) {
   removeKey(storage, key("table"));
+}
+
+// ---------- This tab ----------
+//
+// What this tab was doing (sessionStorage), so a reload goes straight back
+// to the table: "host", or the code of the room it sat in as a guest.
+
+export function saveSitting(tabStorage, sitting) {
+  writeJson(tabStorage, key("sitting"), sitting);
+}
+
+/** @returns {{ role: "host" } | { role: "guest", code: string } | null} */
+export function loadSitting(tabStorage) {
+  const sitting = readJson(tabStorage, key("sitting"), null);
+  if (sitting?.role === "host") return { role: "host" };
+  if (sitting?.role === "guest" && typeof sitting.code === "string") return { role: "guest", code: sitting.code };
+  return null;
+}
+
+export function clearSitting(tabStorage) {
+  removeKey(tabStorage, key("sitting"));
 }
