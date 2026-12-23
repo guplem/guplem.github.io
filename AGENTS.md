@@ -223,7 +223,7 @@ Reference a project ADR with its project so the number is unambiguous (path, or 
 | [taboo-game 0001](web-projects/taboo-game/adr/0001-deterministic-multiplayer-without-server.md) | Deterministic multiplayer without a server |
 | [liga-under-tkd 0001](web-projects/liga-under-tkd/adr/0001-google-sheet-as-database.md) | Google Sheet as the live database via gviz |
 | [rps-mind-reader 0001](web-projects/rps-mind-reader/adr/0001-custom-statistical-predictor-no-ml-library.md) | Custom statistical predictor instead of an ML library |
-| [rps-mind-reader 0002](web-projects/rps-mind-reader/adr/0002-predictor-evaluation-methodology.md) | Predictor evaluation methodology: switching battery + held-out real sessions |
+| [rps-mind-reader 0002](web-projects/rps-mind-reader/adr/0002-predictor-evaluation-methodology.md) | Predictor evaluation methodology: recorded real people decide, plus a switching battery |
 | [street-name-history 0001](web-projects/street-name-history/adr/0001-federated-geodata-sources.md) | Federate Nominatim + Wikidata + OpenHistoricalMap client-side; Nominatim (not Overpass) as sole OSM tag source |
 | [street-name-history 0002](web-projects/street-name-history/adr/0002-tap-a-street-with-nominatim-reverse.md) | Pick a tapped street with Nominatim reverse at street zoom, and reject any answer that is not a street |
 | [prime-sieve-arcs 0001](web-projects/prime-sieve-arcs/adr/0001-reference-frame-measured-as-the-spec.md) | Recover the construction by measuring the reference frame, and keep that frame as the spec |

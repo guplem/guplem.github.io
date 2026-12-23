@@ -17,14 +17,10 @@
 //   switchWorstNet80 -- worst switching opponent at 80 rounds
 //   switchPostW10    -- post-switch net, W=10 window, averaged across switching opponents
 //   switchPostW15    -- same with W=15 window
-//   liveNetMatch91   -- vs-model net on match91.json reactive model (from realplay-bench)
+//   liveNetMatch91   -- vs-model net on match91.json reactive model (information only, ADR 0002)
 //   replayMatch91    -- replay net on match91.json (fixed sequence)
 //
-// Acceptance criteria (from config.md + agent-4 anti-overfitting protocol):
-//   meanNet300   >= 71% (no regression)
-//   worstNet300  >= 0%
-//   switchMeanNet80 >= baseline (or same within noise)
-//   switchPostW10   > -21.5% baseline (any improvement accepted)
+// Acceptance gates: see bench/README.md. bench/human.js holds the deciding metric.
 //
 // This is a READ-ONLY harness. It imports predictors but never modifies them.
 

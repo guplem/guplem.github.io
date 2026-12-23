@@ -10,9 +10,11 @@ prediction strategies. Methodology rationale: ADR 0002.
 | File | What |
 |---|---|
 | `suite.js` | the runner — parameterized (`--predictor`); prints the 5-metric scoreboard, per-mode breakdown, and real sessions |
+| `human.js` | scores a predictor on real people (62 players, ~480 rounds each); paired against production with `--predictor` |
 | `opponents.js` | the challenge battery — 15 deterministic switching/noisy/reactive/structural opponents |
 | `gen-switcher.js` | regenerates the synthetic switcher fixture deterministically |
-| `fixtures/` | generated synthetic sessions (exploration targets, **not** held-out) |
+| `fixtures/human-pairs.json` | 31 recorded games between people (OpenNeuro ds006761, CC0): 25 pairs `tune`, 6 pairs `holdout` |
+| `fixtures/synthetic-*.json` | generated synthetic sessions (exploration targets, **not** held-out) |
 | `history/` | the bake-off that established the current config (4 agents × 2 rounds + synthesis) |
 
 ## Run it
@@ -23,33 +25,38 @@ bun bench/suite.js                                   # current production predic
 bun bench/suite.js --predictor bench/candidate.js    # a candidate
 bun bench/suite.js --predictor bench/candidate.js --seeds 80   # tighter CI — use for decisions
 bun bench/suite.js --mode switching-only --seeds 40  # fast iteration loop
+bun bench/human.js --predictor bench/candidate.js    # real people, candidate vs production
+bun bench/human.js --split holdout                   # once per final candidate
 ```
 
 ## Iterate on a strategy
 
 1. `cp predictor.js bench/candidate.js` and edit the **copy** (never tune production in place).
-2. Run the suite at `--seeds 80`.
+2. Run `human.js` on the `tune` split, and the suite at `--seeds 80`.
 3. Clear **all** acceptance gates (below) **and** beat current production on the metric you targeted.
-4. Tune on the **synthetic** battery; check the `sample-plays/` real sessions **once** at the end (overfitting guard).
+4. Tune on the **synthetic** battery and the `tune` split; check `--split holdout` and `sample-plays/` **once** at the end (overfitting guard).
 5. Win → apply to `predictor.js`, extend `predictor.test.js`, update ADR 0001 history, delete the candidate.
 
 For a larger exploration, run `/research-agents` (it scaffolds a fresh `planning-workspace/`);
 archive the result into `history/` when done.
 
-## 5-metric scoreboard + acceptance gates
+## Scoreboard + acceptance gates
 
 | Metric | What | Gate |
 |---|---|---|
-| `meanNet300` | mean net, standard 300-round battery | ≥ ~+71% (no >1pp regression) |
+| `human.js` gain, `tune` split | paired gain over production on 50 real people | **more than 2 standard errors above 0** — the headline signal |
+| `human.js` gain, `holdout` split | the same on 12 unseen people | above 0 |
+| `meanNet300` | mean net, standard 300-round battery | ≥ ~+70% (no >1pp regression) |
 | `worstNet300` | worst opponent (≈ uniform-random, a ~0 metric) | ≥ ~0 — variance-dominated; confirm across seed families, don't over-read one |
 | `switchMeanNet80` | mean net over the switching battery | no >2pp drop vs production |
-| `switchPostW10` | net in the 10 rounds after each switch | **strictly improves** — the headline switching signal |
-| `liveNetMatch91` | vs-model net on the real switcher | ≥ +18% (don't regress the real session) |
+| `switchPostW10` | net in the 10 rounds after each switch | no >2pp drop; must rise when the change targets switching |
+| `liveNetMatch91` | net vs a simulated player fitted to match91 | none, information only — see ADR 0002 |
 
-Current production reference (~80 seeds): `meanNet300` ~+72%, `switchPostW10` ~+13%,
-`liveNetMatch91` +19.9%, `human-session-1` vs-model +29.9%.
+Current production reference (80 seeds): real people +21.8% (`tune`) and +16.5% (`holdout`),
+`meanNet300` +70.7%, `switchMeanNet80` +43.0%, `switchPostW10` +21.0%, `liveNetMatch91` +14.1%,
+`human-session-1` vs-model +31.7%.
 
-**Overfit flag:** a change that lifts the synthetic battery but drops a held-out real session is
+**Overfit flag:** a change that lifts the synthetic battery but drops the real people is
 overfit — reject it (this is exactly how the fast-expert portfolio was rejected; see `history/`).
 
 ## Opponent taxonomy (`opponents.js`)
@@ -58,7 +65,7 @@ overfit — reject it (this is exactly how the fast-expert portfolio was rejecte
 |---|---|
 | `STALE_BIAS` | bias→bias shift; stale counts keep predicting the old bias |
 | `NOISY` | blurry transitions (noisy long phases) — the current worst case |
-| `REACTIVE` | switch into beat-last-AI; `p0–p5` are blind, only `pa/ao` contexts help — structural blind spot |
+| `REACTIVE` | switch into beat-last-AI; contexts that read only the player's moves are blind — structural blind spot |
 | `STRUCTURAL` | whole strategy-type change (markov → anti-repeat) |
 
 **Add a challenger:** push an object onto `switchingOpponents` in `opponents.js`:

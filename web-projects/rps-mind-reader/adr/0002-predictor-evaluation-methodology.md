@@ -1,4 +1,4 @@
-# ADR 0002: Predictor Evaluation Methodology: Switching Battery + Held-Out Real Sessions
+# ADR 0002: Predictor Evaluation Methodology: Real People Decide, Plus a Switching Battery
 
 **Status:** Accepted (2026-06)
 
@@ -24,11 +24,20 @@ Add a second-tier evaluation suite under `bench/`, kept separate from the lean `
 - **Post-switch window metrics:** beyond overall net, measure net over the `W` rounds right
   after each strategy switch (`switchPostW10`/`W15`). This is the adaptation-speed signal
   `benchmark.js` lacks.
-- **A 5-metric scoreboard with acceptance gates:** `meanNet300`, `worstNet300`,
-  `switchMeanNet80`, `switchPostW10`, `liveNetMatch91`. A change must clear all: no general
-  regression, no real-session regression, a strict post-switch improvement.
+- **Real people decide.** `bench/human.js` scores a predictor on `bench/fixtures/human-pairs.json`:
+  31 pairs of people, ~480 rounds each (OpenNeuro ds006761, CC0). The predictor watches the
+  real game, commits a move each round, and is scored against the person's real throw. The
+  comparison is paired per person. 25 pairs are for tuning, 6 pairs are held out.
+- **A scoreboard with acceptance gates** (`bench/README.md`): the real-people gain,
+  `meanNet300`, `worstNet300`, `switchMeanNet80`, `switchPostW10`.
+- **`liveNetMatch91` is information, not a gate.** It plays 500 rounds against a simulated
+  player fitted to 91 rounds, who remembers only the last round. It favours a bot that
+  memorizes the last round. The same simulation fitted to the 50 tuning people preferred the
+  previous bot (24.4% against 21.9%), while on the real throws of the same people the current
+  bot won (21.8% against 16.4%). The current bot scores +14.1% on `liveNetMatch91`, down from
+  +19.9%, and was accepted for that reason.
 - **Overfitting guard = held-out real sessions.** Real exported games in `sample-plays/` are
-  validation only, looked at *once per final candidate*; tuning uses the synthetic battery. A
+  validation only, looked at *once per final candidate*; tuning uses the synthetic battery and the `tune` pairs. A
   near-zero metric (e.g. worst-vs-random) is judged across multiple seed families, not one.
 - **Parameterizable runner** (`bun bench/suite.js --predictor <path>`) so any candidate is
   measured identically and reproducibly (deterministic mulberry32 seeds).
@@ -49,6 +58,8 @@ Add a second-tier evaluation suite under `bench/`, kept separate from the lean `
   clear gates → apply + tests). See `bench/README.md` and `web-projects/rps-mind-reader/AGENTS.md`.
 - The 2026-06 bake-off that established this methodology and the current tuning is archived in
   `bench/history/` (4 research agents × 2 rounds + synthesis).
+- The recorded people played each other, not the bot. The corpus cannot measure how a person
+  reacts to the bot; `sample-plays/` can, but holds two sessions.
 - Cost: a second harness to maintain. Mitigated by keeping it dependency-free, deterministic,
   and runnable with one `bun` command, the same constraints as `benchmark.js`.
 
