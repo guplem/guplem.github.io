@@ -22,7 +22,7 @@ import { createOrder } from "/web-projects/ai-world-gen/orderStrategies.js";
 import { cellKey } from "/web-projects/ai-world-gen/grid.js";
 import { drawTile } from "./map.js";
 
-const SIDE = 12, SIZE = 60, PER_FRAME = 2;
+const SIDE = 12, SIZE = 60;
 // The start of the tool's own "Medieval village" preset.
 const words = "“A small farming village at the edge of a dark forest...”".split(" ");
 const context = document.querySelector("canvas").getContext("2d");
@@ -35,14 +35,14 @@ function draw(wordCount, cellCount) {
   document.querySelector("#prompt").innerHTML = words.map((word, i) => `<span class="${["village", "forest"].find((w) => word.startsWith(w)) ?? ""} ${i < wordCount ? "" : "off"}">${word}</span>`).join(" ");
   for (let y = 0; y < SIDE; y++) for (let x = 0; x < SIDE; x++) { context.fillStyle = (x + y) % 2 ? "#1a1826" : "#13121c"; context.fillRect(x * SIZE, y * SIZE, SIZE, SIZE); }
   cells.slice(0, cellCount).forEach(({ x, y }) => drawTile(context, x, y, x * SIZE, y * SIZE, SIZE));
-  // A violet frame marks the cells that the model decides now.
-  cells.slice(cellCount, cellCount ? cellCount + PER_FRAME : 0).forEach(({ x, y }) => { context.fillStyle = "#4b3f86"; context.fillRect(x * SIZE, y * SIZE, SIZE, SIZE); context.strokeStyle = "#c9bcff"; context.lineWidth = 6; context.strokeRect(x * SIZE + 3, y * SIZE + 3, SIZE - 6, SIZE - 6); });
+  // A violet frame marks the one cell that the model decides now.
+  cells.slice(cellCount, cellCount ? cellCount + 1 : 0).forEach(({ x, y }) => { context.fillStyle = "#4b3f86"; context.fillRect(x * SIZE, y * SIZE, SIZE, SIZE); context.strokeStyle = "#c9bcff"; context.lineWidth = 6; context.strokeRect(x * SIZE + 3, y * SIZE + 3, SIZE - 6, SIZE - 6); });
 }
 
 // The complete picture comes first: a link preview or a reader that shows only one frame gets that one.
 const frames = [{ ms: 2600, words: words.length, cells: cells.length }];
 for (let w = 1; w <= words.length; w++) frames.push({ ms: w === words.length ? 500 : 110, words: w, cells: 0 });
-for (let c = PER_FRAME; c < cells.length; c += PER_FRAME) frames.push({ ms: 70, words: words.length, cells: c });
+for (let c = 1; c < cells.length; c++) frames.push({ ms: 35, words: words.length, cells: c });
 window.captureFrames = { durationsMs: frames.map((f) => f.ms), show: (i) => draw(frames[i].words, frames[i].cells) };
 window.captureFrames.show(0);
 </script>
