@@ -9,17 +9,20 @@ Human docs: [README.md](README.md). Decision records: [ADR 0001](adr/0001-explai
 [ADR 0004](adr/0004-one-message-catalogue-for-generated-explanations.md),
 [ADR 0005](adr/0005-judge-the-grid-at-full-resolution-and-each-cell-against-itself.md),
 [ADR 0006](adr/0006-one-candidate-state-shared-by-the-grid-and-the-coach.md),
-[ADR 0007](adr/0007-uniqueness-techniques-run-only-on-a-grid-with-one-answer.md).
+[ADR 0007](adr/0007-uniqueness-techniques-run-only-on-a-grid-with-one-answer.md),
+[ADR 0008](adr/0008-hints-in-three-levels.md).
 
 ## Module map (pure logic is separated from the DOM so it can be unit-tested)
 
 | File | Pure? | Responsibility |
 |---|---|---|
 | `board.js` | yes | The 9x9 model: houses, peers, candidate masks, parse and format, conflict checks. |
-| `solver.js` | yes | Backtracking solver. Proves a grid is legal, unique, and finishes what techniques cannot. |
+| `solver.js` | yes | Backtracking solver. Proves a grid is legal, unique, and finishes what techniques cannot. `findMistakes` names the added digits that the starting digits prove wrong. |
 | `techniques.js` | yes | The 23 solving techniques. Each `find(state)` returns a Move with its evidence, or null. |
 | `explain.js` | yes | Move plus evidence to sentences, through `i18n.js`. Writes no text of its own. |
 | `coach.js` | yes | Picks the next best move, reduces candidates, explains one cell's notes, walks a whole solve, rates difficulty. |
+| `hintLevels.js` | yes | What each level of a hint may say and highlight: where, technique, move. ADR 0008. |
+| `history.js` | yes | Undo and redo over whole snapshots of the grid. |
 | `recognize.js` | yes | Screenshot to 81 digits: joins the vision steps, then repairs the reading with the rules. |
 | `i18n.js` | yes | The one message catalogue, `t()` and `joinList()`. Root of all text. |
 | `urlState.js` | yes | Parse and serialize `p` (puzzle), `m` (mode) and `lang`. Root ADR 0006. |
@@ -110,7 +113,7 @@ edits -> `coach.nextHint` -> `techniques` find a Move -> `explain` writes it ->
 - **A narrower cell reads as a broken cell, so the page explains each one.** A
   player saw one note where their own app showed two and reported the reader as
   broken. The reader had read nothing: it never looks at pencil marks. Keep
-  `explainCellCandidates` and the panel under the grid, and keep the wording that
+  `explainCellCandidates` and the notes panel, and keep the wording that
   says the notes are computed and never read from the picture. This has now been
   reported three times, from three directions, on the same grid. See ADR 0006.
 - **A narrowing step owns only the candidates it really removed.** Use
@@ -133,6 +136,17 @@ edits -> `coach.nextHint` -> `techniques` find a Move -> `explain` writes it ->
   sentence promise your picture never leaves your device with no exception
   attached. A browser check counts the requests. Keep it at zero, or reword the
   promise.
+- **Never change a grid snapshot in place.** `state.board`, `state.givens` and
+  `state.uncertain` are the objects that `history.js` holds. Send every edit
+  through `setDigits` or `commit`, which build new ones. A direct write corrupts
+  what undo brings back.
+- **The first two hint levels must not name the cell or the digit**, in words or
+  on the grid. Take both from `hintAtLevel`. See ADR 0008.
+- **A step of the full solution is painted on its own grid.** `state.preview`
+  holds the board of that moment, and `state.board` stays the player's own.
+- **The grid finder judges faint rules in a second search.** `RULE_SEARCHES` in
+  `vision/detect.js` runs the narrow window only when the normal one finds no
+  grid. Keep that order: the narrow window sees more noise. See ADR 0005.
 - **All external text is escaped through `escapeHtml` before `innerHTML`.** The
   explanations are generated, but they carry digits and cell names built from
   user-editable state. Keep the escaping.

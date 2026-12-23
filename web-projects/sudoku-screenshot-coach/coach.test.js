@@ -424,3 +424,18 @@ describe("applyMoveToState", () => {
     expect(fresh.cands[cellAt(0, 2)] & 1).toBe(0); // bit for digit 1 is gone
   });
 });
+
+describe("solvePath snapshots", () => {
+  test("every step carries the grid as it stood before the move", () => {
+    const start = parseBoard("53..7....6..195....98....6.8...6...34..8.3..17...2...6.6....28....419..5....8..79");
+    const { steps } = solvePath(start);
+    expect(Array.from(steps[0].board)).toEqual(Array.from(start));
+    for (const [i, step] of steps.entries()) {
+      for (const { cell, digit } of step.move.placements) {
+        expect(step.board[cell]).toBe(0);
+        expect(step.cands[cell] & (1 << (digit - 1))).not.toBe(0);
+        if (steps[i + 1]) expect(steps[i + 1].board[cell]).toBe(digit);
+      }
+    }
+  });
+});

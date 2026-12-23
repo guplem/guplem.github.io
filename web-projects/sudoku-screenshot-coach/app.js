@@ -5,21 +5,29 @@
 // it into 81 digits -> the player checks the grid -> `coach.js` picks the move
 // and `explain.js` writes the reason -> this file paints it.
 
-import { CELL_COUNT, HOUSES, cellName, computeCandidates, digitsOf, findConflicts, formatBoard, parseBoard } from "./board.js";
+import { CELL_COUNT, HOUSES, cellName, digitsOf, findConflicts, formatBoard, parseBoard } from "./board.js";
 import { applyMoveToState, explainCellCandidates, nextHint, reduceCandidates, solvePath } from "./coach.js";
+import { canRedo, canUndo, createHistory, record, redo, undo } from "./history.js";
+import { FIRST_LEVEL, HINT_LEVELS, LAST_LEVEL, hintAtLevel, nextLevel } from "./hintLevels.js";
 import { readStamp, renderDeployLine } from "./deployStamp.js";
-import { LANGUAGES, pickLanguage, t } from "./i18n.js";
+import { LANGUAGES, joinList, pickLanguage, t } from "./i18n.js";
 import { readPuzzleFromImage } from "./recognize.js";
+import { findMistakes } from "./solver.js";
 import { techniqueCatalogue } from "./techniques.js";
 import { DEFAULT_MODE, parseUrlState, serializeUrlState } from "./urlState.js";
 import { buildDigitTemplates } from "./vision/fonts.js";
 
 const EXAMPLE_PUZZLE = "53..7....6..195....98....6.8...6...34..8.3..17...2...6.6....28....419..5....8..79";
+const EMPTY_PUZZLE = ".".repeat(CELL_COUNT);
 
 const dom = {
   dropzone: document.getElementById("dropzone"),
   fileInput: document.getElementById("file-input"),
   exampleButton: document.getElementById("example-button"),
+  workspace: document.getElementById("workspace"),
+  undoButton: document.getElementById("undo-button"),
+  redoButton: document.getElementById("redo-button"),
+  candidatesNote: document.getElementById("candidates-note"),
   clearButton: document.getElementById("clear-button"),
   readStatus: document.getElementById("read-status"),
   readerDetails: document.getElementById("reader-details"),
@@ -57,6 +65,15 @@ const state = {
   narrowing: [],
   mode: DEFAULT_MODE,
   lang: "en",
+  // Every grid the player has been through, so any change can be taken back.
+  history: null,
+  // Added digits that the starting digits prove wrong. Derived from the board.
+  mistakes: [],
+  hintLevel: FIRST_LEVEL, // how much of the current hint is on show
+  gradual: true, // false once the player asks to always see the whole move
+  // The grid of a step picked from the full solution, shown instead of the
+  // player's own until something else is painted: {board, cands}.
+  preview: null,
   highlight: null, // {focus, support, houses, eliminations, placements}
   templates: null,
 };
@@ -110,7 +127,7 @@ function buildDigitPad() {
   for (let digit = 1; digit <= 9; digit += 1) {
     buttons.push(`<button type="button" class="pad-button" data-digit="${digit}">${digit}</button>`);
   }
-  buttons.push('<button type="button" class="pad-button is-erase" data-digit="0" aria-label="Erase">&#9003;</button>');
+  buttons.push('<button type="button" class="pad-button is-erase" data-digit="0" data-i18n-label="ui.erase" aria-label="Erase">&#9003;</button>');
   dom.digitPad.innerHTML = buttons.join("");
   for (const button of dom.digitPad.querySelectorAll(".pad-button")) {
     button.addEventListener("click", () => {
@@ -122,6 +139,11 @@ function buildDigitPad() {
 
 function selectCell(cell) {
   state.selected = cell;
+  // A selected cell belongs to the player's own grid, so leave the step preview.
+  if (state.preview) {
+    state.preview = null;
+    state.highlight = null;
+  }
   renderBoard();
   renderCellNotes();
   cellButtons[cell].focus();
@@ -130,8 +152,10 @@ function selectCell(cell) {
 /** Paint the grid: digits, candidates, hint highlights and rule conflicts. */
 function renderBoard() {
   const conflictCells = new Set();
-  for (const conflict of findConflicts(state.board)) for (const cell of conflict.cells) conflictCells.add(cell);
-  const candidates = dom.showCandidates.checked ? state.cands : null;
+  const board = state.preview?.board ?? state.board;
+  for (const conflict of findConflicts(board)) for (const cell of conflict.cells) conflictCells.add(cell);
+  if (!state.preview) for (const { cell } of state.mistakes) conflictCells.add(cell);
+  const candidates = dom.showCandidates.checked ? state.preview?.cands ?? state.cands : null;
   const highlight = state.highlight;
   const focus = new Set(highlight?.focus ?? []);
   const support = new Set(highlight?.support ?? []);
@@ -146,7 +170,8 @@ function renderBoard() {
 
   for (let cell = 0; cell < CELL_COUNT; cell += 1) {
     const button = cellButtons[cell];
-    const digit = state.board[cell];
+    const digit = board[cell];
+    const placedDigit = placedDigits.get(cell);
     const classes = ["cell"];
     if (digit !== 0) classes.push(state.givens[cell] ? "is-given" : "is-derived");
     if (cell === state.selected) classes.push("is-selected");
@@ -165,16 +190,17 @@ function renderBoard() {
       button.textContent = String(digit);
     } else if (candidates) {
       const cut = cutDigits.get(cell);
-      const placed = placedDigits.get(cell);
       const marks = digitsOf(candidates[cell])
         .map((value) => {
-          const mark = value === placed ? " class='is-move'" : cut?.has(value) ? " class='is-cut'" : "";
-          return `<span${mark}>${value}</span>`;
+          // Each digit keeps its own place in the cell, the way players write notes.
+          const mark = value === placedDigit ? " class='is-move'" : cut?.has(value) ? " class='is-cut'" : "";
+          return `<span data-digit="${value}"${mark}>${value}</span>`;
         })
         .join("");
       button.innerHTML = `<span class="candidates">${marks}</span>`;
     } else {
-      button.textContent = "";
+      // Pencil the digit of the move in, so the grid shows what the words say.
+      button.innerHTML = placedDigit ? `<span class="ghost-digit">${placedDigit}</span>` : "";
     }
   }
 }
@@ -191,37 +217,95 @@ function refreshCandidates() {
   const reduced = reduceCandidates(state.board, undefined, state.lang);
   state.cands = reduced.cands;
   state.narrowing = reduced.steps;
+  state.mistakes = findMistakes(state.board, state.givens);
 }
 
-/** Change one cell and refresh everything that depends on the grid. */
-function setDigit(cell, digit) {
-  state.board[cell] = digit;
-  state.givens[cell] = 0;
-  state.uncertain.delete(cell);
+/** Repaint everything that depends on the grid. */
+function refreshGrid() {
   state.highlight = null;
+  state.preview = null;
+  state.hintLevel = FIRST_LEVEL;
   refreshCandidates();
   syncUrl();
   renderBoard();
   renderCellNotes();
   renderCoach();
+  renderControls();
 }
 
-function loadPuzzleText(text, { asGivens = true, uncertain = [] } = {}) {
-  state.board = parseBoard(text);
-  state.givens = new Uint8Array(CELL_COUNT);
-  if (asGivens) for (let cell = 0; cell < CELL_COUNT; cell += 1) state.givens[cell] = state.board[cell] !== 0 ? 1 : 0;
-  state.uncertain = new Set(uncertain);
-  state.highlight = null;
-  refreshCandidates();
-  syncUrl();
-  renderBoard();
-  renderCellNotes();
-  renderCoach();
+/** The buttons and panels that depend on what there is to act on. */
+function renderControls() {
+  dom.undoButton.disabled = !canUndo(state.history);
+  dom.redoButton.disabled = !canRedo(state.history);
+  dom.candidatesNote.hidden = !dom.showCandidates.checked;
+  // With a puzzle on the page, the load panel steps back to make room for it.
+  document.body.classList.toggle("has-puzzle", state.board.some((digit) => digit !== 0));
+}
+
+/**
+ * Put a grid on the page. Snapshots are never changed in place: every edit
+ * builds new arrays, which is what makes the history safe.
+ */
+function showSnapshot(snapshot) {
+  state.board = snapshot.board;
+  state.givens = snapshot.givens;
+  state.uncertain = snapshot.uncertain;
+  refreshGrid();
+}
+
+/** Make a change that the player can undo. */
+function commit(snapshot) {
+  state.history = record(state.history, snapshot);
+  showSnapshot(snapshot);
+}
+
+/** Step through the history with `undo` or `redo`. */
+function travel(step) {
+  const next = step(state.history);
+  if (next === state.history) return;
+  state.history = next;
+  showSnapshot(next.present);
+}
+
+/** Write several digits at once, as one step of the history. */
+function setDigits(entries) {
+  const changes = entries.filter(({ cell, digit }) => state.board[cell] !== digit);
+  // The same digit again changes nothing, except that it confirms a doubtful cell.
+  if (changes.length === 0 && !entries.some(({ cell }) => state.uncertain.has(cell))) return;
+  const board = Int8Array.from(state.board);
+  const givens = Uint8Array.from(state.givens);
+  const uncertain = new Set(state.uncertain);
+  for (const { cell } of entries) uncertain.delete(cell);
+  for (const { cell, digit } of changes) {
+    board[cell] = digit;
+    givens[cell] = 0;
+  }
+  commit({ board, givens, uncertain });
+}
+
+const setDigit = (cell, digit) => setDigits([{ cell, digit }]);
+
+/** A snapshot whose digits are all starting digits. */
+function snapshotFromText(text, uncertain = []) {
+  const board = parseBoard(text);
+  return { board, givens: Uint8Array.from(board, (digit) => (digit !== 0 ? 1 : 0)), uncertain: new Set(uncertain) };
+}
+
+function loadPuzzleText(text, { uncertain = [] } = {}) {
+  commit(snapshotFromText(text, uncertain));
 }
 
 // --- keyboard -------------------------------------------------------------
 
 function handleKeydown(event) {
+  if ((event.ctrlKey || event.metaKey) && !event.altKey) {
+    const key = event.key.toLowerCase();
+    if (key === "z") travel(event.shiftKey ? redo : undo);
+    else if (key === "y") travel(redo);
+    else return;
+    event.preventDefault();
+    return;
+  }
   const active = document.activeElement;
   if (!active?.dataset?.cell) return;
   const cell = Number(active.dataset.cell);
@@ -306,6 +390,10 @@ async function handleImage(blob) {
     }
     const kind = result.uncertainCells.length > 0 || result.repairs.length > 0 ? "warn" : "good";
     setStatus(dom.readStatus, parts.join(" "), kind);
+    // Go to the grid, but never past a warning about what was read.
+    const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const target = kind === "warn" ? dom.readStatus : dom.workspace;
+    target.scrollIntoView({ behavior: still ? "auto" : "smooth", block: "start" });
   } catch (error) {
     setStatus(dom.readStatus, say("read.failed", { message: error.message }), "error");
   }
@@ -427,6 +515,7 @@ function wireNarrowing(container, detailId) {
         placements: [],
         eliminations: step.move.eliminations,
       };
+      state.preview = null;
       renderBoard();
     });
   }
@@ -463,33 +552,125 @@ function renderCellNotes() {
       ? `<span class="notes-left">${escapeHtml(say("ui.cellNotes.left", { list: list(notes.left) }))}</span>`
       : `<span class="notes-left is-empty">${escapeHtml(say("ui.cellNotes.none"))}</span>`;
 
-  let ruledOut = `<p class="panel-note">${escapeHtml(say("ui.cellNotes.kept"))}</p>`;
-  if (notes.ruledOut.length > 0) {
-    const rows = notes.ruledOut
-      .map(
-        (entry) => `
-        <button class="step" type="button" data-narrow="${entry.step}">
-          <span class="step-index is-digit">${entry.digit}</span>
-          <span class="step-technique">${escapeHtml(entry.name)}</span>
-        </button>`
-      )
-      .join("");
-    ruledOut = `
-      <p class="panel-note">${escapeHtml(say("ui.cellNotes.ruledOut"))}</p>
-      <div class="step-list">${rows}</div>`;
+  const plain = `<p class="panel-note">${escapeHtml(say("ui.cellNotes.plain", { list: list(notes.plain) }))}</p>`;
+  const head = `<strong>${escapeHtml(say("ui.cellNotes", { cell: name }))}</strong> ${left}`;
+  if (notes.ruledOut.length === 0) {
+    dom.cellNotes.innerHTML = `
+      <p class="notes-head">${head}</p>
+      ${plain}
+      <p class="panel-note">${escapeHtml(say("ui.cellNotes.kept"))}</p>`;
+    return;
   }
 
+  const rows = notes.ruledOut
+    .map(
+      (entry) => `
+      <button class="step" type="button" data-narrow="${entry.step}">
+        <span class="step-index is-digit">${entry.digit}</span>
+        <span class="step-technique">${escapeHtml(entry.name)}</span>
+      </button>`
+    )
+    .join("");
+  // The heading alone says that the coach removed digits, so a short list never
+  // looks like a misreading. The reasons open under it, and stay open.
+  const open = dom.cellNotes.querySelector("details")?.open ? " open" : "";
+  const gone = say("ui.cellNotes.more", { list: list(notes.ruledOut.map((entry) => entry.digit)) });
   dom.cellNotes.innerHTML = `
-    <p class="notes-head"><strong>${escapeHtml(say("ui.cellNotes", { cell: name }))}</strong> ${left}</p>
-    <p class="panel-note">${escapeHtml(say("ui.cellNotes.plain", { list: list(notes.plain) }))}</p>
-    ${ruledOut}
-    <div id="cell-note-detail"></div>`;
+    <details${open}>
+      <summary class="notes-head">${head} <span class="notes-gone">${escapeHtml(gone)}</span></summary>
+      ${plain}
+      <p class="panel-note">${escapeHtml(say("ui.cellNotes.ruledOut"))}</p>
+      <div class="step-list">${rows}</div>
+      <div id="cell-note-detail"></div>
+    </details>`;
   wireNarrowing(dom.cellNotes, "cell-note-detail");
 }
 
 function renderCoach() {
+  state.preview = null;
   if (state.mode === "solution") renderSolution();
   else renderHint();
+}
+
+/**
+ * The notice for a grid that cannot be finished. When the starting digits prove
+ * which added digits are wrong, it names them and offers to take them out. It
+ * never says which digit belongs there: that is the player's to find.
+ */
+function renderProblem(message) {
+  const { mistakes } = state;
+  const notice = (text) => `<div class="notice is-error">${escapeHtml(text)}</div>`;
+  if (mistakes.length === 0) {
+    dom.coachOutput.innerHTML = notice(message);
+  } else {
+    const one = mistakes.length === 1;
+    const cells = joinList(state.lang, mistakes.map(({ cell }) => cellName(cell)));
+    dom.coachOutput.innerHTML = `
+      ${notice(say(one ? "coach.mistake" : "coach.mistakes", { cells }))}
+      <p class="row"><button class="primary-button" id="remove-mistakes" type="button">${escapeHtml(
+        say(one ? "ui.mistake.remove" : "ui.mistakes.remove")
+      )}</button></p>`;
+    document.getElementById("remove-mistakes").addEventListener("click", () => {
+      setDigits(mistakes.map(({ cell }) => ({ cell, digit: 0 })));
+    });
+  }
+  renderBoard();
+}
+
+/** The switch between hint by hint and the whole move at once. */
+function gradualToggle() {
+  return `
+    <label class="toggle">
+      <input id="gradual" type="checkbox"${state.gradual ? " checked" : ""} />
+      <span>${escapeHtml(say("ui.hint.gradual"))}</span>
+    </label>`;
+}
+
+function wireGradualToggle() {
+  document.getElementById("gradual").addEventListener("change", (event) => {
+    state.gradual = event.target.checked;
+    state.hintLevel = FIRST_LEVEL;
+    renderCoach();
+    document.getElementById("gradual")?.focus();
+  });
+}
+
+/** Keep the keyboard on the main button after a press replaced the old one. */
+function focusCoachButton() {
+  dom.coachOutput.querySelector(".primary-button")?.focus({ preventScroll: true });
+}
+
+/** A hint that stops short of the move: where to look, then the technique. */
+function renderPartialHint(explanation, warning) {
+  const hint = hintAtLevel(explanation, state.hintLevel, state.lang);
+  state.highlight = hint.highlight;
+  const count = say("ui.hint.title", { n: HINT_LEVELS.indexOf(hint.level) + 1, total: HINT_LEVELS.length });
+  const next = nextLevel(hint.level);
+  const button = (level, kind, label) =>
+    `<button class="${kind}" data-level="${level}" type="button">${escapeHtml(say(label))}</button>`;
+  dom.coachOutput.innerHTML = `
+    ${warning}
+    <article class="move-card">
+      <p class="reason-heading">${escapeHtml(count)}</p>
+      <p class="move-title">${escapeHtml(hint.text)}</p>
+      ${hint.technique ? techniqueNote(hint.technique) : ""}
+    </article>
+    <p class="row">
+      ${next === LAST_LEVEL ? "" : button(next, "primary-button", "ui.hint.technique")}
+      ${button(LAST_LEVEL, next === LAST_LEVEL ? "primary-button" : "ghost-button", "ui.hint.move")}
+    </p>
+    ${gradualToggle()}
+    ${narrowingSection()}`;
+  for (const element of dom.coachOutput.querySelectorAll("[data-level]")) {
+    element.addEventListener("click", () => {
+      state.hintLevel = element.dataset.level;
+      renderCoach();
+      focusCoachButton();
+    });
+  }
+  wireGradualToggle();
+  wireNarrowing(dom.coachOutput, "narrow-detail");
+  renderBoard();
 }
 
 function renderHint() {
@@ -497,8 +678,7 @@ function renderHint() {
   state.highlight = null;
 
   if (hint.status === "conflict" || hint.status === "unsolvable") {
-    dom.coachOutput.innerHTML = `<div class="notice is-error">${escapeHtml(hint.message)}</div>`;
-    renderBoard();
+    renderProblem(hint.message);
     return;
   }
   if (hint.status === "solved") {
@@ -526,14 +706,14 @@ function renderHint() {
   }
 
   const explanation = hint.explanation;
+  const warning = hint.status === "multiple" ? `<div class="notice is-warn">${escapeHtml(hint.message)}</div>` : "";
+  if (state.gradual && state.hintLevel !== LAST_LEVEL) {
+    renderPartialHint(explanation, warning);
+    return;
+  }
+
   const move = explanation.move;
-  state.highlight = {
-    focus: explanation.highlight.focus,
-    support: explanation.highlight.support,
-    houses: explanation.highlight.houses,
-    placements: move.placements,
-    eliminations: move.eliminations,
-  };
+  state.highlight = hintAtLevel(explanation, LAST_LEVEL, state.lang).highlight;
 
   const unlocks = hint.unlocks
     ? `<div class="unlocks"><strong>${escapeHtml(say("ui.unlocks"))}</strong> ${escapeHtml(
@@ -541,7 +721,6 @@ function renderHint() {
       )}</div>`
     : "";
 
-  const warning = hint.status === "multiple" ? `<div class="notice is-warn">${escapeHtml(hint.message)}</div>` : "";
   const buttonLabel = say(move.placements.length > 0 ? "ui.apply.place" : "ui.apply.eliminate");
 
   dom.coachOutput.innerHTML = `
@@ -551,9 +730,14 @@ function renderHint() {
       <button class="primary-button" id="apply-move" type="button">${escapeHtml(buttonLabel)}</button>
       <span class="share-status">${escapeHtml(hint.status === "multiple" ? "" : hint.message)}</span>
     </p>
+    ${gradualToggle()}
     ${narrowingSection()}`;
 
-  document.getElementById("apply-move").addEventListener("click", () => applyHintMove(move));
+  document.getElementById("apply-move").addEventListener("click", () => {
+    applyHintMove(move);
+    focusCoachButton();
+  });
+  wireGradualToggle();
   wireNarrowing(dom.coachOutput, "narrow-detail");
   renderBoard();
 }
@@ -573,8 +757,10 @@ function applyHintMove(move) {
   }
   state.cands = applyMoveToState({ board: state.board, cands: state.cands }, move).cands;
   state.highlight = null;
+  state.hintLevel = FIRST_LEVEL;
   // Turn the candidates on, or the player sees nothing happen.
   dom.showCandidates.checked = true;
+  renderControls();
   renderBoard();
   renderCellNotes();
   renderCoach();
@@ -585,8 +771,7 @@ function renderSolution() {
   state.highlight = null;
 
   if (!path.solved) {
-    dom.coachOutput.innerHTML = `<div class="notice is-error">${escapeHtml(path.message)}</div>`;
-    renderBoard();
+    renderProblem(path.message);
     return;
   }
 
@@ -619,7 +804,7 @@ function renderSolution() {
         )}</dd></div>
       </dl>
       <p class="reason-heading">${escapeHtml(say("ui.techniquesUsed"))}</p>
-      <p>${escapeHtml(techniquesUsed.join(", ") || "None")}</p>
+      <p>${escapeHtml(techniquesUsed.join(", ") || say("ui.noneNeeded"))}</p>
       ${path.usedSearch ? `<div class="notice is-warn" style="margin-top:1rem">${escapeHtml(path.message)}</div>` : ""}
       <p class="reason-heading">${escapeHtml(say("ui.everyStep"))}</p>
       <div class="step-list">${steps}</div>
@@ -633,7 +818,8 @@ function renderSolution() {
     button.addEventListener("click", () => showStep(path, Number(button.dataset.step)));
   }
   document.getElementById("fill-solution").addEventListener("click", () => {
-    loadPuzzleText(formatBoard(path.finalBoard), { asGivens: false });
+    // Only the empty cells change, so the starting digits stay starting digits.
+    setDigits(Array.from(path.finalBoard, (digit, cell) => ({ cell, digit })));
   });
   renderBoard();
 }
@@ -655,6 +841,7 @@ function showStep(path, index) {
     placements: step.move.placements,
     eliminations: step.move.eliminations,
   };
+  state.preview = { board: step.board, cands: step.cands };
   renderBoard();
 }
 
@@ -692,8 +879,9 @@ function setLanguage(lang) {
   for (const element of document.querySelectorAll("[data-i18n]")) {
     element.textContent = say(element.dataset.i18n);
   }
-  dom.board.setAttribute("aria-label", say("ui.boardLabel"));
-  dom.languageSelect.setAttribute("aria-label", say("ui.language"));
+  for (const element of document.querySelectorAll("[data-i18n-label]")) {
+    element.setAttribute("aria-label", say(element.dataset.i18nLabel));
+  }
   renderGlossary();
   refreshCandidates();
   renderDeployLine(dom.deployLine, readStamp(document), lang, say, escapeHtml, PROJECT_PATH);
@@ -760,11 +948,16 @@ function wire() {
     setStatus(dom.readStatus, say("ui.exampleLoaded"), "good");
   });
   dom.clearButton.addEventListener("click", () => {
-    loadPuzzleText(".".repeat(81));
+    loadPuzzleText(EMPTY_PUZZLE);
     setStatus(dom.readStatus, say("ui.cleared"));
   });
 
-  dom.showCandidates.addEventListener("change", renderBoard);
+  dom.undoButton.addEventListener("click", () => travel(undo));
+  dom.redoButton.addEventListener("click", () => travel(redo));
+  dom.showCandidates.addEventListener("change", () => {
+    renderControls();
+    renderBoard();
+  });
   dom.languageSelect.addEventListener("change", () => setLanguage(dom.languageSelect.value));
   dom.modeHint.addEventListener("click", () => setMode("hint"));
   dom.modeSolution.addEventListener("click", () => setMode("solution"));
@@ -793,13 +986,16 @@ function start() {
 
   const fromUrl = parseUrlState(location.search);
   state.mode = fromUrl.mode;
+  // The grid from the link is where the history starts, so it is loaded without
+  // a step to undo.
+  const first = snapshotFromText(fromUrl.puzzle ?? EMPTY_PUZZLE);
+  state.history = createHistory(first);
+  Object.assign(state, first);
   // A link that names a language wins; otherwise follow the browser.
   setLanguage(pickLanguage(fromUrl.lang, navigator.languages ?? [navigator.language]));
   setMode(fromUrl.mode);
-  if (fromUrl.puzzle) {
-    loadPuzzleText(fromUrl.puzzle);
-    setStatus(dom.readStatus, say("ui.fromLink"), "good");
-  }
+  renderControls();
+  if (fromUrl.puzzle) setStatus(dom.readStatus, say("ui.fromLink"), "good");
 
   // The footer line is read straight out of this page's own <head>, so it
   // needs no network and cannot describe a version other than this one.

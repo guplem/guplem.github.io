@@ -56,7 +56,7 @@
     <div class="language-row">
       <label class="language-picker">
         <span class="visually-hidden" data-i18n="ui.language">Language</span>
-        <select id="language-select" aria-label="Language"></select>
+        <select id="language-select" data-i18n-label="ui.language" aria-label="Language"></select>
       </label>
     </div>
     <h1 data-i18n="ui.title">Sudoku Screenshot Coach</h1>
@@ -107,45 +107,57 @@
       </details>
     </section>
 
+    <!-- Steps 2 and 3 stay together: the coaching points at cells of the grid,
+         so the two must be on screen at once. -->
+    <div id="workspace" class="workspace">
+    <!-- One sticky column on a wide screen. On a phone the wrapper dissolves, so
+         that the coaching can sit between the grid and the notes. -->
+    <div class="grid-column">
     <!-- Step 2: check and fix the grid -->
-    <section class="panel" aria-labelledby="grid-heading">
+    <section class="panel grid-panel" aria-labelledby="grid-heading">
       <h2 id="grid-heading" class="panel-title" data-i18n="ui.step2">2. Check the grid</h2>
       <p class="panel-note" data-i18n="ui.step2.note">
-        Select a cell and type a digit to fix anything the reader got wrong. Press Backspace to empty
-        a cell. Cells the reader was unsure about are marked.
+        Select a cell and type a digit to correct it. A dot marks each cell the reader was unsure about.
       </p>
 
       <div class="board-wrap">
-        <div id="board" class="board" role="grid" aria-label="Sudoku grid"></div>
+        <div id="board" class="board" role="grid" data-i18n-label="ui.boardLabel" aria-label="Sudoku grid"></div>
       </div>
 
-      <div id="digit-pad" class="digit-pad" role="group" aria-label="Digits"></div>
+      <div id="digit-pad" class="digit-pad" role="group" data-i18n-label="ui.digits" aria-label="Digits"></div>
 
-      <p class="row">
+      <p class="row grid-actions">
+        <button id="undo-button" class="ghost-button" type="button" disabled data-i18n="ui.undo">Undo</button>
+        <button id="redo-button" class="ghost-button" type="button" disabled data-i18n="ui.redo">Redo</button>
+        <button id="copy-link" class="ghost-button" type="button" data-i18n="ui.copyLink">Copy link</button>
+        <span id="share-status" class="share-status" aria-live="polite"></span>
+      </p>
+    </section>
+
+    <section class="panel notes-panel" aria-labelledby="notes-heading">
+      <h2 id="notes-heading" class="panel-title" data-i18n="ui.notes">Notes</h2>
+      <p class="notes-toggle">
         <label class="toggle">
           <input id="show-candidates" type="checkbox" />
           <span data-i18n="ui.showCandidates">Show the notes the coach works out for each empty cell</span>
         </label>
       </p>
-      <p class="panel-note" data-i18n="ui.showCandidates.note">
+      <p id="candidates-note" class="panel-note" data-i18n="ui.showCandidates.note" hidden>
         The tool never reads the pencil marks in your picture. It works these notes out from the
         grid, and it applies every elimination it can prove, so its list is often shorter than the
         one your sudoku app shows.
       </p>
 
       <div id="cell-notes" class="cell-notes" aria-live="polite"></div>
-
-      <p class="row">
-        <button id="copy-link" class="ghost-button" type="button" data-i18n="ui.copyLink">Copy a link to this grid</button>
-        <span id="share-status" class="share-status" aria-live="polite"></span>
-      </p>
     </section>
 
+    </div>
+
     <!-- Step 3: the coaching -->
-    <section class="panel" aria-labelledby="coach-heading">
+    <section class="panel coach-panel" aria-labelledby="coach-heading">
       <h2 id="coach-heading" class="panel-title" data-i18n="ui.step3">3. Get the move</h2>
 
-      <div class="mode-switch" role="tablist" aria-label="What to show">
+      <div class="mode-switch" role="tablist" data-i18n-label="ui.modes" aria-label="What to show">
         <button id="mode-hint" class="mode-button is-active" type="button" role="tab" aria-selected="true"
                 data-i18n="ui.mode.hint">Next best move</button>
         <button id="mode-solution" class="mode-button" type="button" role="tab" aria-selected="false"
@@ -154,6 +166,7 @@
 
       <div id="coach-output" class="coach-output" aria-live="polite"></div>
     </section>
+    </div>
 
     <section class="panel" aria-labelledby="glossary-heading">
       <h2 id="glossary-heading" class="panel-title" data-i18n="ui.glossary">The techniques it knows</h2>
