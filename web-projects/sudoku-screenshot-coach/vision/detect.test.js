@@ -262,6 +262,30 @@ describe("findGrid", () => {
     expect(width).toBeGreaterThan(shot.size * 0.9);
   });
 
+  // Many apps draw the rules inside a box barely apart from the page. Such a
+  // rule is lost at the normal threshold, so the search needs a gentler one.
+  for (const [name, darkMode, thinInk] of [["dark", true, 46], ["light", false, 226]]) {
+    test(`finds a ${name} grid whose thin rules are very faint`, () => {
+      const shot = renderSudokuScreenshot({ puzzle: PUZZLE, darkMode, thinInk, lineWidth: 1, clutter: true });
+      const found = findGrid(toGray(shot.rgba, shot.width, shot.height), shot.width, shot.height);
+      expect(found).not.toBeNull();
+      expect(found.inverted).toBe(darkMode);
+      expect(cornerError(found.quad[0], shot.origin.x, shot.origin.y)).toBeLessThan(6);
+      expect(cornerError(found.quad[2], shot.origin.x + shot.size, shot.origin.y + shot.size)).toBeLessThan(6);
+    });
+  }
+
+  test("the gentle search does not see a grid in noise", () => {
+    const width = 500;
+    const height = 700;
+    let seed = 7;
+    const gray = Uint8ClampedArray.from({ length: width * height }, () => {
+      seed = (seed * 1103515245 + 12345) % 2147483648;
+      return 200 + (seed / 2147483648) * 30;
+    });
+    expect(findGrid(gray, width, height)).toBeNull();
+  });
+
   test("returns null when the image holds no grid", () => {
     const width = 400;
     const height = 300;

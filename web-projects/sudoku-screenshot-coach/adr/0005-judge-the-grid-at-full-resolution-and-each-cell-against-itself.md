@@ -59,6 +59,13 @@ For the grid:
   can imitate a grid once it is blown up; the real puzzle is the biggest thing
   that looks like one.
 
+- When no candidate passes, the search runs once more and judges the rules
+  through a narrow window (8 pixels) with a small tolerance (3 percent). Many
+  apps draw the rules inside a box very faint. In the normal window, a bright
+  digit or a thick border nearby outweighs such a rule. Measured on a dark grid
+  whose thin rules sit 24 levels from the page, the score goes from 0.35 to 0.90.
+  The second search is only a fallback, because it also picks up more noise.
+
 For the cells: `cellInkMask` splits each cell by Otsu's method, the brightness
 cut that best separates that cell's own pixels into two groups. A cell is a small
 patch with at most two populations, so this is well suited to it. When the two

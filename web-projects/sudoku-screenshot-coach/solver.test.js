@@ -1,6 +1,6 @@
 import { describe, test, expect } from "bun:test";
 import { cellAt, emptyBoard, formatBoard, isConsistent, parseBoard } from "./board.js";
-import { analyseBoard, countSolutions, solve } from "./solver.js";
+import { analyseBoard, countSolutions, findMistakes, solve } from "./solver.js";
 
 const EASY =
   "530070000" + "600195000" + "098000060" + "800060003" + "400803001" + "700020006" + "060000280" + "000419005" + "000080079";
@@ -117,5 +117,38 @@ describe("analyseBoard", () => {
   test("reports a finished grid as complete", () => {
     const result = analyseBoard(parseBoard(EASY_SOLVED));
     expect(result.status).toBe("solved");
+  });
+});
+
+describe("findMistakes", () => {
+  const start = parseBoard("53..7....6..195....98....6.8...6...34..8.3..17...2...6.6....28....419..5....8..79");
+  const givens = Uint8Array.from(start, (digit) => (digit !== 0 ? 1 : 0));
+  const withDigit = (cell, digit) => {
+    const board = Int8Array.from(start);
+    board[cell] = digit;
+    return board;
+  };
+
+  test("names the digit the player got wrong", () => {
+    // r1c3 is a 4. A 1 breaks no rule yet, so nothing on the grid shows it.
+    expect(findMistakes(withDigit(2, 1), givens)).toEqual([{ cell: 2, placed: 1, expected: 4 }]);
+  });
+
+  test("finds a digit that breaks a rule too", () => {
+    expect(findMistakes(withDigit(2, 5), givens)).toEqual([{ cell: 2, placed: 5, expected: 4 }]);
+  });
+
+  test("leaves right digits alone", () => {
+    expect(findMistakes(withDigit(2, 4), givens)).toEqual([]);
+  });
+
+  test("accuses nobody when the starting digits do not settle the answer", () => {
+    expect(findMistakes(withDigit(2, 1), new Uint8Array(81))).toEqual([]);
+  });
+
+  test("accuses nobody when the starting digits themselves are impossible", () => {
+    const board = withDigit(2, 5);
+    const all = Uint8Array.from(board, (digit) => (digit !== 0 ? 1 : 0));
+    expect(findMistakes(board, all)).toEqual([]);
   });
 });

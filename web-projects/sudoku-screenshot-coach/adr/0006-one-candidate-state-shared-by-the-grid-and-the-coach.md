@@ -64,9 +64,10 @@ are taught as the reason it looks that way.**
   so the full `eliminations` list would credit the wrong technique.
 - **The selected cell explains itself.** `explainCellCandidates` takes one cell
   apart into what the rules alone allow, what survives, and the narrowing step
-  that removed each of the rest. The page draws that under the grid, so the
-  answer to "why is my other note gone?" sits next to the cell that raised the
-  question. Each row opens the same move card the narrowing list does.
+  that removed each of the rest. The page draws that in the notes
+  panel, under the grid on a wide screen and after the coaching on a phone (ADR
+  0008). Its heading always names the digits that the coach ruled out, and the
+  reasons open under it. Each row opens the same move card the narrowing list does.
 - **The page says the notes are computed, never read.** The reader discards
   pencil marks, so a shorter list is never a misreading. The wording next to the
   candidates toggle says so plainly.
