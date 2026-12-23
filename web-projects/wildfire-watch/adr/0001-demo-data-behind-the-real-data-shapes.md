@@ -2,7 +2,7 @@
 
 ## Context
 
-The design was drawn for five sources: Deepfire hotspots, the MTG (Meteosat Third Generation) satellite scans, Google WeatherNext, the ELMFIRE spread model and the Catalan GIS layers. None of the live ones has a free endpoint that a static page can call. The first version of the page shipped on invented data only. The page now has a live mode (ADR 0002 and ADR 0003), but the full design, with its 10-minute MTG cross-check and its ELMFIRE runs, can still be shown only on invented data.
+The design was drawn for five sources: Deepfire hotspots, the MTG (Meteosat Third Generation) satellite scans, Google WeatherNext, the ELMFIRE spread model and the Catalan GIS layers. When the page was made, no live one had a known free endpoint that a static page can call. The first version of the page shipped on invented data only. The page now has a live mode (ADR 0002 and ADR 0003), and it now reads the real MTG scans too. Deepfire, WeatherNext and the ELMFIRE runs can still be shown only on invented data.
 
 ## Decision
 

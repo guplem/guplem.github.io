@@ -249,6 +249,7 @@ export function nextHint(board, lang = DEFAULT_LANGUAGE, cands = null) {
  * Walk the puzzle from its current state to the end, one technique at a time.
  * @returns {{status: string, solved: boolean, usedSearch: boolean, steps: Array,
  *   finalBoard: Int8Array|null, hardestTechnique: object|null, difficulty: object}}
+ *   Every step carries `board` and `cands`, the grid as it stood before its move.
  *   `usedSearch` is true when the techniques ran out and the rest of the grid
  *   came from the solver instead.
  */
@@ -276,7 +277,17 @@ export function solvePath(board, lang = DEFAULT_LANGUAGE, maxSteps = 400) {
     const move = findEasiestMove(state);
     if (!move) break;
     const explanation = explainMove(move, state, lang);
-    steps.push({ index: steps.length + 1, move, explanation, summary: moveSummary(move, lang), remaining: emptyCount(state.board) });
+    // `applyMoveToState` never changes its input, so the step can keep the grid
+    // it was found in, and the page can show that grid.
+    steps.push({
+      index: steps.length + 1,
+      move,
+      explanation,
+      summary: moveSummary(move, lang),
+      remaining: emptyCount(state.board),
+      board: state.board,
+      cands: state.cands,
+    });
     if (move.rank > hardestRank) {
       hardestRank = move.rank;
       hardestTechnique = techniqueInfo(move.technique, lang);

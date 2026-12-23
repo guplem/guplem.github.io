@@ -589,6 +589,22 @@ export const MESSAGES = {
     en: "One cell left. Easiest move available: {technique}.",
     es: "Queda una celda. El movimiento más fácil disponible es: {technique}.",
   },
+  "coach.mistake": {
+    en: "The digit in {cells} cannot be right. The starting digits allow only one solution, and it holds another digit there.",
+    es: "La cifra de {cells} no puede ser correcta. Las cifras iniciales solo permiten una solución, y ahí lleva otra cifra.",
+  },
+  "coach.mistakes": {
+    en: "The digits in {cells} cannot be right. The starting digits allow only one solution, and it holds other digits there.",
+    es: "Las cifras de {cells} no pueden ser correctas. Las cifras iniciales solo permiten una solución, y ahí lleva otras cifras.",
+  },
+  "hint.where.place": {
+    en: "Look at {house}. One of its empty cells can be filled now.",
+    es: "Mira {house}. Una de sus celdas vacías ya se puede rellenar.",
+  },
+  "hint.where.eliminate": {
+    en: "Look at {house}. A candidate can be ruled out there now.",
+    es: "Mira {house}. Ahí ya se puede descartar un candidato.",
+  },
   "coach.stuck": {
     en: "None of the {count} techniques this coach knows applies here. The verified solution puts {digit} in {cell}. Proving that by hand needs a technique beyond this catalogue, such as a chain or a unique-rectangle pattern.",
     es: "Ninguna de las {count} técnicas que conoce este entrenador sirve aquí. La solución verificada pone un {digit} en {cell}. Demostrarlo a mano necesita una técnica fuera de este catálogo, como una cadena o un rectángulo único.",
@@ -696,10 +712,11 @@ export const MESSAGES = {
   },
   "ui.step2": { en: "2. Check the grid", es: "2. Revisa la cuadrícula" },
   "ui.step2.note": {
-    en: "Select a cell and type a digit to fix anything the reader got wrong. Press Backspace to empty a cell. Cells the reader was unsure about are marked.",
-    es: "Selecciona una celda y escribe una cifra para corregir lo que el lector no acertó. Pulsa Retroceso para vaciar una celda. Las celdas dudosas están marcadas.",
+    en: "Select a cell and type a digit to correct it. A dot marks each cell the reader was unsure about.",
+    es: "Selecciona una celda y escribe una cifra para corregirla. Un punto marca cada celda dudosa.",
   },
-  "ui.copyLink": { en: "Copy a link to this grid", es: "Copiar un enlace a esta cuadrícula" },
+  "ui.notes": { en: "Notes", es: "Notas" },
+  "ui.copyLink": { en: "Copy link", es: "Copiar enlace" },
   "ui.showCandidates": {
     en: "Show the notes the coach works out for each empty cell",
     es: "Mostrar las notas que el entrenador deduce para cada celda vacía",
@@ -718,6 +735,7 @@ export const MESSAGES = {
     en: "No digit fits here. A digit somewhere else in the grid must be wrong.",
     es: "Aquí no cabe ninguna cifra. Alguna cifra en otro punto de la cuadrícula tiene que estar mal.",
   },
+  "ui.cellNotes.more": { en: "Ruled out by the coach: {list}.", es: "Descartadas por el entrenador: {list}." },
   "ui.cellNotes.plain": { en: "The rules alone allow {list}.", es: "Solo con las reglas caben {list}." },
   "ui.cellNotes.ruledOut": {
     en: "The coach ruled the rest out. Select one to see the technique that did it:",
@@ -761,6 +779,20 @@ export const MESSAGES = {
   "ui.deployedUnknown": { en: "Published from the main branch. See {history}.", es: "Publicado desde la rama main. Ver {history}." },
   "ui.deployHistory": { en: "what changed", es: "qué cambió" },
   "ui.whyForced": { en: "Why this is forced", es: "Por qué es obligado" },
+  "ui.hint.title": { en: "Hint {n} of {total}", es: "Pista {n} de {total}" },
+  "ui.hint.technique": { en: "Name the technique", es: "Dime la técnica" },
+  "ui.hint.move": { en: "Show the move", es: "Ver el movimiento" },
+  "ui.hint.gradual": {
+    en: "Go hint by hint, and keep the answer for last",
+    es: "Ir pista a pista y dejar la respuesta para el final",
+  },
+  "ui.mistake.remove": { en: "Take it out", es: "Quitarla" },
+  "ui.mistakes.remove": { en: "Take them out", es: "Quitarlas" },
+  "ui.undo": { en: "Undo", es: "Deshacer" },
+  "ui.redo": { en: "Redo", es: "Rehacer" },
+  "ui.erase": { en: "Erase", es: "Borrar" },
+  "ui.digits": { en: "Digits", es: "Cifras" },
+  "ui.modes": { en: "What to show", es: "Qué mostrar" },
   "ui.apply.place": { en: "Place it and show the next move", es: "Colocarlo y ver el siguiente movimiento" },
   "ui.apply.eliminate": { en: "Apply it and show the next move", es: "Aplicarlo y ver el siguiente movimiento" },
   "ui.apply.fallback": { en: "Place {digit} in {cell}", es: "Colocar el {digit} en {cell}" },

@@ -8,7 +8,7 @@
     "Rather than a heavy neural network, the opponent is a custom **Bayesian mixture of variable-order context models**: each forecasts your next-move *distribution* and votes for the **expected-value-optimal** counter, weighted by how well it has predicted you lately. See [ADR 0001](https://github.com/guplem/guplem.github.io/blob/main/web-projects/rps-mind-reader/adr/0001-custom-statistical-predictor-no-ml-library.md) for the algorithm choice."
   ],
   "image": "resources/images/projects/rpsMindReader.webp",
-  "imageAlt": "Rock-paper-scissors round: the player threw Rock and the AI threw Paper, with the AI's note 'I predicted you'd throw Rock (63%)'",
+  "imageAlt": "Headline \"It knows your next move.\" above the AI's prediction, \"You'll throw rock. 63% sure.\", with the player's fist against the AI's open hand",
   "skills": ["Vibe Coded", "AI Integration", "Architecture"],
   "links": [
     {

@@ -1,0 +1,6 @@
+@font-face{font-family:Inter;src:url(/resources/fonts/InterVariable.woff2) format("woff2");font-weight:100 900}
+*{box-sizing:border-box;margin:0}
+html,body{width:1280px;height:800px;overflow:hidden}
+body{position:relative;font-family:Inter,"Noto Color Emoji",sans-serif;-webkit-font-smoothing:antialiased}
+h1{position:absolute;z-index:5;left:0;right:0;top:44px;text-align:center;font-size:104px;line-height:1;font-weight:800;letter-spacing:-5px}
+canvas{position:absolute;inset:0}

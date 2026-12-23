@@ -48,6 +48,29 @@ describe("realFires", () => {
   });
 });
 
+describe("realFires with the MTG scans", () => {
+  const det = (lat, lon, time) => ({ lat, lon, time, source: "SLSTR_S3A", frp: 10, confidence: "high" });
+  const cells = [{ lat: 42.08, lon: 1.87, scans: 9, first: now - 30 * H, last: now - 0.5 * H, confidence: "high", frp: 12 }];
+  const [seen, alone] = realFires([det(42.078, 1.866, now - 26 * H), det(45, 10, now - 2 * H)], now, () => null, cells)
+    .sort((a, b) => a.lat - b.lat);
+
+  test("a fire that MTG saw too is cross-checked, and names MTG", () => {
+    expect(seen.crossChecked).toBe(true);
+    expect(seen.crossText).toBe("Seen by 2 satellites: Sentinel-3A (SLSTR), Meteosat (MTG)");
+  });
+  test("the newest MTG scan moves the last sighting, and keeps the fire active", () => {
+    expect(seen.lastSeen).toBe(now - 0.5 * H);
+    expect(seen.lastSeenBy).toBe("MTG");
+    expect(seen.firstSeen).toBe(now - 30 * H);
+    expect(seen.active).toBe(true);
+  });
+  test("a fire that MTG did not see is unchanged", () => {
+    expect(alone.crossChecked).toBe(false);
+    expect(alone.lastSeen).toBe(now - 2 * H);
+    expect(alone.lastSeenBy).toBe("SLSTR_S3A");
+  });
+});
+
 describe("satelliteText", () => {
   test("names the satellites that saw the fire", () => {
     expect(satelliteText(["VIIRS_SNPP", "VIIRS_NOAA20"])).toBe("Seen by 2 satellites: Suomi NPP (VIIRS), NOAA-20 (VIIRS)");

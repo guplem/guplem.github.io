@@ -1,6 +1,6 @@
 // DOM and Leaflet glue. Every rule the map draws with lives in the pure modules
-// (world.js, cluster.js, fireModel.js, alerts.js, geo.js, weather.js,
-// sources.js, feed.js, freshness.js); this file only fetches and renders.
+// (world.js, cluster.js, mtg.js, fireModel.js, alerts.js, geo.js, weather.js,
+// sources.js, feed.js, freshness.js, view.js); this file only fetches and renders.
 // Leaflet is loaded as a classic script before this module, as the global `L`.
 //
 // Two modes (mode.js): "real" reads live sources, "demo" reads mockData.js.
@@ -8,7 +8,7 @@
 
 import { MTG_ONLY, TOWNS, PROTECTED_AREAS, DEMO_LOCATION, windGrid } from "./mockData.js";
 import {
-  CONFIDENCE_COLORS, WIND_BANDS, DANGER_LEVELS, confidenceColor, frpToPixels, windBand, fireDanger,
+  CONFIDENCE_COLORS, WIND_BANDS, DANGER_LEVELS, confidenceColor, textOn, frpToPixels, windBand, fireDanger,
   spreadEllipse, ellipsePolygon, pastRadiusKm, currentRadiusKm,
 } from "./fireModel.js";
 import { impactAlerts, protectedAreaFact, findTown, formatKm } from "./alerts.js";
@@ -18,7 +18,9 @@ import { readMode, modeSearch, feedUrl } from "./mode.js";
 import { demoFires, realFires, inBounds, MODE_CONFIG } from "./world.js";
 import { readFeed } from "./feed.js";
 import { footprintAt } from "./cluster.js";
-import { sourceByKey } from "./firms.js";
+import { sourceByKey } from "./satellites.js";
+import { mtgOnlySpots } from "./mtg.js";
+import { readView, viewSearch } from "./view.js";
 import { openMeteoUrl, parseOpenMeteo, meanWeather, gridPoints } from "./weather.js";
 import {
   EFFIS, naturaQueryUrl, parseNatura, burntAreasUrl, parseBurntAreas, fwiDate, fwiLegendUrl, geocodingUrl, parseGeocoding,
@@ -30,6 +32,8 @@ import { say } from "./i18n.js";
 const PROJECT = "wildfire-watch";
 const THEME_KEY = projectKey(PROJECT, "theme");
 const H = 3_600_000;
+/** The same width as the phone rules in style.css. */
+const PHONE = matchMedia("(max-width: 767px)");
 const $ = (id) => document.getElementById(id);
 const escapeHtml = (text) =>
   String(text).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
@@ -42,12 +46,17 @@ const PAST_STEPS = MODE_CONFIG[MODE].pastSteps;
 const STALE_FEED_MS = 2 * H;
 /** Real mode draws spread shapes and loads weather for at most this many fires in view. */
 const VIEW_LIMIT = 60;
+/** How often an open page reads the feed again. The job writes it every 30 minutes at most. */
+const REFRESH_MS = 10 * 60_000;
 
 document.body.dataset.mode = MODE;
-for (const link of document.querySelectorAll("[data-mode-link]")) {
-  link.href = `./${modeSearch(location.search, link.dataset.modeLink)}`;
-  if (link.dataset.modeLink === MODE) link.setAttribute("aria-current", "page");
+function linkModes() {
+  for (const link of document.querySelectorAll("[data-mode-link]")) {
+    link.href = `./${modeSearch(location.search, link.dataset.modeLink)}`;
+    if (link.dataset.modeLink === MODE) link.setAttribute("aria-current", "page");
+  }
 }
+linkModes();
 
 // Demo freshness timestamps are fixed relative to page load, so the demo reads the same every visit.
 const LOADED = Date.now();
@@ -57,7 +66,7 @@ const DEMO_UPDATED = {
   weather: LOADED - 6 * 60_000,
   elmfire: LOADED - 40 * 60_000,
 };
-const realAt = { newestPass: null, feedBuilt: null, weather: null };
+const realAt = { newest: {}, feedBuilt: null, weather: null };
 
 // ---- Theme -----------------------------------------------------------------
 
@@ -69,15 +78,18 @@ applyTheme(storedTheme ?? (matchMedia("(prefers-color-scheme: dark)").matches ? 
 $("theme-toggle").addEventListener("click", () => {
   const next = document.documentElement.dataset.theme === "dark" ? "light" : "dark";
   applyTheme(next);
+  restyleFires();
   writeJson(localStorage, THEME_KEY, next);
 });
 
 // ---- Map -------------------------------------------------------------------
 
 // Real mode can hold over a thousand markers, which a canvas draws faster than SVG.
-const map = L.map("map", { preferCanvas: REAL }).setView([41.75, 1.6], REAL ? 7 : 8);
+const startView = readView(location.search) ?? { lat: 41.75, lon: 1.6, zoom: REAL ? 7 : 8 };
+const map = L.map("map", { preferCanvas: REAL }).setView([startView.lat, startView.lon], startView.zoom);
 L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
   maxZoom: 18,
+  className: "base-map",
   attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
 }).addTo(map);
 // Areas sit under the markers, so a hotspot is always clickable on top of its outline.
@@ -103,6 +115,7 @@ layers.fires.addTo(map);
 const selectionLayer = L.layerGroup().addTo(map);
 
 let fires = REAL ? [] : demoFires(LOADED);
+let mtgSpots = [];
 let towns = REAL ? [] : TOWNS;
 let findNearestTown = REAL ? () => null : null;
 let selectedId = null;
@@ -123,12 +136,20 @@ function firesInView() {
 
 // ---- Status ------------------------------------------------------------------
 
-function setStatus(html, kind = "") {
+/** One message per topic, so that a source that works again clears only its own message. */
+const statuses = new Map();
+function setStatus(topic, html, kind = "") {
+  if (html) statuses.set(topic, { html, kind });
+  else statuses.delete(topic);
+  const all = [...statuses.values()];
   const panel = $("status-panel");
-  panel.hidden = !html;
-  panel.className = `panel status ${kind}`;
-  $("status-body").innerHTML = html ?? "";
+  panel.hidden = all.length === 0;
+  panel.className = `panel status ${all.some((s) => s.kind === "error") ? "error" : ""}`;
+  $("status-body").innerHTML = all.map((s) => `<p>${s.html}</p>`).join("");
 }
+
+const weatherProblem = (error) =>
+  error.status === 429 ? "its free request limit is reached; try again later" : escapeHtml(error.message);
 
 // ---- Drawing -----------------------------------------------------------------
 
@@ -137,8 +158,9 @@ function markerStyle(fire) {
   const faded = !fire.active || step !== 0;
   return {
     radius: frpToPixels(fire.frp),
-    color: selected ? "#111" : "#fff",
-    weight: selected ? 3 : 1.2,
+    // The ring must stand out from the map, which the dark theme inverts.
+    color: selected && document.documentElement.dataset.theme !== "dark" ? "#111" : "#fff",
+    weight: selected ? 4 : 1.2,
     fillColor: confidenceColor(fire.confidence),
     fillOpacity: fire.active ? (step === 0 ? 0.85 : 0.35) : 0.25,
     opacity: faded && !selected ? 0.6 : 1,
@@ -176,7 +198,19 @@ function drawCrossCheck() {
       radius: frpToPixels(fire.frp) + 5, color: "#2e9d52", weight: 2.5, fill: false, interactive: false,
     }).addTo(layers.mtg);
   }
-  if (REAL) return;
+  if (REAL) {
+    const now = Date.now();
+    for (const spot of mtgSpots) {
+      const town = findNearestTown(spot, 15);
+      const seen = `${spot.scans} scans, last ${formatAge(now - spot.last)} ago`;
+      L.circleMarker([spot.lat, spot.lon], {
+        radius: frpToPixels(spot.frp), color: "#2e9d52", weight: 2, dashArray: "4 3", fillColor: "#2e9d52", fillOpacity: 0.15,
+      })
+        .bindTooltip(`<strong>${town ? `Near ${escapeHtml(town.item.name)}` : "Heat spot"}</strong><br>Meteosat only: ${seen}<br>Not seen by the other satellites`)
+        .addTo(layers.mtg);
+    }
+    return;
+  }
   for (const d of MTG_ONLY) {
     L.circleMarker([d.lat, d.lon], {
       radius: frpToPixels(d.frp), color: "#2e9d52", weight: 2, dashArray: "4 3", fillColor: "#2e9d52", fillOpacity: 0.15,
@@ -210,9 +244,10 @@ async function drawWind() {
     layers.wind.clearLayers();
     points.forEach((p, i) => windArrow({ ...p, ...weather[i].current }).addTo(layers.wind));
     realAt.weather = Date.now();
+    setStatus("wind", "");
     renderFreshness();
   } catch (error) {
-    setStatus(`Could not load the wind from Open-Meteo (${escapeHtml(error.message)}).`, "error");
+    setStatus("wind", `Could not load the wind from Open-Meteo (${weatherProblem(error)}).`, "error");
   }
 }
 
@@ -358,7 +393,7 @@ for (const button of document.querySelectorAll(".timeline button")) {
 
 async function getJson(url) {
   const res = await fetch(url);
-  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+  if (!res.ok) throw Object.assign(new Error(`HTTP ${res.status}`), { status: res.status });
   return res.json();
 }
 
@@ -371,25 +406,36 @@ async function loadWeather(list) {
     need.forEach((fire, i) => {
       fire.weatherData = weather[i];
       fire.weather = weather[i].current;
+      fire.weatherFailed = false;
     });
     realAt.weather = Date.now();
+    setStatus("weather", "");
     renderFreshness();
   } catch (error) {
-    setStatus(`Could not load the weather from Open-Meteo (${escapeHtml(error.message)}). Danger badges and spread shapes need it.`, "error");
+    // Marked on the fire, so the panel says so and does not ask again in a loop.
+    for (const fire of need) fire.weatherFailed = true;
+    setStatus("weather", `Could not load the weather from Open-Meteo (${weatherProblem(error)}). Danger badges and spread shapes need it.`, "error");
   }
 }
 
 async function loadFeed() {
-  setStatus("Loading the satellite fire data…");
+  const first = realAt.feedBuilt === null;
+  if (first) setStatus("feed", "Loading the satellite fire data…");
   try {
     const res = await fetch(feedUrl(location.search, location.hostname), { cache: "no-cache" });
     if (!res.ok) throw new Error(res.status === 404 ? "the feed has not been published yet" : `HTTP ${res.status}`);
     const feed = readFeed(await res.json());
     towns = feed.places;
     findNearestTown = nearestIndex(towns);
-    fires = realFires(feed.detections, Date.now(), findNearestTown);
+    // A refresh keeps the weather that is already on a fire.
+    const before = new Map(fires.map((f) => [f.id, f]));
+    fires = realFires(feed.detections, Date.now(), findNearestTown, feed.mtgCells).map((fire) => {
+      const { weather, weatherData } = before.get(fire.id) ?? {};
+      return weatherData ? { ...fire, weather, weatherData } : fire;
+    });
+    mtgSpots = mtgOnlySpots(feed.mtgCells, fires);
     realAt.feedBuilt = feed.generatedAt;
-    realAt.newestPass = Math.max(0, ...Object.values(feed.newestBySource)) || null;
+    realAt.newest = feed.newestBySource;
     const problems = [];
     const age = Date.now() - feed.generatedAt;
     if (age > STALE_FEED_MS) {
@@ -397,9 +443,11 @@ async function loadFeed() {
     }
     const failed = feed.sources.filter((s) => !s.ok).map((s) => sourceByKey(s.key)?.satellite ?? s.key);
     if (failed.length) problems.push(`The last copy could not read ${escapeHtml(failed.join(", "))}.`);
-    setStatus(problems.join(" "));
+    setStatus("feed", problems.join(" "));
   } catch (error) {
-    setStatus(`Could not load the satellite fire data (${escapeHtml(error.message)}). Wind and fire danger still work. Try again later, or <a href="./?mode=demo">open the demo</a>.`, "error");
+    setStatus("feed", first
+      ? `Could not load the satellite fire data (${escapeHtml(error.message)}). Wind and fire danger still work. Try again later, or <a href="./?mode=demo">open the demo</a>.`
+      : `Could not refresh the satellite fire data (${escapeHtml(error.message)}). The map shows the copy from ${formatAge(Date.now() - realAt.feedBuilt)} ago.`, "error");
   }
 }
 
@@ -412,7 +460,8 @@ function legendHtml() {
     .map((l) => `<div class="legend-row">${dot(CONFIDENCE_COLORS[l])} ${l[0].toUpperCase() + l.slice(1)} confidence</div>`).join("");
   const cross = REAL
     ? `<p class="legend-title">Satellite cross-check</p>
-       <div class="legend-row">${dot("transparent", "border:2.5px solid #2e9d52")} Seen by 2 or more satellites</div>`
+       <div class="legend-row">${dot("transparent", "border:2.5px solid #2e9d52")} Seen by 2 or more satellites</div>
+       <div class="legend-row">${dot("rgba(46,157,82,.15)", "border:2px dashed #2e9d52")} Meteosat only, in 2 or more scans</div>`
     : `<p class="legend-title">MTG cross-check</p>
        <div class="legend-row">${dot("transparent", "border:2.5px solid #2e9d52")} Confirmed by MTG</div>
        <div class="legend-row">${dot("rgba(46,157,82,.15)", "border:2px dashed #2e9d52")} MTG only, not yet in Deepfire</div>`;
@@ -433,7 +482,7 @@ function legendHtml() {
     : `<div class="legend-row">${dot("rgba(95,174,95,.3)", "border-radius:2px;border:1px dashed #3b7d3b")} Protected area</div>
        <div class="legend-row">${dot("#9ca3af", "border:1px solid #374151")} Town</div>`;
   return `
-    <p class="legend-title">${REAL ? "Fires (NASA FIRMS satellite hotspots)" : "Fires (Deepfire)"}</p>
+    <p class="legend-title">${REAL ? "Fires (NASA FIRMS and Sentinel-3 hotspots)" : "Fires (Deepfire)"}</p>
     ${confidence}
     <div class="legend-row hint">Circle size = fire radiative power (FRP).${REAL ? " Faded = last seen 24 to 48 hours ago." : ""}</div>
     ${cross}
@@ -458,6 +507,13 @@ function alertsFor(list) {
     .sort((a, b) => a.km - b.km);
 }
 
+/** A live fire is named after its town, so the alert says the town once. */
+function alertText({ fire, town, km }) {
+  const where = `${formatKm(km)} from ${escapeHtml(town.name)}`;
+  const residents = `<span class="hint">${people(town.population)}</span>`;
+  return REAL ? `<strong>${where}</strong> ${residents}` : `<strong>${escapeHtml(fire.name)}</strong>: ${where} ${residents}`;
+}
+
 function renderAlerts() {
   const alerts = alertsFor(firesInView());
   $("alerts-panel").hidden = alerts.length === 0;
@@ -466,7 +522,7 @@ function renderAlerts() {
     : "Fires within 10 km of a town.";
   const shown = alerts.slice(0, 12);
   $("alerts-list").innerHTML = shown
-    .map((a) => `<li><button type="button" data-fire="${escapeHtml(a.fire.id)}"><strong>${escapeHtml(a.fire.name)}</strong>: ${formatKm(a.km)} from ${escapeHtml(a.town.name)} (${people(a.town.population)})</button></li>`)
+    .map((a) => `<li><button type="button" data-fire="${escapeHtml(a.fire.id)}">${alertText(a)}</button></li>`)
     .join("") + (alerts.length > shown.length ? `<li class="hint">…and ${alerts.length - shown.length} more in this view.</li>` : "");
 }
 
@@ -478,11 +534,11 @@ function renderTable() {
   $("age-head").textContent = REAL ? "Seen" : "Age";
   $("fires-body").innerHTML = rows.map((f) => `
     <tr data-fire="${escapeHtml(f.id)}" class="${f.id === selectedId ? "selected" : ""}">
-      <td>${escapeHtml(f.name)}</td>
-      <td><span class="swatch" style="background:${confidenceColor(f.confidence)}" title="${f.confidence}"></span></td>
+      <td><button type="button">${escapeHtml(f.name)}</button></td>
+      <td><span class="swatch" style="background:${confidenceColor(f.confidence)}" title="${f.confidence}"></span><span class="visually-hidden">${f.confidence}</span></td>
       <td>${f.frp}</td>
       <td>${formatAge(REAL ? now - f.lastSeen : now - f.firstSeen)}</td>
-      <td>${f.crossChecked ? "✓" : "–"}</td>
+      <td>${f.crossChecked ? "✓" : "–"}<span class="visually-hidden">${f.crossChecked ? "yes" : "no"}</span></td>
     </tr>`).join("");
   $("fires-more").textContent = !rows.length
     ? (REAL && fires.length ? "No fire seen in the past 24 hours in this view. Zoom out to see more." : "")
@@ -494,7 +550,11 @@ async function naturaFor(fire) {
   if (!naturaCache.has(fire.id)) {
     naturaCache.set(fire.id, Promise.all([0, 1].map((layer) => getJson(naturaQueryUrl(fire, 20, layer))))
       .then((answers) => parseNatura(...answers))
-      .catch(() => null));
+      .catch(() => {
+        // Forget the failure, so the next look at this fire asks again.
+        naturaCache.delete(fire.id);
+        return null;
+      }));
   }
   return naturaCache.get(fire.id);
 }
@@ -514,10 +574,10 @@ async function renderDetail() {
   const weatherRows = fire.weather
     ? `<dt>Wind</dt><dd>${Math.round(fire.weather.windKmh)} km/h from ${Math.round(fire.weather.windFrom)}°</dd>
        <dt>Temp / RH</dt><dd>${Math.round(fire.weather.tempC)} °C · ${Math.round(fire.weather.humidity)}%</dd>`
-    : `<dt>Weather</dt><dd>Loading…</dd>`;
+    : `<dt>Weather</dt><dd>${fire.weatherFailed ? "Not available now" : "Loading…"}</dd>`;
   const timeRows = REAL
     ? `<dt>First seen</dt><dd>${formatAge(now - fire.firstSeen)} ago</dd>
-       <dt>Last seen</dt><dd>${formatAge(now - fire.lastSeen)} ago</dd>
+       <dt>Last seen</dt><dd>${formatAge(now - fire.lastSeen)} ago (${escapeHtml(sourceByKey(fire.lastSeenBy)?.satellite ?? fire.lastSeenBy)})</dd>
        <dt>Satellites</dt><dd>${escapeHtml(fire.crossText)}</dd>
        <dt>Hot pixels</dt><dd>${fire.detections.length}</dd>`
     : `<dt>Detected</dt><dd>${formatAge(now - fire.firstSeen)} ago (Deepfire)</dd>
@@ -526,8 +586,8 @@ async function renderDetail() {
   let protectedRow = REAL ? "Loading…" : protectedFactHtml(protectedAreaFact(fire, PROTECTED_AREAS), "");
   const html = (protectedText) => `
     <p><strong>${escapeHtml(fire.name)}</strong></p>
-    <span class="badge" style="background:${confidenceColor(fire.confidence)}">${fire.confidence} confidence</span>
-    ${danger ? `<span class="badge" style="background:${danger.color}" title="${REAL ? "The page's simple index from wind, heat and dryness. Not the official index." : ""}">${danger.label} danger</span>` : ""}
+    <span class="badge" style="background:${confidenceColor(fire.confidence)};color:${textOn(confidenceColor(fire.confidence))}">${fire.confidence} confidence</span>
+    ${danger ? `<span class="badge" style="background:${danger.color};color:${textOn(danger.color)}" title="${REAL ? "The page's simple index from wind, heat and dryness. Not the official index." : ""}">${danger.label} danger</span>` : ""}
     ${REAL ? `<p class="caveat">Satellite hotspot. It can be a wildfire, a farm burn or an industrial heat source.</p>` : ""}
     <dl class="facts">
       <dt>FRP</dt><dd>${fire.frp} MW${REAL ? " (latest pass)" : ""}</dd>
@@ -545,7 +605,7 @@ async function renderDetail() {
   if (!REAL) return;
 
   const id = fire.id;
-  if (!fire.weatherData) {
+  if (!fire.weatherData && !fire.weatherFailed) {
     await loadWeather([fire]);
     if (selectedId === id) return renderDetail();
   }
@@ -553,7 +613,7 @@ async function renderDetail() {
   if (selectedId !== id) return;
   selectionLayer.clearLayers();
   if (areas === null) {
-    protectedRow = "Could not load (EEA Natura 2000)";
+    protectedRow = "Not available now (EEA Natura 2000)";
   } else {
     const rings = areas.flatMap((a) => a.polygons.map((polygon) => ({ name: a.name, polygon })));
     protectedRow = protectedFactHtml(rings.length ? protectedAreaFact(fire, rings) : null, " (Natura 2000)");
@@ -569,7 +629,15 @@ async function renderDetail() {
 function selectFire(id, pan = true) {
   selectedId = id;
   const fire = fires.find((f) => f.id === id);
-  if (pan && fire) map.setView([fire.lat, fire.lon], Math.max(map.getZoom(), 10));
+  if (!fire) return;
+  fire.weatherFailed = false;
+  if (pan) {
+    map.setView([fire.lat, fire.lon], Math.max(map.getZoom(), 10));
+    // On a phone the lists sit below the map, so bring the map back.
+    if (PHONE.matches) $("map").scrollIntoView({ block: "start" });
+    // On a wide screen the lists scroll on their own, and the fire's facts are at their top.
+    else document.querySelector(".sidebar").scrollTop = 0;
+  }
   selectionLayer.clearLayers();
   restyleFires();
   renderTable();
@@ -646,6 +714,40 @@ function renderFreshness() {
   $("freshness").textContent = line.join(" · ");
 }
 
+// ---- The place in the link ---------------------------------------------------
+
+map.on("moveend", () => {
+  const { lat, lng } = map.getCenter().wrap();
+  history.replaceState(null, "", viewSearch(location.search, { lat, lon: lng, zoom: map.getZoom() }) + location.hash);
+  linkModes();
+});
+
+// ---- Refresh (real mode) -----------------------------------------------------
+
+let lastRead = 0;
+async function readAndDraw() {
+  lastRead = Date.now();
+  if (REAL) await loadFeed();
+  // The refresh can drop the selected fire when its first detection leaves the 48 hours.
+  if (selectedId && !fires.some((f) => f.id === selectedId)) {
+    selectedId = null;
+    selectionLayer.clearLayers();
+    $("detail").innerHTML = `<p class="hint">The fire you selected is no longer in the past 48 hours of data, or changed. Select it again.</p>`;
+  }
+  drawFires();
+  drawCrossCheck();
+  renderAlerts();
+  renderTable();
+  renderDetail();
+  renderFreshness();
+  if (step !== 0) drawSpread();
+}
+
+/** Read the feed again when it is due and somebody is looking. */
+function refreshIfDue() {
+  if (!document.hidden && Date.now() - lastRead >= REFRESH_MS) readAndDraw();
+}
+
 // ---- View changes (real mode) ------------------------------------------------
 
 let viewTimer = 0;
@@ -668,13 +770,12 @@ async function start() {
   renderFreshness();
   setInterval(renderFreshness, 30_000);
   renderDeployLine($("deploy-line"), readStamp(document), "en", say, escapeHtml, `web-projects/${PROJECT}`);
-  if (REAL) await loadFeed();
-  drawFires();
-  drawCrossCheck();
-  renderAlerts();
-  renderTable();
-  renderFreshness();
-  if (REAL) map.on("moveend", onViewChange);
+  $("data-year").textContent = new Date().getUTCFullYear();
+  await readAndDraw();
+  if (!REAL) return;
+  map.on("moveend", onViewChange);
+  setInterval(refreshIfDue, 60_000);
+  document.addEventListener("visibilitychange", refreshIfDue);
 }
 
 start();

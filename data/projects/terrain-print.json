@@ -11,7 +11,7 @@
   "skills": ["Vibe Coded", "Architecture", "API Integration", "UI/UX"],
   "image": "resources/images/projects/terrainPrint.webp",
   "imageStretched": true,
-  "imageAlt": "Headline \"Print the Moon, Mars or Earth.\" above a 3D preview of Tenerife as a 16-piece jigsaw puzzle in a round frame, with a blue sea, green land and a white snow cap",
+  "imageAlt": "Headline \"Print real worlds.\" above three 3D-printable models on a dark table: the Moon crater Tycho in grey, the island of Tenerife as a jigsaw puzzle with one piece lifted out, and the Mars volcano Olympus Mons in orange",
   "links": [
     { "url": "web-projects/terrain-print/" },
     { "type": "github", "url": "https://github.com/guplem/guplem.github.io/tree/main/web-projects/terrain-print" }

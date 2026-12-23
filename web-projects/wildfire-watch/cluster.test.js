@@ -28,6 +28,13 @@ describe("clusterDetections", () => {
     expect(fire.firstSeen).toBe(t0 - 10 * H);
     expect(fire.lastSeen).toBe(t0 + 5 * 60_000);
   });
+  test("does not add two satellites together when they pass at almost the same time", () => {
+    const [fire] = clusterDetections([
+      det(42, 1.8, t0 - 10 * 60_000, "MODIS", 40),
+      det(42.003, 1.8, t0, "SLSTR_S3A", 50),
+    ]);
+    expect(fire.frp).toBe(50);
+  });
   test("a fire seen by two satellites is cross-checked", () => {
     const [one] = clusterDetections([det(42, 1.8, t0), det(42.003, 1.8, t0 + H)]);
     expect(one.crossChecked).toBe(false);

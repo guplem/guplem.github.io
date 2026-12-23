@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="color-scheme" content="light dark" />
-  <meta name="description" content="A live wildfire map for Europe: NASA FIRMS satellite hotspots cross-checked between satellites, Open-Meteo wind, the EFFIS fire danger forecast, burnt areas, towns at risk and protected sites. A demo mode shows the full design on invented data." />
+  <meta name="description" content="A live wildfire map for Europe: NASA FIRMS and Sentinel-3 satellite hotspots, cross-checked with Meteosat every 10 minutes, Open-Meteo wind, the EFFIS fire danger forecast, burnt areas, towns at risk and protected sites. A demo mode shows the full design on invented data." />
   <title>Wildfire Watch · Live Fires, Wind and Risk on One Map · Guillem Poy</title>
   <link rel="canonical" href="https://triunitystudios.com/web-projects/wildfire-watch/" />
   <!-- Search-engine and link-preview data, from data/projects/. Never hand-edit:
@@ -12,7 +12,7 @@
   <!-- BEGIN GENERATED:WEB-PROJECT-META -->
   <meta property="og:type" content="website" />
   <meta property="og:title" content="Wildfire Watch" />
-  <meta property="og:description" content="Wildfire Watch is a live wildfire map for Europe built to judge risk, not only to show where fires are. NASA satellite hotspots, wind, the official EFFIS fire danger forecast, burnt areas and the towns near each fire share one map." />
+  <meta property="og:description" content="Wildfire Watch is a live wildfire map for Europe built to judge risk, not only to show where fires are. NASA and Copernicus Sentinel-3 satellite hotspots, wind, the official EFFIS fire danger forecast, burnt areas and the towns near each fire share one map." />
   <meta property="og:url" content="https://triunitystudios.com/web-projects/wildfire-watch/" />
   <meta property="og:image" content="https://triunitystudios.com/resources/images/projects/wildfireWatch.webp" />
   <meta property="og:image:alt" content="Headline &quot;See where a fire goes next&quot; above the Wildfire Watch map, with a fire near Berga, its wind-stretched forecast spread, and the town alerts" />
@@ -23,7 +23,7 @@
     "@type": "WebApplication",
     "name": "Wildfire Watch",
     "url": "https://triunitystudios.com/web-projects/wildfire-watch/",
-    "description": "Wildfire Watch is a live wildfire map for Europe built to judge risk, not only to show where fires are. NASA satellite hotspots, wind, the official EFFIS fire danger forecast, burnt areas and the towns near each fire share one map.",
+    "description": "Wildfire Watch is a live wildfire map for Europe built to judge risk, not only to show where fires are. NASA and Copernicus Sentinel-3 satellite hotspots, wind, the official EFFIS fire danger forecast, burnt areas and the towns near each fire share one map.",
     "image": "https://triunitystudios.com/resources/images/projects/wildfireWatch.webp",
     "applicationCategory": "UtilitiesApplication",
     "operatingSystem": "Any",
@@ -64,21 +64,23 @@
       </div>
       <div class="layers" role="group" aria-label="Map layers">
         <button type="button" class="pill" data-layer="fires" data-color="red" aria-pressed="true">
-          <span data-only="demo">Fires</span><span data-only="real">Fires (NASA FIRMS)</span>
+          <span data-only="demo">Fires</span><span data-only="real">Fires (NASA, Sentinel-3)</span>
         </button>
         <button type="button" class="pill" data-layer="mtg" data-color="green" aria-pressed="false">
-          <span data-only="demo">MTG cross-check</span><span data-only="real">Satellite cross-check</span>
+          <span data-only="demo">MTG cross-check</span><span data-only="real">Cross-check (Meteosat)</span>
         </button>
-        <button type="button" class="pill" data-layer="wind" data-color="blue" aria-pressed="false">Weather (wind)</button>
+        <button type="button" class="pill" data-layer="wind" data-color="blue" aria-pressed="false"><span data-only="demo">Weather (wind)</span><span data-only="real">Wind (Open-Meteo)</span></button>
         <button type="button" class="pill" data-layer="danger" data-color="purple" aria-pressed="false" data-only="real">Fire danger (EFFIS)</button>
         <button type="button" class="pill" data-layer="context" data-color="gray" aria-pressed="false">
-          <span data-only="demo">Context (towns &amp; parks)</span><span data-only="real">Context (towns &amp; burnt areas)</span>
+          <span data-only="demo">Towns &amp; parks</span><span data-only="real">Towns &amp; burnt areas</span>
         </button>
-        <button type="button" class="pill" data-layer="spread" data-color="orange" aria-pressed="false">Spread (history &amp; forecast)</button>
+        <button type="button" class="pill" data-layer="spread" data-color="orange" aria-pressed="false">Spread</button>
       </div>
       <div class="header-actions">
-        <button type="button" id="sources-open" class="ghost">ⓘ Data sources</button>
-        <button type="button" id="theme-toggle" class="ghost" aria-label="Switch theme">◐</button>
+        <button type="button" id="sources-open" class="ghost" aria-label="Data sources"><span class="wide-only">Data sources</span><span class="phone-only">Sources</span></button>
+        <button type="button" id="theme-toggle" class="ghost" aria-label="Switch theme" title="Switch theme">
+          <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2" /><path d="M12 3a9 9 0 0 1 0 18z" fill="currentColor" /></svg>
+        </button>
       </div>
     </header>
 
@@ -104,8 +106,8 @@
       <div id="map" class="map" aria-label="Wildfire map"></div>
 
       <aside class="sidebar">
-        <section id="status-panel" class="panel status" hidden>
-          <p id="status-body"></p>
+        <section id="status-panel" class="panel status" role="status" hidden>
+          <div id="status-body"></div>
         </section>
 
         <section id="nearest-panel" class="panel" hidden>
@@ -116,15 +118,15 @@
           <p id="nearest-body"></p>
         </section>
 
+        <section class="panel">
+          <h2>Selected fire</h2>
+          <div id="detail"><p class="hint">Select a hotspot on the map or in the lists below.</p></div>
+        </section>
+
         <section id="alerts-panel" class="panel alerts" hidden>
           <h2>Impact alerts</h2>
           <p class="hint" id="alerts-hint">Fires within 10 km of a town.</p>
           <ul id="alerts-list" class="row-list"></ul>
-        </section>
-
-        <section class="panel">
-          <h2>Selected fire</h2>
-          <div id="detail"><p class="hint">Click a hotspot on the map or in the table.</p></div>
         </section>
 
         <section class="panel">
@@ -145,16 +147,18 @@
     </div>
 
     <footer class="footer">
-      <p class="sources-static" data-only="demo">Sources: Deepfire hotspots · EUMETSAT MTG · Google WeatherNext · ELMFIRE simulation · Catalan GIS (protected areas, population). <strong>Demo:</strong> fires and weather are invented, not real. In an emergency, call 112.</p>
-      <p class="sources-static" data-only="real">Sources: <a href="https://firms.modaps.eosdis.nasa.gov/">NASA FIRMS</a> · <a href="https://open-meteo.com/">Open-Meteo</a> (CC BY 4.0) · <a href="https://effis.jrc.ec.europa.eu/">EFFIS / Copernicus EMS</a> · <a href="https://www.eea.europa.eu/">EEA Natura 2000</a> · <a href="https://www.geonames.org/">GeoNames</a> (CC BY 4.0). <strong>Not an official warning service.</strong> Follow your local emergency service. In an emergency, call 112.</p>
+      <p data-only="demo"><strong>Demo:</strong> fires and weather are invented, not real. In an emergency, call 112. Sources: Deepfire hotspots · EUMETSAT MTG · Google WeatherNext · ELMFIRE simulation · Catalan GIS (protected areas, population).</p>
+      <p data-only="real"><strong>Not an official warning service.</strong> Follow your local emergency service. In an emergency, call 112. Sources: <a href="https://firms.modaps.eosdis.nasa.gov/">NASA FIRMS</a> · <a href="https://view.eumetsat.int/">EUMETSAT</a> (contains modified Copernicus Sentinel and EUMETSAT Meteosat data <span id="data-year"></span>) · <a href="https://open-meteo.com/">Open-Meteo</a> (CC BY 4.0) · <a href="https://effis.jrc.ec.europa.eu/">EFFIS / Copernicus EMS</a> · <a href="https://www.eea.europa.eu/">EEA Natura 2000</a> · <a href="https://www.geonames.org/">GeoNames</a> (CC BY 4.0).</p>
       <p id="freshness" class="freshness"></p>
       <!-- The playground's standard "Report a problem" link: the repository's
            issue form, with this project filled in (web-projects/AGENTS.md). -->
-      <p><a target="_blank" rel="noopener noreferrer"
-        href="https://github.com/guplem/guplem.github.io/issues/new?template=web-project.yml&amp;project=wildfire-watch&amp;title=%5Bwildfire-watch%5D%20">Report a problem</a>
-        (you need a GitHub account, and the report is public)</p>
-      <p id="deploy-line" class="deploy-line"></p>
-      <p><a href="../">All web projects</a></p>
+      <div class="footer-row">
+        <p><a href="../">All web projects</a></p>
+        <p><a target="_blank" rel="noopener noreferrer"
+          href="https://github.com/guplem/guplem.github.io/issues/new?template=web-project.yml&amp;project=wildfire-watch&amp;title=%5Bwildfire-watch%5D%20">Report a problem</a>
+          (you need a GitHub account, and the report is public)</p>
+        <p id="deploy-line" class="deploy-line"></p>
+      </div>
     </footer>
   </div>
 
@@ -166,10 +170,13 @@
         <p class="warning"><strong>Live data, not an official warning.</strong> Satellites see heat, not fire. A hotspot can be a wildfire, a farm burn, a factory, a gas flare or a volcano. A small or cloud-covered fire can be missed. Follow your local emergency service. In an emergency, call 112.</p>
         <dl>
           <dt>NASA FIRMS (fires)</dt>
-          <dd>Hotspots from four polar-orbiting satellites over Europe: Suomi NPP, NOAA-20 and NOAA-21 (VIIRS, 375 m pixels) and Terra and Aqua (MODIS, 1 km pixels). Each passes a place about twice a day, so a fire can be a few hours old before it appears. The page joins hot pixels that touch into one fire. Circle size is the fire radiative power (FRP) of the fire's latest pass; colour is detection confidence. Fires last seen 24 to 48 hours ago are faded.</dd>
-          <dd>The FIRMS files need no key, but a web page cannot read them directly. A job on this site's GitHub copies them every 30 minutes. The footer shows both the newest satellite pass and the age of the copy.</dd>
-          <dt>Satellite cross-check</dt>
-          <dd>A green ring means two or more different satellites saw the fire. One satellite alone is more often a false alarm.</dd>
+          <dd>Hotspots from polar-orbiting satellites over Europe: Suomi NPP, NOAA-20 and NOAA-21 (VIIRS, 375 m pixels) and Terra and Aqua (MODIS, 1 km pixels). Each passes a place about twice a day, so a fire can be a few hours old before it appears. The page joins hot pixels that touch into one fire. Circle size is the fire radiative power (FRP) of the fire's latest pass; colour is detection confidence. Fires last seen 24 to 48 hours ago are faded.</dd>
+          <dt>EUMETSAT Sentinel-3 (fires)</dt>
+          <dd>Hotspots from the SLSTR sensor of Sentinel-3A and Sentinel-3B (1 km pixels), two European satellites that pass at other hours than most of the NASA ones. They join the same fires. The data usually arrives a few hours after the pass.</dd>
+          <dd>A web page cannot read the FIRMS files directly, so a job on this site's GitHub copies them, and the EUMETSAT data, about every 30 minutes. The footer shows the newest detection of each source and the age of the copy. An open page reads the copy again every 10 minutes.</dd>
+          <dt>Cross-check, with Meteosat (EUMETSAT MTG)</dt>
+          <dd>A green ring means two or more different satellites saw the heat. One satellite alone is more often a false alarm. A ring confirms heat, not a wildfire: a factory gets one too.</dd>
+          <dd>Meteosat Third Generation stays over the equator and scans Europe every 10 minutes, so it also says how recently a fire was still burning. Its pixels are coarse over Europe and it misses small fires. A dashed marker is a place that only Meteosat saw, in two or more scans. Treat it as a hint: many are false alarms.</dd>
           <dt>Open-Meteo (weather)</dt>
           <dd>Current wind, temperature and humidity at each fire, the wind arrows, and the hourly forecast that sets the spread direction. Free, no key.</dd>
           <dt>EFFIS (fire danger and burnt areas)</dt>
@@ -183,7 +190,7 @@
           <dt>GeoNames (towns)</dt>
           <dd>Places with 1,000 or more people, with their population. They name the fires and power the impact alerts.</dd>
           <dt>Not used</dt>
-          <dd>MTG (the geostationary Meteosat satellites) sees Europe every 10 minutes, but its fire product needs an EUMETSAT account and a server, so it is not used. Pyronear is left out: its public dataset is training imagery, not a live feed.</dd>
+          <dd>Pyronear is left out: its public dataset is training imagery, not a live feed.</dd>
         </dl>
       </div>
 

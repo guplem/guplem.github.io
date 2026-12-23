@@ -1,10 +1,11 @@
 // Both modes hand the page the same fire shape, so app.js draws one kind of fire:
 // { id, name, lat, lon, frp, confidence, firstSeen, lastSeen, active,
-//   crossChecked, crossText, weather, town, radiusKm?, detections?, mtg?, ageMin? }
+//   crossChecked, crossText, weather, town, lastSeenBy?, radiusKm?, detections?, mtg?, ageMin? }
 
 import { FIRES } from "./mockData.js";
 import { clusterDetections, isActive } from "./cluster.js";
-import { sourceByKey } from "./firms.js";
+import { sourceByKey } from "./satellites.js";
+import { mtgIndex } from "./mtg.js";
 
 /** A town further away than this does not name the fire. */
 const NAME_TOWN_KM = 15;
@@ -40,18 +41,29 @@ const position = ({ lat, lon }) =>
   `${Math.abs(lat).toFixed(3)}° ${lat >= 0 ? "N" : "S"}, ${Math.abs(lon).toFixed(3)}° ${lon >= 0 ? "E" : "W"}`;
 
 /**
- * @param detections FIRMS detections from the feed
+ * @param detections FIRMS and Sentinel-3 detections from the feed
  * @param findTown a `nearestIndex` over the feed's places
+ * @param mtgCells what MTG saw. It confirms a fire and moves its last sighting,
+ *   but it never adds a fire or changes the measured power and extent.
  */
-export function realFires(detections, now, findTown) {
+export function realFires(detections, now, findTown, mtgCells = []) {
+  const mtgSaw = mtgIndex(mtgCells);
   return clusterDetections(detections).map((fire) => {
     const town = findTown(fire, NAME_TOWN_KM);
+    const mtg = mtgSaw(fire);
+    const sources = mtg ? [...fire.sources, "MTG"] : fire.sources;
+    const lastSeen = Math.max(fire.lastSeen, mtg?.last ?? 0);
     return {
       ...fire,
+      sources,
+      crossChecked: sources.length >= 2,
+      firstSeen: Math.min(fire.firstSeen, mtg?.first ?? Infinity),
+      lastSeen,
+      lastSeenBy: lastSeen > fire.lastSeen ? "MTG" : fire.detections.at(-1).source,
       name: town ? `Near ${town.item.name}` : `Hotspot at ${position(fire)}`,
       town,
-      active: isActive(fire, now),
-      crossText: satelliteText(fire.sources),
+      active: isActive({ lastSeen }, now),
+      crossText: satelliteText(sources),
       weather: null,
     };
   });

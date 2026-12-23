@@ -1,0 +1,31 @@
+<!doctype html>
+<!--
+  Source of the portfolio image resources/images/projects/globalNewsMap.webp.
+  Re-render it with:
+    bun scripts/captureProjectImage.js --page resources/images/projects/sources/globalNewsMap/ --out resources/images/projects/globalNewsMap.webp --width 1280 --height 800 --wait 4000 --quality 85
+-->
+<html lang="en"><head><meta charset="utf-8"><title>globalNewsMap portfolio image</title><link rel="stylesheet" href="../shared/base.css">
+<style>
+body{background:#081a2f}h1{color:#fff;text-align:left;left:64px;top:70px;font-size:96px;right:auto;width:560px;line-height:.98}p{position:absolute;z-index:5;left:68px;top:400px;width:430px;font-size:34px;line-height:1.3;color:#9fc3e8;font-weight:500}
+</style></head><body>
+<h1>Today’s news, where it happened.</h1><canvas width="2560" height="1600" style="width:1280px;height:800px"></canvas>
+<script type="module">
+import { LAND_SHAPES } from "/web-projects/global-news-map/world.js";
+const c = document.querySelector("canvas").getContext("2d"); c.scale(2, 2);
+const X = 900, Y = 440, R = 480, LON = 32, LAT = 24, D = Math.PI / 180;
+const proj = (lon, lat) => { const l = (lon - LON) * D, p = lat * D, q = LAT * D; const cosc = Math.sin(q) * Math.sin(p) + Math.cos(q) * Math.cos(p) * Math.cos(l); return [X + R * Math.cos(p) * Math.sin(l), Y - R * (Math.cos(q) * Math.sin(p) - Math.sin(q) * Math.cos(p) * Math.cos(l)), cosc]; };
+let g = c.createRadialGradient(X, Y, R * .95, X, Y, R * 1.25); g.addColorStop(0, "rgba(84,168,255,.55)"); g.addColorStop(1, "rgba(84,168,255,0)"); c.fillStyle = g; c.fillRect(0, 0, 1280, 800);
+g = c.createRadialGradient(X - 170, Y - 200, 40, X, Y, R); g.addColorStop(0, "#2f7fc4"); g.addColorStop(.7, "#15497f"); g.addColorStop(1, "#0b2a50");
+c.fillStyle = g; c.beginPath(); c.arc(X, Y, R, 0, 7); c.fill(); c.save(); c.clip();
+c.strokeStyle = "rgba(255,255,255,.09)"; c.lineWidth = 1;
+const line = (pts) => { c.beginPath(); let up = true; for (const [a, b] of pts) { const [x, y, v] = proj(a, b); if (v < 0) { up = true; continue; } up ? c.moveTo(x, y) : c.lineTo(x, y); up = false; } c.stroke(); };
+for (let a = -180; a < 180; a += 20) line(Array.from({ length: 81 }, (_, i) => [a, -80 + i * 2])); for (let b = -80; b <= 80; b += 20) line(Array.from({ length: 121 }, (_, i) => [-180 + i * 3, b]));
+c.fillStyle = "#dfeccb"; c.strokeStyle = "#f6fbe9"; c.lineWidth = 1.2; c.lineJoin = "round";
+for (const s of LAND_SHAPES) { const pts = []; let seen = false; for (let i = 0; i < s.length; i += 2) { let [x, y, v] = proj(s[i], s[i + 1]); if (v < 0) { const d = Math.hypot(x - X, y - Y) || 1; x = X + (x - X) / d * R * 1.002; y = Y + (y - Y) / d * R * 1.002; } else seen = true; pts.push([x, y]); } if (!seen) continue; c.beginPath(); pts.forEach(([x, y], i) => i ? c.lineTo(x, y) : c.moveTo(x, y)); c.closePath(); c.fill(); c.stroke(); }
+g = c.createRadialGradient(X - 190, Y - 220, R * .5, X - 60, Y - 60, R * 1.25); g.addColorStop(0, "rgba(4,16,34,0)"); g.addColorStop(1, "rgba(4,16,34,.72)"); c.fillStyle = g; c.fillRect(0, 0, 1280, 800); c.restore();
+const pin = (lon, lat, r, col, n) => { const [x, y] = proj(lon, lat); const py = y - r * 1.75; c.fillStyle = "rgba(0,0,0,.32)"; c.beginPath(); c.ellipse(x + r * .35, y + 2, r * .6, r * .2, 0, 0, 7); c.fill(); c.fillStyle = col; c.strokeStyle = "#fff"; c.lineWidth = 4; c.beginPath(); c.arc(x, py, r, Math.PI * .82, Math.PI * .18); c.quadraticCurveTo(x + r * .35, y - r * .5, x, y); c.quadraticCurveTo(x - r * .35, y - r * .5, x - r * Math.cos(Math.PI * .18), py + r * Math.sin(Math.PI * .18)); c.closePath(); c.stroke(); c.fill(); c.fillStyle = "#fff"; if (n) { c.font = `800 ${r * 1.15}px Inter`; c.textAlign = "center"; c.textBaseline = "middle"; c.fillText(n, x, py + 1); } else { c.beginPath(); c.arc(x, py, r * .36, 0, 7); c.fill(); } };
+await document.fonts.load("800 30px Inter");
+// The places of the picture this one replaces; no story text is invented.
+[[30.5, 50.4, 24, "#ff5a3c"], [2.3, 48.9, 22, "#ffb21e"], [-3.7, 40.4, 18, "#ff5a3c"], [77.2, 28.6, 24, "#ffb21e"], [51.4, 35.7, 38, "#ff5a3c", 3], [36.8, -1.3, 26, "#ff5a3c"], [3.4, 6.5, 24, "#ffb21e"], [28, -26.2, 24, "#ff5a3c"], [31.2, 30, 24, "#ffb21e"]].sort((a, b) => b[1] - a[1]).forEach((p) => pin(...p));
+</script>
+</body></html>
