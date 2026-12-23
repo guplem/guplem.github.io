@@ -257,7 +257,9 @@ describe("movedByHandTip", () => {
     const said = movedByHandTip("Ongoing", "To do");
     expect(said).toContain("Ongoing");
     expect(said).toContain("To do");
-    expect(said).toContain("Automatic");
+    // The words of the menu row that does it, or the reader looks for a choice
+    // the menu does not have.
+    expect(said).toContain("Hand back to the rules");
   });
 
   test("says so when the rules would put the card in the same place", () => {

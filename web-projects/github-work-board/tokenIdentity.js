@@ -92,3 +92,30 @@ export function failedReads(tokens, checks) {
     return failed ? [{ entry, index, detail: typeof failed.detail === "string" ? failed.detail : "" }] : [];
   });
 }
+
+/**
+ * The rows of a new read, with each "nothing was asked" row replaced by the
+ * answer the board already had for it.
+ *
+ * A scheduled read proves only what it needed. Settings proves every
+ * permission, and a read that lands a minute later must not take that answer
+ * away (ADR 0005).
+ *
+ * @param before the rows on show, keyed by token id
+ * @param after the rows the read wrote, keyed by token id
+ */
+export function keepProvedRows(before, after) {
+  const known = before && typeof before === "object" ? before : {};
+  return Object.fromEntries(
+    Object.entries(after).map(([id, rows]) => {
+      const earlier = Array.isArray(known[id]) ? known[id] : [];
+      return [
+        id,
+        rows.map((row) => {
+          if (row.ok !== null) return row;
+          return earlier.find((one) => one?.id === row.id && one.ok !== null) ?? row;
+        }),
+      ];
+    }),
+  );
+}

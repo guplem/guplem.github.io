@@ -24,6 +24,7 @@ import {
   readPriority,
   readTheme,
   removeCopyAction,
+  editCopyAction,
   writeCopyAction,
   writeCounting,
   writePriority,
@@ -369,6 +370,30 @@ describe("the lines the reader copies from a card (ADR 0031)", () => {
     const [branch] = readCopyActions(own);
     const edited = writeCopyAction(own, branch.id, { ...branch, label: "Branch" }, later);
     expect(readCopyActions(edited).map((one) => one.label)).toEqual(["Branch", "Ask"]);
+  });
+
+  // The row in Settings stays on the page while the reader types, so it holds
+  // the line as it was drawn. An edit written over that old copy put the old
+  // name back the moment the reader typed in the other box.
+  test("an edit changes what it names and keeps every earlier edit", () => {
+    const one = writeCopyAction(emptyDocument(now), "a1", { label: "Ask", template: "{URL}", areas: ["todo"], createdAt: now }, now);
+    const renamed = editCopyAction(one, "a1", { label: "Ask again" }, later);
+    const both = editCopyAction(renamed, "a1", { template: "#{N}" }, later);
+    expect(both.copyActions.a1).toMatchObject({ label: "Ask again", template: "#{N}", areas: ["todo"], createdAt: now });
+    expect(one.copyActions.a1.label).toBe("Ask");
+  });
+
+  test("an edit of the starting line keeps the words it did not name", () => {
+    const edited = editCopyAction(emptyDocument(now), "branch-name", { label: "Branch" }, later);
+    expect(edited.copyActions["branch-name"]).toMatchObject({ label: "Branch", template: "{BRANCH}" });
+  });
+
+  // A reader who clears the second box to retype it has a line with nothing to
+  // copy for a moment, and its name must survive that moment.
+  test("an edit of a line whose text was just cleared keeps its name", () => {
+    const one = writeCopyAction(emptyDocument(now), "a1", { label: "Ask", template: "{URL}" }, now);
+    const cleared = editCopyAction(one, "a1", { template: "" }, later);
+    expect(editCopyAction(cleared, "a1", { template: "{N}" }, later).copyActions.a1).toMatchObject({ label: "Ask", template: "{N}" });
   });
 
   test("round-trips the parts of the board the reader picked for a line", () => {

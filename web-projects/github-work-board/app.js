@@ -31,6 +31,7 @@ import {
   writeAreaShown,
   writeColumn,
   writeColumnColour,
+  editCopyAction,
   writeCopyAction,
   writeCounting,
   writeNote,
@@ -265,6 +266,7 @@ import {
   describeTokenFound,
   describeTokenReach,
   failedReads,
+  keepProvedRows,
   offersTokenSettings,
   suggestedTokenName,
 } from "./tokenIdentity.js";
@@ -451,6 +453,8 @@ const SNACKBAR_LEAVE_MS = 180;
 let statusTimer = null;
 // The passing line on show, or null when the line stays until it is replaced.
 let statusPassing = null;
+// Who wrote a line that stays ("read", "save"), so only they take it back.
+let statusOwner = null;
 let statusListening = false;
 
 /**
@@ -464,7 +468,7 @@ let statusListening = false;
  * one replaces it, because it says something is still true ("Reading
  * GitHub...", a save that does not get through).
  */
-function setStatus(text, { passing = false, action = null } = {}) {
+function setStatus(text, { passing = false, action = null, owner = null } = {}) {
   const line = element("board-status");
   if (!statusListening) {
     statusListening = true;
@@ -494,7 +498,18 @@ function setStatus(text, { passing = false, action = null } = {}) {
     line.append(press);
   }
   statusPassing = passing && text !== "" ? text : null;
+  statusOwner = owner;
   if (statusPassing !== null) holdStatus();
+}
+
+/**
+ * Take a line back once it is no longer true, and only when it still shows.
+ *
+ * A save that worked used to clear the snackbar whatever was in it, so "Note
+ * removed ... Undo" left a second later, wiped by the save it caused.
+ */
+function clearStatus(owner) {
+  if (statusOwner === owner) setStatus("");
 }
 
 function holdStatus() {
@@ -1809,7 +1824,8 @@ function fillFilterMenu() {
     const find = document.createElement("input");
     find.type = "search";
     find.className = "input filter-find";
-    find.placeholder = `Find a ${menu.label.toLowerCase()}`;
+    const name = menu.label.toLowerCase();
+    find.placeholder = `Find ${/^[aeiou]/.test(name) ? "an" : "a"} ${name}`;
     find.setAttribute("aria-label", find.placeholder);
     find.autocomplete = "off";
     find.value = filterFind;
@@ -2045,8 +2061,9 @@ async function copyToClipboard(text, button, label, whenRefused, said = copiedSt
       button.textContent = label;
     }, 1500);
   } catch {
-    whenRefused();
+    // The general words first: `whenRefused` may have better ones.
     showNotice("settings-notice", "This browser refused the clipboard. Select the text and copy it.");
+    whenRefused();
   }
 }
 
@@ -2080,6 +2097,27 @@ const NOTE_BUBBLE_PATH = "M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0
 
 /** How long an emptied note box takes to fold away. `style.css` holds the same number. */
 const NOTE_LEAVE_MS = 200;
+
+/** Which note the reader is typing in, and where the cursor is, or null. */
+function noteBeingWritten() {
+  const note = document.activeElement;
+  if (!note?.matches?.(".issue .note")) return null;
+  return { id: note.id, start: note.selectionStart, end: note.selectionEnd };
+}
+
+/**
+ * Put the cursor back in the note after the cards were rebuilt.
+ *
+ * A read, or a save from another device, can land while the reader types. The
+ * schedule waits for a focused box, but a read that already left does not.
+ */
+function resumeWriting(writing) {
+  if (writing === null) return;
+  const note = document.getElementById(writing.id);
+  if (!note) return;
+  note.focus({ preventScroll: true });
+  note.setSelectionRange(writing.start, writing.end);
+}
 
 function buildNoteBox(item, written) {
   // The box, a speech bubble in its corner, and one quiet line under it that
@@ -2967,6 +3005,7 @@ function blockersByKey(items) {
  * "ones you noted first" moves an item the moment the first character lands.
  */
 function renderBoard() {
+  const writing = noteBeingWritten();
   paintTheme();
   // Every card is about to be replaced, and a tooltip about an element that no
   // longer exists would sit there pointing at nothing.
@@ -2981,6 +3020,7 @@ function renderBoard() {
   element("board-filters").classList.toggle("filters-set-aside", search !== null);
   element("assignee-group").classList.toggle("filters-set-aside", search !== null);
   element("review-draft-group").classList.toggle("filters-set-aside", search !== null);
+  element("review-approval-group").classList.toggle("filters-set-aside", search !== null);
   const ordered = sortWorkItems(visible, state.sortId, hasNote);
   // The stack pass runs on the grouped board, not on the items: a pull request
   // travels inside the card of the issue it closes, so the card is what moves.
@@ -3150,6 +3190,7 @@ function renderBoard() {
   showTotal(counts);
   // The cards are on the page now, so every note can be measured (ADR 0014).
   for (const note of document.querySelectorAll(".issue .note")) fitNote(note);
+  resumeWriting(writing);
   paint(element("reviews"), REVIEW_ROW_ID);
   for (const column of document.querySelectorAll("#board-columns .column")) {
     paint(column, column.dataset.columnId);
@@ -3283,7 +3324,7 @@ function buildApprovalCallout({ entry, index, organisations }) {
     copy.className = "button button-outline";
     const copyLabel = organisations.length === 1 ? "Copy the link" : `Copy the link for ${organisation}`;
     copy.textContent = copyLabel;
-    copy.addEventListener("click", () => copyToClipboard(url, copy, copyLabel, () => setStatus(url)));
+    copy.addEventListener("click", () => copyToClipboard(url, copy, copyLabel, () => setStatus(url, { passing: true })));
     actions.append(open, copy);
   }
   const status = document.createElement("a");
@@ -3414,7 +3455,7 @@ function buildCopyActionRow(action, index, actions) {
   wireCopyIconButton(icon, action.id, action.icon);
 
   const save = (changes) => {
-    state.board = writeCopyAction(state.board, action.id, { ...action, ...changes }, new Date().toISOString());
+    state.board = editCopyAction(state.board, action.id, changes, new Date().toISOString());
     scheduleSave();
   };
 
@@ -3454,7 +3495,7 @@ function buildCopyActionRow(action, index, actions) {
     state.board = removeCopyAction(state.board, action.id, new Date().toISOString());
     scheduleSave();
     renderCopyActions();
-    setStatus(copyLineRemovedStatus(action.label), { passing: true });
+    setStatus(copyLineRemovedStatus(name.value), { passing: true });
   });
   buttons.append(drop);
 
@@ -3505,7 +3546,7 @@ function buildCopyAreaChips(action) {
   chips.setAttribute("aria-label", "Where the card menu offers this line");
 
   const set = (areas) => {
-    state.board = writeCopyAction(state.board, action.id, { ...action, areas }, new Date().toISOString());
+    state.board = editCopyAction(state.board, action.id, { areas }, new Date().toISOString());
     scheduleSave();
     renderCopyActions();
   };
@@ -3583,7 +3624,7 @@ function chooseCopyIcon(icon) {
   }
   const action = readCopyActions(state.board).find((one) => one.id === actionId);
   if (!action) return;
-  state.board = writeCopyAction(state.board, action.id, { ...action, icon }, new Date().toISOString());
+  state.board = editCopyAction(state.board, action.id, { icon }, new Date().toISOString());
   scheduleSave();
   renderCopyActions();
 }
@@ -4498,7 +4539,10 @@ async function checkEveryToken() {
   try {
     await Promise.all(
       state.tokens.map(async (entry) => {
-        state.checks[entry.id] = await checkToken(entry);
+        // Awaited first: a read that lands meanwhile replaces `state.checks`,
+        // and the answer must go into the new one.
+        const rows = await checkToken(entry);
+        state.checks[entry.id] = rows;
         renderTokenList();
       }),
     );
@@ -4556,6 +4600,10 @@ async function readChecks(token, links) {
   return { asked: wanted.size, failed, detail };
 }
 
+// Which read is the newest. A removed token, a new range or a sign-out starts
+// over while a read is still out, and that older read must write nothing.
+let readTurn = 0;
+
 /**
  * Ask every saved token, merge what they return, and show the board.
  *
@@ -4567,6 +4615,7 @@ async function readChecks(token, links) {
  */
 async function connectAll({ quiet = false } = {}) {
   if (state.tokens.length === 0) return;
+  const turn = ++readTurn;
   state.loading = true;
   state.reading = { done: state.tokens.map(() => []), tokenCount: state.tokens.length };
   // The two things a quiet read does show: the turning button and the read
@@ -4575,7 +4624,8 @@ async function connectAll({ quiet = false } = {}) {
   renderRefreshBusy();
   try {
     if (!quiet) {
-      setStatus("Reading GitHub...");
+      // The read bar says it too, so a confirmation or a failed save keeps the line.
+      if (statusPassing === null && statusOwner !== "save") setStatus("Reading GitHub...", { owner: "read" });
       showView(state.view);
       renderLoading();
     }
@@ -4593,6 +4643,7 @@ async function connectAll({ quiet = false } = {}) {
     // tooltip. The tokens read at the same time, so each one fills its own.
     const done = asked.map(() => []);
     const showStep = () => {
+      if (turn !== readTurn) return;
       state.reading = { done, tokenCount };
       showReadProgress(readProgress(stepsDone(done), tokenCount));
       renderRefreshTip();
@@ -4612,6 +4663,7 @@ async function connectAll({ quiet = false } = {}) {
         return result;
       }),
     );
+    if (turn !== readTurn) return;
     // Merged in the order of the list, never in the order the answers came, so
     // the same two tokens always resolve a shared item the same way.
     const readers = [];
@@ -4621,7 +4673,10 @@ async function connectAll({ quiet = false } = {}) {
       // The first token in the list that answered names the reader, as it did
       // when the tokens read one after another.
       state.login = state.login ?? (result.login || null);
-      state.tokens = updateToken(state.tokens, entry.id, result.entry);
+      // Only what the read learned. The rest of the entry is as old as the
+      // start of the read, and the reader may have renamed the token since.
+      const { owners, itemCount } = result.entry;
+      state.tokens = updateToken(state.tokens, entry.id, { owners, itemCount });
       everything.push(...result.raw);
       checks[entry.id] = result.rows;
       if (result.approval) awaitingApproval.set(entry.id, result.approval);
@@ -4630,7 +4685,7 @@ async function connectAll({ quiet = false } = {}) {
       projects = { ...projects, ...(result.projects ?? {}) };
     }
     state.readers = readers;
-    state.checks = checks;
+    state.checks = keepProvedRows(state.checks, checks);
     state.awaitingApproval = awaitingApproval;
     state.links = links;
     // Through the same step as the board's own items: a review card needs the
@@ -4646,11 +4701,13 @@ async function connectAll({ quiet = false } = {}) {
     element("board-columns").removeAttribute("aria-busy");
     showNotice("settings-notice", "");
     renderTokenList();
-      renderFilters();
+    renderFilters();
     renderBoard();
-    showView(state.view);
+    // Never on a quiet read: opening a view asks GitHub about every permission
+    // or every note (ADR 0043, ADR 0048).
+    if (!quiet) showView(state.view);
     saveLastCounts(storage, {
-      reviews: state.reviews.length,
+      reviews: withoutItems(state.reviews, state.items).length,
       items: state.items.length,
       repositories: availableRepositories(state.items).length,
       labels: availableLabels(state.items).length,
@@ -4668,19 +4725,24 @@ async function connectAll({ quiet = false } = {}) {
       menus: filterMenus(state.items, state).map((menu) => menu.label),
       assignees: availableAssignees(withoutItems(state.reviews, state.items)).map((person) => person.name),
     });
-    // Only when something is wrong. A board that saves itself is the ordinary
-    // case, and a line that says so on every read is a line nobody reads. The
-    // store says so itself when a save does not get through.
-    setStatus("");
+    // Only its own "Reading GitHub...". A line that says a save does not get
+    // through is still true, and a line about what the reader just did leaves
+    // on its own.
+    clearStatus("read");
     // Here rather than only at start-up: a token connected after a sign-out has
     // to start the schedule again, and there was none to start before.
     applyAutoRefresh();
   } finally {
-    state.loading = false;
-    state.reading = null;
-    renderRefreshBusy();
-    finishReadBar();
+    if (turn === readTurn) endReading();
   }
+}
+
+/** Give the refresh button back and take the read bar away. */
+function endReading() {
+  state.loading = false;
+  state.reading = null;
+  renderRefreshBusy();
+  finishReadBar();
 }
 
 /* -------------------------------------------------------------------------- */
@@ -4863,6 +4925,8 @@ function scheduleSave() {
 /* -------------------------------------------------------------------------- */
 
 function signOut() {
+  // A read still out must not bring back what this takes away.
+  readTurn += 1;
   forgetAllTokens(storage);
   // Back to what a fresh browser gets. Nothing starts, because `applyAutoRefresh`
   // runs no timer without a token.
@@ -4878,6 +4942,9 @@ function signOut() {
   state.login = null;
   state.readers = [];
   element("token").value = "";
+  document.title = tabTitle(0);
+  endReading();
+  clearStatus("read");
   paintTheme();
   showView(DEFAULT_VIEW);
 }
@@ -5361,7 +5428,8 @@ function start() {
     onStatus: (sync) => {
       // The panel in Settings carries the badge. The board itself speaks only
       // when a save is not getting through (ADR 0019).
-      setStatus(sync.state === "broken" ? sync.detail : "");
+      if (sync.state === "broken") setStatus(sync.detail, { owner: "save" });
+      else clearStatus("save");
     },
     onQuestion: askCopyQuestion,
   });

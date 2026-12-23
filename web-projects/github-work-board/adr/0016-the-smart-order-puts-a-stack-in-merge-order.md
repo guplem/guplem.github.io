@@ -35,6 +35,9 @@ reads in the order it can merge.** It is what the board opens on.
   `headRefName`, in the same repository. "Depends on #4979" in a description is
   a guess: it misses every stack nobody wrote a sentence about, and invents one
   from any sentence with a number in it (ADR 0010 already forbids this).
+  A `headRefName` equal to the repository's default branch does not count. A
+  pull request can come from the `main` of a fork, and every other pull request
+  targets `main`, so each one would read as stacked on it.
 - **A stack sits where its bottom sat.** The top of a stack cannot merge until
   the bottom does, so a top that has waited a long time is not work anybody can
   pick up: the stack is only as old as the pull request that can merge next.

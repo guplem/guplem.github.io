@@ -59,7 +59,8 @@ export function initialsOf(person) {
   const from = text(person?.name) || text(person?.login);
   const words = from.split(/\s+/).filter(Boolean);
   if (words.length === 0) return "?";
-  const letters = words.length > 1 ? words[0][0] + words[1][0] : words[0][0];
+  // Spread, not indexed: an emoji is two units of a string, and half is broken.
+  const letters = words.slice(0, 2).map((word) => [...word][0]).join("");
   return letters.toUpperCase();
 }
 

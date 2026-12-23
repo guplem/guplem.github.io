@@ -341,7 +341,7 @@ export function movedByHandTip(chosenLabel, automaticLabel) {
     chosenLabel === automaticLabel
       ? "The rules would put it in the same column today, so the move is not needed."
       : `The rules would put it in ${automaticLabel}.`;
-  return `You moved this to ${chosenLabel} by hand. ${rules} Choose Automatic under "Move to" to hand it back.`;
+  return `You moved this to ${chosenLabel} by hand. ${rules} Choose "Hand back to the rules" under "Move to" to undo that.`;
 }
 
 /**

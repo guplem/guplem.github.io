@@ -64,7 +64,7 @@ rarely.
 **Emptying a note removes the box when the reader leaves it, and not before.**
 The note is cleared in the document on the keystroke that empties it (with its
 tombstone, ADR 0002). The box stays while the reader is in it, even across a
-redraw, because a reader who clears a box to retype it is still using it, and a
+redraw, and the cursor stays in place, because a reader who clears a box to retype it is still using it, and a
 control that removes itself under the cursor is worse than one that waits. On
 blur it folds away, so the reader sees the note go. A blur caused by another
 window taking the focus does not count: the box still holds the focus inside

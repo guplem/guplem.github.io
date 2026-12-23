@@ -47,7 +47,9 @@ nobody is looking at.
   checks, so that row would sit unanswered for ever. A permission nobody tries
   is one the reader meets the day it matters. It costs one call per permission,
   paid when a person asks, never on a refresh. A button on the same screen runs
-  them again, for somebody who has just fixed a token in another tab.
+  them again, for somebody who has just fixed a token in another tab. A later
+  read that asks nothing about a permission keeps the earlier answer
+  (`keepProvedRows`).
 - **A permission with nowhere to be tried is tried somewhere else.** The checks
   need a repository, and a token with no work assigned has none on the board. So
   the pass asks GitHub for any one repository the token reaches and tries it
