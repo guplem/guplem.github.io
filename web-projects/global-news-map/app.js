@@ -23,7 +23,7 @@ import { makeSay, pickLanguage } from "./i18n.js";
 import { markerPlaces, nextPlaceOnMarker, placeLabel, storyIdsAtPlace } from "./places.js";
 import { MAP_COLUMNS, columnCountFor, placeCards } from "./masonry.js";
 import { summarise, tapUnfolds, topmostRow } from "./reading.js";
-import { buildSearch, readState } from "./urlState.js";
+import { buildSearch, readState, stateForLink } from "./urlState.js";
 import { LAND_SHAPES } from "./world.js";
 
 const $ = (id) => document.getElementById(id);
@@ -133,6 +133,11 @@ const isWide = () => wideLayout.matches;
 const state = {
   lang: "en",
   day: defaultDay(),
+  /**
+   * Whether the reader chose this day, by a control or by a link. False means the
+   * page follows the latest day, and the address bar leaves the day out.
+   */
+  dayChosen: false,
   view: { zoom: MIN_ZOOM, cx: 0.5, cy: 0.5 },
   /**
    * The pins and the stories on screen: the whole day, or what the category
@@ -145,6 +150,8 @@ const state = {
   /** The category key the reader filters by, or null for the whole day. */
   category: null,
   selectedId: null,
+  /** Whether the reader opened that story, rather than scrolled the list to it. */
+  storyChosen: false,
   /**
    * The story whose card the pointer rests on, on a wide screen. Its pin is
    * drawn as if it were chosen, and nothing else changes: not the list, not the
@@ -1285,7 +1292,9 @@ function renderDayBar() {
   renderDayText();
   elements.dayInput.max = toIsoDay(todayUtc());
   elements.nextDay.disabled = !isSelectableDay(addDays(state.day, 1));
-  elements.latestDay.disabled = toIsoDay(state.day) === toIsoDay(defaultDay());
+  // On the latest day the button still has work to do when the day was chosen: it
+  // takes the day out of the address bar.
+  elements.latestDay.disabled = !state.dayChosen && toIsoDay(state.day) === toIsoDay(defaultDay());
 }
 
 function renderCounts() {
@@ -1306,12 +1315,16 @@ function renderListHint() {
 
 function writeUrl() {
   clearTimeout(urlTimer);
-  const search = buildSearch({
-    day: toIsoDay(state.day),
-    story: state.selectedId,
-    category: state.category,
-    lang: state.lang,
-  });
+  const search = buildSearch(
+    stateForLink({
+      day: toIsoDay(state.day),
+      dayChosen: state.dayChosen,
+      story: state.selectedId,
+      storyChosen: state.storyChosen,
+      category: state.category,
+      lang: state.lang,
+    }),
+  );
   history.replaceState(null, "", `${location.pathname}${search}${location.hash}`);
 }
 
@@ -1365,10 +1378,12 @@ function clearSelection() {
  *   the list on a phone, onto the screen on a wide one. This is what the map
  *   does when the reader taps a pin
  * @param {boolean} [options.url] write the address bar now rather than once the
- *   scrolling stops
+ *   scrolling stops. False also means the reader only scrolled to the story, so
+ *   the story alone does not put the day in the address
  */
 function selectStory(id, { centre = false, follow = false, reveal = false, url = true } = {}) {
   state.selectedId = id;
+  state.storyChosen = url;
   // Read the marker as it stands right now, before any centring moves the view:
   // the group must be the one the reader was looking at when they chose it.
   updateMarkers();
@@ -1400,8 +1415,18 @@ function startReadingList() {
   else followList();
 }
 
-async function showDay(date, { keepStory = null } = {}) {
+/**
+ * Load one day and put it on screen.
+ *
+ * @param {Date} date
+ * @param {object} [options]
+ * @param {string|null} [options.keepStory] the story to open once the day loads
+ * @param {boolean} [options.chosen] false when the page follows the latest day,
+ *   which keeps the day out of the address bar
+ */
+async function showDay(date, { keepStory = null, chosen = true } = {}) {
   state.day = date;
+  state.dayChosen = chosen;
   state.selectedId = keepStory;
   state.group = [];
   state.pinGroup = [];
@@ -1752,7 +1777,7 @@ function wireChrome() {
     const next = addDays(state.day, 1);
     if (isSelectableDay(next)) showDay(next);
   });
-  elements.latestDay.addEventListener("click", () => showDay(defaultDay()));
+  elements.latestDay.addEventListener("click", () => showDay(defaultDay(), { chosen: false }));
   elements.dayInput.addEventListener("change", () => {
     const chosen = fromIsoDay(elements.dayInput.value);
     if (chosen && isSelectableDay(chosen)) showDay(chosen);
@@ -1761,7 +1786,7 @@ function wireChrome() {
   wireDayInput();
   elements.statusAction.addEventListener("click", () => {
     if (elements.status.dataset.state === "empty") showDay(addDays(state.day, -1));
-    else showDay(state.day, { keepStory: state.selectedId });
+    else showDay(state.day, { keepStory: state.selectedId, chosen: state.dayChosen });
   });
   elements.toggleMap.addEventListener("click", () => setMapCollapsed(!state.mapCollapsed));
   document.addEventListener("keydown", (event) => {
@@ -1813,6 +1838,8 @@ function start() {
 
   const day = url.day ? fromIsoDay(url.day) : null;
   state.day = day && isSelectableDay(day) ? day : defaultDay();
+  state.dayChosen = day !== null;
+  state.storyChosen = url.story !== null;
   state.category = url.category;
 
   resizeCanvas();
@@ -1821,7 +1848,7 @@ function start() {
   wireMap();
   wireChrome();
   draw();
-  showDay(state.day, { keepStory: url.story });
+  showDay(state.day, { keepStory: url.story, chosen: state.dayChosen });
 }
 
 start();

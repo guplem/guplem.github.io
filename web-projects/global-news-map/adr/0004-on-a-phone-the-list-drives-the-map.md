@@ -140,6 +140,8 @@ anything else, so they stay in the document for a screen reader.
   choosing a pin on it: a tap expands it instead. A map 160 pixels wide cannot be
   aimed at, and `touch-action: none` on it would capture a finger that meant to
   scroll the list.
+- A story that the list only scrolled to does not put the day in the address bar,
+  so a bookmark still opens on the latest day. See `stateForLink` in `urlState.js`.
 - The address bar is written once the scrolling stops, not once per row. A
   browser limits how often a page may rewrite its address, and a long scroll
   would spend that budget in seconds.

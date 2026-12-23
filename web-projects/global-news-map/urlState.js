@@ -44,6 +44,23 @@ export function readState(search, now = new Date()) {
 }
 
 /**
+ * What the address bar may say about the page as it stands.
+ *
+ * The page opens on the latest day by itself. That day stays out of the address,
+ * so a bookmark or a reload opens on the latest day again. The address names a
+ * day when the reader chose the day, or when the reader opened a story, because a
+ * story exists on one day only.
+ *
+ * @param {object} state `dayChosen` is false while the page follows the latest
+ *   day. `storyChosen` is false when the phone list only scrolled to the story
+ * @returns {object} the state to give to `buildSearch`
+ */
+export function stateForLink({ day, dayChosen, story, storyChosen, category, lang }) {
+  const pinned = dayChosen || Boolean(story && storyChosen);
+  return { day: pinned ? day : null, story: pinned ? story : null, category, lang };
+}
+
+/**
  * Write the state back into a `?...` string.
  *
  * The starting language is left out, and so is any empty part, so an everyday

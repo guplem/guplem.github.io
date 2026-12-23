@@ -52,8 +52,10 @@ reported by, so you can read the original article.
   page carries itself. There is no tile server, so nothing is requested while you move around.
 - **English and Spanish**, chosen by your browser. The page shows no language
   picker; add `?lang=es` or `?lang=en` to the address to override it.
-- **A shareable link.** The day, the open story, the filter and the language all live in the
-  address bar.
+- **A shareable link.** Choose a day or open a story, and the address bar names
+  it, together with the filter and the language.
+- **A bookmark that stays fresh.** The plain address always opens on the latest
+  complete day. Press "Latest" to get back to it.
 - **No key, no account, no tracking.** The page talks only to Wikipedia and
   Wikidata, and to nothing else at all once the day has loaded.
 

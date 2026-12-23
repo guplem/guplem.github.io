@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { buildSearch, readState } from "./urlState.js";
+import { buildSearch, readState, stateForLink } from "./urlState.js";
 
 const NOW = new Date("2026-08-31T12:00:00Z");
 
@@ -79,6 +79,45 @@ describe("buildSearch", () => {
 
   test("refuses to write a day or a story it would not read back", () => {
     expect(buildSearch({ day: "not-a-day", story: "has spaces" })).toBe("");
+  });
+});
+
+// A bookmark of the plain page must open on the latest day on every visit, so the
+// address names a day only when the reader asked for that day or for one story.
+describe("stateForLink", () => {
+  const search = (state) => buildSearch(stateForLink(state));
+
+  test("leaves out a day that the page opened by itself", () => {
+    expect(search({ day: "2026-08-30", dayChosen: false, story: null })).toBe("");
+  });
+
+  test("keeps a day that the reader chose, and its story", () => {
+    expect(search({ day: "2026-08-30", dayChosen: true, story: null })).toBe("?day=2026-08-30");
+    expect(search({ day: "2026-08-30", dayChosen: true, story: "a-strike", storyChosen: false })).toBe(
+      "?day=2026-08-30&story=a-strike",
+    );
+  });
+
+  // A story exists on one day only, so a link to it without the day breaks tomorrow.
+  test("names the day when the reader opened a story", () => {
+    expect(search({ day: "2026-08-30", dayChosen: false, story: "a-strike", storyChosen: true })).toBe(
+      "?day=2026-08-30&story=a-strike",
+    );
+  });
+
+  // On a phone the top row of the list is always the open story, from the start.
+  test("ignores a story that the list only scrolled to", () => {
+    expect(search({ day: "2026-08-30", dayChosen: false, story: "a-strike", storyChosen: false })).toBe("");
+  });
+
+  test("does not tie a story that was closed to the day", () => {
+    expect(search({ day: "2026-08-30", dayChosen: false, story: null, storyChosen: true })).toBe("");
+  });
+
+  test("keeps the filter and the language on the latest day", () => {
+    expect(search({ day: "2026-08-30", dayChosen: false, category: "sports", lang: "es" })).toBe(
+      "?category=sports&lang=es",
+    );
   });
 });
 
