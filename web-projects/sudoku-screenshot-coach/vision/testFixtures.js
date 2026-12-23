@@ -87,6 +87,8 @@ export function glyphMask(digit, scale = 4) {
  * @param {boolean} [options.clutter] draw a header, text lines and buttons around it
  * @param {boolean} [options.darkMode] light grid on a dark page
  * @param {number} [options.lineWidth] thickness of the thin grid lines
+ * @param {number} [options.thinInk] brightness of the thin rules; the box borders
+ *   and the digits keep the normal ink. Apps often draw the thin rules very faint.
  * @param {Record<number, number[]>} [options.notes] pencil marks per cell index:
  *   the small candidate digits a player writes in a corner. The reader must
  *   ignore these, so tests draw them at the size real apps use.
@@ -121,6 +123,7 @@ export function renderSudokuScreenshot(options = {}) {
   const page = darkMode ? 24 : 246;
   const ink = darkMode ? 232 : 26;
   const soft = darkMode ? 90 : 170;
+  const thinInk = options.thinInk ?? ink;
 
   const rgba = blankRgba(width, height, page);
 
@@ -152,11 +155,14 @@ export function renderSudokuScreenshot(options = {}) {
   }
 
   // The grid: thin lines everywhere, thick lines on the box borders.
-  for (let index = 0; index <= 9; index += 1) {
-    const thick = index % 3 === 0 ? lineWidth * 2 : lineWidth;
+  // The box borders come last, so a fainter thin rule never cuts through one.
+  for (const index of [1, 2, 4, 5, 7, 8, 0, 3, 6, 9]) {
+    const isBorder = index % 3 === 0;
+    const thick = isBorder ? lineWidth * 2 : lineWidth;
+    const level = isBorder ? ink : thinInk;
     const offset = Math.floor(thick / 2);
-    fillRect(rgba, width, height, originX - offset, originY + index * cell - offset, size + thick, thick, ink);
-    fillRect(rgba, width, height, originX + index * cell - offset, originY - offset, thick, size + thick, ink);
+    fillRect(rgba, width, height, originX - offset, originY + index * cell - offset, size + thick, thick, level);
+    fillRect(rgba, width, height, originX + index * cell - offset, originY - offset, thick, size + thick, level);
   }
 
   // The digits, centred in their cells.
