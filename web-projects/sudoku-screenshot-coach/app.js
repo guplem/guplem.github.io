@@ -15,13 +15,14 @@ import { readPuzzleFromImage } from "./recognize.js";
 import { findMistakes } from "./solver.js";
 import { techniqueCatalogue } from "./techniques.js";
 import { DEFAULT_MODE, parseUrlState, serializeUrlState } from "./urlState.js";
-import { buildDigitTemplates } from "./vision/fonts.js";
 
 const EXAMPLE_PUZZLE = "53..7....6..195....98....6.8...6...34..8.3..17...2...6.6....28....419..5....8..79";
 const EMPTY_PUZZLE = ".".repeat(CELL_COUNT);
 
 const dom = {
   dropzone: document.getElementById("dropzone"),
+  cameraInput: document.getElementById("camera-input"),
+  cameraButton: document.getElementById("camera-button"),
   fileInput: document.getElementById("file-input"),
   exampleButton: document.getElementById("example-button"),
   workspace: document.getElementById("workspace"),
@@ -75,7 +76,6 @@ const state = {
   // player's own until something else is painted: {board, cands}.
   preview: null,
   highlight: null, // {focus, support, houses, eliminations, placements}
-  templates: null,
 };
 
 /** Shorthand for a message in the language the page is set to. */
@@ -91,12 +91,6 @@ const escapeHtml = (text) =>
 function setStatus(element, message, kind = "") {
   element.textContent = message;
   element.className = kind ? `status is-${kind}` : "status";
-}
-
-/** Templates are built once, lazily: it costs a few canvas draws. */
-function templates() {
-  if (!state.templates) state.templates = buildDigitTemplates();
-  return state.templates;
 }
 
 // --- board ----------------------------------------------------------------
@@ -338,15 +332,23 @@ function handleKeydown(event) {
 
 // --- image input ----------------------------------------------------------
 
+/**
+ * Longest side of the picture that is read. A phone camera gives four times
+ * this, which costs hundreds of megabytes and tells the reader nothing more.
+ */
+const MAX_SIDE = 2600;
+
 /** Draw an image source onto a canvas and hand back its raw pixels. */
 async function toImageData(source) {
   const bitmap = await createImageBitmap(source);
+  const scale = Math.min(1, MAX_SIDE / Math.max(bitmap.width, bitmap.height));
   const canvas = document.createElement("canvas");
-  canvas.width = bitmap.width;
-  canvas.height = bitmap.height;
+  canvas.width = Math.round(bitmap.width * scale);
+  canvas.height = Math.round(bitmap.height * scale);
   const context = canvas.getContext("2d", { willReadFrequently: true });
-  context.drawImage(bitmap, 0, 0);
-  const data = context.getImageData(0, 0, bitmap.width, bitmap.height);
+  context.imageSmoothingQuality = "high";
+  context.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+  const data = context.getImageData(0, 0, canvas.width, canvas.height);
   bitmap.close?.();
   return data;
 }
@@ -355,7 +357,9 @@ async function handleImage(blob) {
   setStatus(dom.readStatus, say("read.working"));
   try {
     const image = await toImageData(blob);
-    const result = readPuzzleFromImage(image.data, image.width, image.height, templates(), state.lang);
+    // The reading holds the page for up to a second or two. Let the message show first.
+    await new Promise((resolve) => setTimeout(resolve, 30));
+    const result = readPuzzleFromImage(image.data, image.width, image.height, state.lang);
     if (!result.ok) {
       setStatus(dom.readStatus, result.reason, "error");
       dom.readerDetails.hidden = true;
@@ -911,11 +915,14 @@ function wire() {
       dom.fileInput.click();
     }
   });
-  dom.fileInput.addEventListener("change", () => {
-    const file = dom.fileInput.files?.[0];
-    if (file) handleImage(file);
-    dom.fileInput.value = "";
-  });
+  dom.cameraButton.addEventListener("click", () => dom.cameraInput.click());
+  for (const input of [dom.fileInput, dom.cameraInput]) {
+    input.addEventListener("change", () => {
+      const file = input.files?.[0];
+      if (file) handleImage(file);
+      input.value = "";
+    });
+  }
 
   for (const type of ["dragenter", "dragover"]) {
     dom.dropzone.addEventListener(type, (event) => {

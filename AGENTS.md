@@ -230,13 +230,14 @@ Reference a project ADR with its project so the number is unambiguous (path, or 
 | [prime-sieve-arcs 0002](web-projects/prime-sieve-arcs/adr/0002-redraw-every-frame-zooming-camera.md) | Redraw every frame because the camera zooms out, so any frame can be drawn directly |
 | [whatsapp-no-contact 0001](web-projects/whatsapp-no-contact/adr/0001-loose-number-checks-no-phone-library.md) | Check numbers loosely against E.164 and ship no phone-number library |
 | [sudoku-screenshot-coach 0001](web-projects/sudoku-screenshot-coach/adr/0001-explain-with-human-techniques-not-a-solver.md) | Explain moves with human techniques, not with the solver's answer |
-| [sudoku-screenshot-coach 0002](web-projects/sudoku-screenshot-coach/adr/0002-read-digits-by-template-match-not-an-ocr-library.md) | Read digits by template match, with digit shapes the tool carries itself |
+| [sudoku-screenshot-coach 0002](web-projects/sudoku-screenshot-coach/adr/0002-read-digits-with-a-small-network-not-an-ocr-library.md) | Read digits with a small network trained in the project, not with an OCR library |
 | [sudoku-screenshot-coach 0003](web-projects/sudoku-screenshot-coach/adr/0003-tell-pencil-marks-from-digits-by-measured-size.md) | Tell pencil marks from digits by measured size, and repair the rest with the rules |
 | [sudoku-screenshot-coach 0004](web-projects/sudoku-screenshot-coach/adr/0004-one-message-catalogue-for-generated-explanations.md) | One message catalogue, so generated explanations translate too |
 | [sudoku-screenshot-coach 0005](web-projects/sudoku-screenshot-coach/adr/0005-judge-the-grid-at-full-resolution-and-each-cell-against-itself.md) | Judge the grid at full resolution, and each cell against itself |
 | [sudoku-screenshot-coach 0006](web-projects/sudoku-screenshot-coach/adr/0006-one-candidate-state-shared-by-the-grid-and-the-coach.md) | One candidate state, shared by the grid and the coach |
 | [sudoku-screenshot-coach 0007](web-projects/sudoku-screenshot-coach/adr/0007-uniqueness-techniques-run-only-on-a-grid-with-one-answer.md) | Uniqueness techniques run only on a grid with one answer |
 | [sudoku-screenshot-coach 0008](web-projects/sudoku-screenshot-coach/adr/0008-hints-in-three-levels.md) | Hints in three levels, with the answer last |
+| [sudoku-screenshot-coach 0009](web-projects/sudoku-screenshot-coach/adr/0009-read-a-photo-of-paper.md) | Read a photo of paper: rules found piece by piece, bent paper straightened, any side up |
 | [spanish-random-word 0001](web-projects/spanish-random-word/adr/0001-word-list-in-the-repo-definitions-from-wiktionary.md) | The word list lives in the repository, and the definitions come from Wiktionary |
 | [unit-converter 0001](web-projects/unit-converter/adr/0001-one-input-box-instead-of-pickers.md) | One input box carries the whole interface; no category picker, no dropdowns |
 | [unit-converter 0002](web-projects/unit-converter/adr/0002-answer-every-unit-ordered-by-usefulness.md) | Answer every compatible unit at once, ordered by commonness plus readability |

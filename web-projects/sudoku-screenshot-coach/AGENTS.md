@@ -1,16 +1,17 @@
 # web-projects/sudoku-screenshot-coach/AGENTS.md
 
-Reads a sudoku out of a screenshot and explains the next move with the technique
+Reads a sudoku out of a screenshot or a photo of paper and explains the next move with the technique
 a human player would use, in English or Spanish. Vanilla ES modules, no build
 step, nothing fetched at run time.
 Human docs: [README.md](README.md). Decision records: [ADR 0001](adr/0001-explain-with-human-techniques-not-a-solver.md),
-[ADR 0002](adr/0002-read-digits-by-template-match-not-an-ocr-library.md),
+[ADR 0002](adr/0002-read-digits-with-a-small-network-not-an-ocr-library.md),
 [ADR 0003](adr/0003-tell-pencil-marks-from-digits-by-measured-size.md),
 [ADR 0004](adr/0004-one-message-catalogue-for-generated-explanations.md),
 [ADR 0005](adr/0005-judge-the-grid-at-full-resolution-and-each-cell-against-itself.md),
 [ADR 0006](adr/0006-one-candidate-state-shared-by-the-grid-and-the-coach.md),
 [ADR 0007](adr/0007-uniqueness-techniques-run-only-on-a-grid-with-one-answer.md),
-[ADR 0008](adr/0008-hints-in-three-levels.md).
+[ADR 0008](adr/0008-hints-in-three-levels.md),
+[ADR 0009](adr/0009-read-a-photo-of-paper.md).
 
 ## Module map (pure logic is separated from the DOM so it can be unit-tested)
 
@@ -27,11 +28,13 @@ Human docs: [README.md](README.md). Decision records: [ADR 0001](adr/0001-explai
 | `i18n.js` | yes | The one message catalogue, `t()` and `joinList()`. Root of all text. |
 | `urlState.js` | yes | Parse and serialize `p` (puzzle), `m` (mode) and `lang`. Root ADR 0006. |
 | `vision/imaging.js` | yes | Grayscale, downscale, integral image, adaptive threshold, dilate. |
-| `vision/detect.js` | yes | Connected shapes, corner finding, homography, warp, grid scoring. |
-| `vision/digits.js` | yes | Cell cropping, per-cell thresholding, shape picking, glyph normalising, nearest-template match. |
-| `vision/builtinDigits.js` | yes | Digit shapes as stroke paths, so the reader needs no system font. |
-| `vision/fonts.js` | no | Draws the reference pictures on a canvas, from device fonts and the built-in paths. |
-| `vision/testFixtures.js` | yes | Test-only. Draws synthetic screenshots with clutter, pencil marks and highlights. |
+| `vision/detect.js` | yes | Connected shapes, corner finding, homography, warp, and the order of the searches. |
+| `vision/lattice.js` | yes | Finds the 180 pieces of rule in a flattened grid, scores it, and straightens bent paper. ADR 0009. |
+| `vision/digits.js` | yes | Cell cropping, per-cell thresholding, light levelling, shape picking, and the picture the network reads. |
+| `vision/digitNet.js` | yes | Runs the small network: a digit picture in, ten chances out. ADR 0002. |
+| `vision/digitWeights.js` | yes | The trained numbers. Generated: never edit it by hand. |
+| `tools/train-digits/` | no | The scripts that train the network. The page never loads them. |
+| `vision/testFixtures.js` | yes | Test-only. Draws synthetic screenshots with clutter, pencil marks and highlights, and turns one into a photo of a page (`photograph`). |
 | `techniqueFixtures.js` | yes | Test-only. One grid per technique, read by `techniques.test.js` and `explain.test.js`. |
 | `deployStamp.js` | yes | Reads the deploy stamp out of this page's `<head>` and writes the "deployed at" line. Fetches nothing. Root ADR 0013. |
 | `app.js` | no | DOM controller: input, board painting, coaching output, language switch. |
@@ -67,22 +70,23 @@ edits -> `coach.nextHint` -> `techniques` find a Move -> `explain` writes it ->
   its explanation keys in **every** language, or `i18n.test.js` fails. See ADR 0004.
 - **Phrase a message so its slots keep their order in every language.** The
   explanation code fills slots by name and never reorders them.
-- **`normalizeGlyph` must ignore ink outside the box it is given.** A narrow
-  digit such as a 1 is scaled up a lot, and without that hard edge the sampling
-  reaches sideways into other ink in the cell. That bug turned a real 1 into a 4.
-  There is a test for it; do not remove the bounds check.
+- **`digitPatch` must ignore ink of any other shape in the cell.** A narrow digit
+  such as a 1 leaves a wide space on both sides, and a pencil mark in that space
+  once turned a real 1 into a 4. There is a test for it.
+- **Train the network again after any change to how a cell is cut.** The training
+  samples go through `cropCell` and `readCell`, so a change there shows the
+  network pictures it has never seen. `tools/train-digits/README.md` holds the steps.
+- **Judge the reader on real photos, not on the training number.** Clone the public
+  `wichtounet/sudoku_dataset` (200 newspaper photos with answers) outside this
+  repository. It states no licence, so never commit its photos and never train on them.
 - **Pencil marks are told from digits by height, not by position.** Take the
   tallest connected shape in the cell, then compare it with the digit height
   measured across this grid. The numbers behind the thresholds are in ADR 0003,
   measured from a real screenshot. Change them only against new measurements.
-- **The reference pictures must not depend on device fonts.** `fonts.js` merges
-  the browser's typefaces with the built-in stroke paths. On a machine where
-  every family falls back to one face, the built-ins are all that keeps the
-  reader working. See ADR 0002.
 - **The grid finder tries both polarities and three amounts of gap-closing.** A
   dark-mode screenshot is a light grid on a dark page, and a hairline rule breaks
   into pieces unless the ink is grown first. The winner is the candidate whose
-  flattened square really holds ten lines each way, not the biggest shape.
+  flattened square really holds the pieces of ten lines each way, not the biggest shape.
 - **Candidates are found on the small image but scored on the full-size one.**
   Do not move the scoring back onto the downscaled image to save time. A phone
   screenshot is tall, so fitting its longest side to the working limit shrinks
@@ -91,7 +95,7 @@ edits -> `coach.nextHint` -> `techniques` find a Move -> `explain` writes it ->
 - **A candidate must be mostly empty, not just full of lines.** A solid block has
   a dense row at every position and would score a perfect grid. The ink-share
   check is what rejects it; keep it ahead of the line count.
-- **Each cell is thresholded against its own pixels** (`cellInkMask`, Otsu). An
+- **Each cell is thresholded against its own pixels** (`splitCell`, Otsu). An
   app paints a block of colour behind a digit, and a threshold taken across the
   page marks part of that block as ink, where it merges with the digit into one
   cell-filling shape. Never go back to a single mask for the whole grid.
@@ -144,9 +148,15 @@ edits -> `coach.nextHint` -> `techniques` find a Move -> `explain` writes it ->
   on the grid. Take both from `hintAtLevel`. See ADR 0008.
 - **A step of the full solution is painted on its own grid.** `state.preview`
   holds the board of that moment, and `state.board` stays the player's own.
-- **The grid finder judges faint rules in a second search.** `RULE_SEARCHES` in
-  `vision/detect.js` runs the narrow window only when the normal one finds no
-  grid. Keep that order: the narrow window sees more noise. See ADR 0005.
+- **Keep the order of `SEARCHES` in `vision/detect.js`.** The normal threshold runs
+  first, and the gentle ones run only when it finds no clear grid, because they see
+  more noise. See ADR 0005 and ADR 0009.
+- **Never look for a rule as one straight row of pixels.** Paper bends, so
+  `lattice.js` looks at each rule one cell at a time. A piece must also stand out
+  from the paper beside it, or a block of text scores as a grid.
+- **The solver must see a digit with no place left** (`placeLoneDigits`). A bad
+  reading is a sparse grid with no answer, and without that check the search froze
+  the page for minutes.
 - **All external text is escaped through `escapeHtml` before `innerHTML`.** The
   explanations are generated, but they carry digits and cell names built from
   user-editable state. Keep the escaping.

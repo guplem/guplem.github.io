@@ -41,16 +41,18 @@ Size, in `vision/digits.js`:
 3. Measure how tall the digits of **this** grid are: the tall end of what the
    grid shows, taking the ninetieth percentile so one odd shape cannot move the
    mark.
-4. A shape is a digit when it reaches both 35 percent of the cell and 55 percent
+4. A shape is a digit when it reaches both 31 percent of the trimmed cell and 55 percent
    of that measured height. The first test carries a grid that is all marks and
    no digits; the second carries a grid whose digits are drawn small.
 
 Repair, in `recognize.js`: after reading, check the grid. A real puzzle has
-exactly one solution. When the reading breaks a rule or cannot be completed, try
-the cells the reader was least sure about, one and then two at a time, swapping
-each for its runner-up digit or for blank, and keep the first change that makes
-the grid a proper puzzle again. A reading that is already one proper puzzle is
-never touched.
+exactly one solution. When the reading breaks a rule or cannot be completed, look
+for the most likely grid that is a proper puzzle. The network gives a chance to
+every digit in every cell (ADR 0002), so each change has a cost: how far it goes
+against those chances. The search tries sets of up to four changes, cheapest
+first, and keeps the first that works. A grid that has several answers may just
+be unfinished, so there only a near tie may change. A reading that is already one
+proper puzzle is never touched.
 
 The page always shows the grid it read, marks the doubtful cells, says which
 cells it repaired, and lets the player edit any of it.
@@ -71,13 +73,13 @@ cells it repaired, and lets the player edit any of it.
 **Negative:**
 
 - A grid holding only pencil marks and no placed digits would read the marks as
-  digits. The absolute floor of 35 percent limits this, and the rules check
+  digits. The absolute floor of 31 percent limits this, and the rules check
   usually rejects the result, but it is not impossible.
 - The repair can only fix a misreading that breaks the rules. A wrong digit that
   happens to leave the grid solvable passes through, which is why the page marks
   doubtful cells rather than hiding its uncertainty.
 - The repair calls the solver several times, so a badly broken reading costs more
-  work than a clean one. The search is bounded by the shortlist sizes.
+  work than a clean one. The search is bounded by `MAX_TRIALS` and `MAX_CHECKS`.
 
 ## Scope
 

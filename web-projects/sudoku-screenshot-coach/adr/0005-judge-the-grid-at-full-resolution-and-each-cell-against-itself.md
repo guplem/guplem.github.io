@@ -59,14 +59,13 @@ For the grid:
   can imitate a grid once it is blown up; the real puzzle is the biggest thing
   that looks like one.
 
-- When no candidate passes, the search runs once more and judges the rules
-  through a narrow window (8 pixels) with a small tolerance (3 percent). Many
-  apps draw the rules inside a box very faint. In the normal window, a bright
-  digit or a thick border nearby outweighs such a rule. Measured on a dark grid
-  whose thin rules sit 24 levels from the page, the score goes from 0.35 to 0.90.
-  The second search is only a fallback, because it also picks up more noise.
+- When the normal search finds no clear grid, it runs again and judges the rules
+  through a narrow window with a small tolerance (`SEARCHES`). Many apps draw the
+  rules inside a box very faint. In the normal window, a bright digit or a thick
+  border nearby outweighs such a rule. The gentle searches come last, because
+  they also pick up more noise.
 
-For the cells: `cellInkMask` splits each cell by Otsu's method, the brightness
+For the cells: `splitCell` splits each cell by Otsu's method, the brightness
 cut that best separates that cell's own pixels into two groups. A cell is a small
 patch with at most two populations, so this is well suited to it. When the two
 groups sit closer together than `MIN_CELL_CONTRAST`, the cell holds one shade
@@ -92,18 +91,18 @@ reported as holding nothing.
 - Scoring reads from the full-resolution image, so a very large photograph costs
   more memory traffic per candidate than before. The number of candidates is
   capped, and the flattened square is a fixed size, so the extra cost is bounded.
-- Otsu assumes a cell holds two brightness groups. A cell crossed by a strong
-  shadow, as a photograph taken at an angle might be, has three, and the cut
-  would fall in the wrong place. Screenshots, the case this tool is for, do not
-  do that.
+- Otsu assumes a cell holds two brightness groups. A cell crossed by the edge of
+  a shadow has three. `levelCell` takes the slope of the light out first, which
+  covers a photo (ADR 0009), but not a hard-edged shadow inside one cell.
 - `MIN_CELL_CONTRAST` is a measured number, not a derived one. Too low and the
   noise in an empty cell becomes a digit; too high and a faint digit is lost. It
   sits at 45, between the 128 that separates a digit from its highlight and the
-  wobble of about 12 that a flat cell shows.
+  wobble of about 12 that a flat cell shows. A photo with less contrast lowers
+  the limit (ADR 0009).
 
 ## Scope
 
 This covers the vision pipeline of this project. It refines ADR 0002, which chose
-template matching over an OCR library, and ADR 0003, which separates pencil marks
+a small network of its own over an OCR library, and ADR 0003, which separates pencil marks
 from digits by size: both still hold, and both now work on a mask taken cell by
 cell rather than across the whole grid.

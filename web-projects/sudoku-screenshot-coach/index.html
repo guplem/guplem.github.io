@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="theme-color" content="#0f1523" />
-  <meta name="description" content="Drop a screenshot that has a sudoku somewhere in it. The tool finds the grid, reads the digits, and explains the next best move with the technique a human solver would use — or shows the full solution." />
+  <meta name="description" content="Take a photo of a sudoku on paper, or drop a screenshot that has one somewhere in it. The tool finds the grid, reads the digits, and explains the next best move with the technique a human solver would use — or shows the full solution." />
   <title>Sudoku Screenshot Coach · Next Move Explained · Guillem Poy</title>
   <link rel="canonical" href="https://triunitystudios.com/web-projects/sudoku-screenshot-coach/" />
   <!-- Search-engine and link-preview data, from data/projects/. Never hand-edit:
@@ -12,7 +12,7 @@
   <!-- BEGIN GENERATED:WEB-PROJECT-META -->
   <meta property="og:type" content="website" />
   <meta property="og:title" content="Sudoku Screenshot Coach" />
-  <meta property="og:description" content="Sudoku Screenshot Coach is a web tool that takes a screenshot with a sudoku anywhere in it, finds the grid, reads the digits, and explains the next best move and why it is forced — in English or Spanish." />
+  <meta property="og:description" content="Sudoku Screenshot Coach is a web tool that takes a screenshot or a photo of a printed page with a sudoku anywhere in it, finds the grid, reads the digits, and explains the next best move and why it is forced — in English or Spanish." />
   <meta property="og:url" content="https://triunitystudios.com/web-projects/sudoku-screenshot-coach/" />
   <meta property="og:image" content="https://triunitystudios.com/resources/images/projects/sudokuScreenshotCoach.webp" />
   <meta property="og:image:alt" content="A sudoku grid on a phone with the cells that force the move highlighted, and an arrow to the coach's card: place 6 in r1c4, a Naked Single, with the reason and how the technique works." />
@@ -23,7 +23,7 @@
     "@type": "WebApplication",
     "name": "Sudoku Screenshot Coach",
     "url": "https://triunitystudios.com/web-projects/sudoku-screenshot-coach/",
-    "description": "Sudoku Screenshot Coach is a web tool that takes a screenshot with a sudoku anywhere in it, finds the grid, reads the digits, and explains the next best move and why it is forced — in English or Spanish.",
+    "description": "Sudoku Screenshot Coach is a web tool that takes a screenshot or a photo of a printed page with a sudoku anywhere in it, finds the grid, reads the digits, and explains the next best move and why it is forced — in English or Spanish.",
     "image": "https://triunitystudios.com/resources/images/projects/sudokuScreenshotCoach.webp",
     "applicationCategory": "UtilitiesApplication",
     "operatingSystem": "Any",
@@ -61,8 +61,7 @@
     </div>
     <h1 data-i18n="ui.title">Sudoku Screenshot Coach</h1>
     <p class="subtitle" data-i18n="ui.subtitle">
-      Drop in a screenshot with a sudoku somewhere in it. The tool finds the grid, reads the digits,
-      and tells you the next move to make, and why that move is forced.
+      Take a photo of a sudoku on paper, or drop in a screenshot that has one somewhere in it. The tool finds the grid, reads the digits, and tells you the next move to make, and why that move is forced.
     </p>
   </header>
 
@@ -77,15 +76,18 @@
           <path d="M4 16v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3M12 3v13M7 8l5-5 5 5"
                 fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
         </svg>
-        <p class="dropzone-title" data-i18n="ui.drop.title">Drop a screenshot, paste it, or choose a file</p>
+        <p class="dropzone-title" data-i18n="ui.drop.title">Drop a screenshot or a photo, paste it, or choose a file</p>
         <p id="dropzone-hint" class="dropzone-hint" data-i18n="ui.drop.hint">
-          The sudoku can sit anywhere in the picture, next to anything else. Press Ctrl+V (Cmd+V on a
-          Mac) to paste one straight from the clipboard.
+          The sudoku can sit anywhere in the picture, on a screen or on paper, printed or filled in by hand. Press Ctrl+V (Cmd+V on a Mac) to paste one straight from the clipboard.
         </p>
         <input id="file-input" type="file" accept="image/*" hidden />
       </div>
+      <!-- `capture` opens the camera of a phone. A computer ignores it, so the
+           button shows on touch screens only. -->
+      <input id="camera-input" type="file" accept="image/*" capture="environment" hidden />
 
       <p class="row">
+        <button id="camera-button" class="primary-button" type="button" data-i18n="ui.camera">Take a photo</button>
         <button id="example-button" class="ghost-button" type="button" data-i18n="ui.example">Load an example puzzle</button>
         <button id="clear-button" class="ghost-button" type="button" data-i18n="ui.clear">Clear the grid</button>
       </p>
