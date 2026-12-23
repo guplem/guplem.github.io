@@ -1,6 +1,7 @@
 # Sudoku Screenshot Coach
 
-Drop in a screenshot that has a sudoku somewhere in it. The tool finds the grid,
+Take a photo of a sudoku on paper, or drop in a screenshot that has one somewhere
+in it. The tool finds the grid,
 reads the digits, and tells you the next move to make and why that move is
 forced. In English or Spanish.
 
@@ -13,6 +14,9 @@ you can stop as soon as you see it yourself.
 - **Reads a screenshot, not just a clean grid.** The sudoku can sit anywhere in
   the picture, next to a header, a timer, buttons or an advertisement. Drop a
   file, paste from the clipboard with `Ctrl+V`, or choose a file.
+- **Reads a photo of a real page.** A newspaper or a book, with blur, shadows, bent
+  paper, or taken at an angle or on its side. On a phone, "Take a photo" opens the
+  camera. It also reads digits written by hand, a little less surely than print.
 - **Ignores your pencil marks.** The small candidate digits you write in the
   corners are measured and skipped, so they never become placed digits.
 - **Reads highlighted cells.** Apps paint a block of colour behind the digit you
