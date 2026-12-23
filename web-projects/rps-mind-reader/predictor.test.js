@@ -41,6 +41,7 @@ describe("createModel", () => {
     expect(m.pHist).toEqual([]);
     expect(m.aHist).toEqual([]);
     expect(m.oHist).toEqual([]);
+    expect(m.guard).toEqual({ form: 0, roundsLeft: 0, nextLength: 20 });
   });
 });
 
@@ -166,8 +167,7 @@ describe("persistence via replay", () => {
     expect(rebuilt.pHist).toEqual(live.pHist);
     expect(rebuilt.aHist).toEqual(live.aHist);
     expect(rebuilt.oHist).toEqual(live.oHist);
-    expect(rebuilt.lastAI).toEqual(live.lastAI);
-    expect(rebuilt.lastOutcome).toEqual(live.lastOutcome);
+    expect(rebuilt.guard).toEqual(live.guard);
     // The next decision matches too (its deterministic part).
     expect(decide(rebuilt, () => 0)).toEqual(decide(live, () => 0));
   });
@@ -188,12 +188,12 @@ describe("count aging (COUNT_DECAY) and score floor (LL_SCORE_FLOOR)", () => {
     const n = 40;
     for (let i = 0; i < n; i++) learn(m, "rock", "paper"); // constant player
     const p0 = m.tables.p0[""]; // unconditional context: always active
-    expect(Number.isInteger(p0.rock)).toBe(false); // decayed float, not a raw count
-    expect(p0.rock).toBeGreaterThan(0);
-    expect(p0.rock).toBeLessThan(n); // EMA stays below the naive sum of n
-    expect(p0.rock).toBeLessThan(200); // and below the steady-state cap 1/(1-COUNT_DECAY)
-    expect(p0.paper).toBe(0); // unobserved moves never go negative under decay
-    expect(p0.scissors).toBe(0);
+    expect(Number.isInteger(p0[0])).toBe(false); // decayed float, not a raw count
+    expect(p0[0]).toBeGreaterThan(0);
+    expect(p0[0]).toBeLessThan(n); // EMA stays below the naive sum of n
+    expect(p0[0]).toBeLessThan(200); // and below the steady-state cap 1/(1-COUNT_DECAY)
+    expect(p0[1]).toBe(0); // unobserved moves never go negative under decay
+    expect(p0[2]).toBe(0);
   });
 
   test("rebuildModel reproduces the float model exactly across a strategy switch", () => {
@@ -223,5 +223,99 @@ describe("count aging (COUNT_DECAY) and score floor (LL_SCORE_FLOOR)", () => {
     expect(m.llScores.p0).toBeCloseTo(CTX_DECAY * seeded + UNIFORM_LL, 10);
     // Had storage been floored, it would sit ~9.6 higher -- guard against that regression.
     expect(m.llScores.p0).toBeLessThan(CTX_DECAY * LL_SCORE_FLOOR + UNIFORM_LL - 1);
+  });
+});
+
+// Net per round, AI view, against a scripted player.
+function netOf(playerFn, n, seed) {
+  const { tally } = playSeries(createModel(), playerFn, n, rng(seed));
+  return (tally.aiWin - tally.aiLoss) / n;
+}
+const meanNet = (makePlayer, n, games = 8) => {
+  let sum = 0;
+  for (let seed = 1; seed <= games; seed++) sum += netOf(makePlayer(rng(seed + 100)), n, seed);
+  return sum / games;
+};
+
+describe("relative contexts (which way the player turns, not which hand)", () => {
+  // The player turns the same way as last time in 3 rounds of 4. No single hand and no
+  // "after rock comes paper" rule describes this habit well, but the turn does.
+  const momentum = (random) => {
+    let step = 1;
+    return (i, rounds) => {
+      if (!rounds.length) return "rock";
+      if (random() < 0.25) step = 3 - step;
+      return shift(rounds[rounds.length - 1].p, step);
+    };
+  };
+
+  test("reads a player who keeps turning the same way inside 40 rounds", () => {
+    expect(meanNet(momentum, 40, 60)).toBeGreaterThan(0.37);
+  });
+});
+
+describe("human prior", () => {
+  test("after two turns the same way it expects the player to keep turning that way", () => {
+    for (const first of MOVES) {
+      for (const step of [1, 2]) {
+        const m = createModel();
+        learn(m, first, first);
+        learn(m, shift(first, step), first);
+        learn(m, shift(first, 2 * step), first);
+        expect(decide(m, () => 0).predictedPlayerMove).toBe(shift(first, 3 * step));
+      }
+    }
+  });
+});
+
+describe("a player who outguesses the bot", () => {
+  test("a player who beats the bot's habit-based move gets beaten in turn", () => {
+    // Runs the first-level bot (no second-guess contexts) and throws the counter to it.
+    const outguesser = () => {
+      const copy = createModel();
+      return (i, rounds) => {
+        if (rounds.length) learn(copy, rounds[rounds.length - 1].p, rounds[rounds.length - 1].a);
+        const own = { ...copy, tables: { ...copy.tables, g0: {}, g1: {} } };
+        return counter(decide(own, () => 0).aiMove);
+      };
+    };
+    expect(meanNet(outguesser, 150)).toBeGreaterThan(0.5);
+  });
+
+  test("an exact copy of the bot cannot drain it: the guard falls back to random", () => {
+    const exactCopy = (random) => {
+      const copy = createModel();
+      return (i, rounds) => {
+        if (rounds.length) learn(copy, rounds[rounds.length - 1].p, rounds[rounds.length - 1].a);
+        return counter(decide(copy, random).aiMove);
+      };
+    };
+    expect(meanNet(exactCopy, 300)).toBeGreaterThan(-0.2);
+  });
+
+  test("a guarded round is random, announces no prediction, and says it is guarded", () => {
+    const m = createModel();
+    for (let i = 0; i < 5; i++) learn(m, "rock", "rock");
+    expect(decide(m, () => 0.9).guarded).toBe(false);
+    m.guard.roundsLeft = 3;
+    const d = decide(m, () => 0.9);
+    expect(d).toEqual({
+      aiMove: "scissors",
+      predictedPlayerMove: null,
+      confident: false,
+      confidence: null,
+      guarded: true,
+    });
+  });
+
+  test("replay rebuilds the guard state", () => {
+    const live = createModel();
+    const copy = createModel();
+    const { rounds } = playSeries(live, (i, past) => {
+      if (past.length) learn(copy, past[past.length - 1].p, past[past.length - 1].a);
+      return counter(decide(copy, () => 0).aiMove);
+    }, 60, rng(4));
+    expect(live.guard.nextLength).toBeGreaterThan(20); // it did trigger
+    expect(rebuildModel(rounds)).toEqual(live);
   });
 });

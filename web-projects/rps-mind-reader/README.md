@@ -16,30 +16,29 @@ Rock-paper-scissors against an AI that learns your habits and tries to beat you.
 
 ## How the AI works
 
-Instead of a heavy neural network, the bot is a small **Bayesian mixture of
-variable-order context models**. Several cheap models each predict your *next-move
-distribution* from a different slice of history — your own recent moves (a
-variable-order **Markov / PPM** family), recent `(you, AI)` exchanges, recent
-outcomes (win-stay/lose-shift), the AI's last move (for when you chase or counter
-it), and joint situational patterns (your move × the AI's move × the outcome). Each
-model is weighted by how well it has *predicted you lately* (a
-recency-decayed log-likelihood, softmaxed), and every model votes for the move with
-the best **expected value** against its own forecast. Reasoning over the whole
-distribution — not just the single most likely move — is what lets it punish even
-50/50 habits like "never repeat the same throw." It also **forgets stale habits**:
-both the model weights and the per-pattern counts decay over time, so if you switch
-tactics mid-game it re-reads you within a handful of rounds instead of clinging to
-your old pattern. When there's no signal yet (or against truly random play) it sits
-at the unexploitable ~even baseline.
+Instead of a heavy neural network, the bot is a small **mixture of context models**.
+Each model forecasts your next move from a different slice of history:
 
-This algorithm was chosen by an **objective benchmark** (`benchmark.js`, a battery
-of opponent strategies) after pitting several from-scratch designs against each
-other; it beats the earlier ensemble both on that battery and on held-out
-opponents. It's tiny, trains instantly, runs fully offline, and is a better fit for
-rock-paper-scissors than a neural network would be. See
-[ADR 0001](adr/0001-custom-statistical-predictor-no-ml-library.md) for the
-reasoning, and [root ADR 0007](../../adr/0007-localstorage-for-private-session-persistence.md)
-for why state is kept in `localStorage`.
+- **Which hand** you throw after your last moves, or after the last round.
+- **Which way you turn** from your last hand: repeat it, go one step on (rock to paper),
+  or two. One example teaches the bot the habit for all three hands, so it learns fast.
+- **Whether you outguess it**: if you often beat the bot's obvious move, it expects that too.
+
+The bot trusts each model by how well it has predicted *you* lately. It blends the
+forecasts and plays the move with the best **expected value**. That is how it punishes even
+50/50 habits like "never repeat the same throw". Old habits fade from its memory, so it
+re-reads you after you switch tactics.
+
+It also starts with a little knowledge of people in general, measured on 50 real players:
+they rarely repeat a hand, and they tend to keep turning the same way. If its own plan keeps
+losing, you have read it, so it plays at random for a while. Random play cannot be beaten on
+average.
+
+The design was chosen by measurement: a set of scripted opponents, plus real games between
+people that `bench/human.js` replays. See
+[ADR 0001](adr/0001-custom-statistical-predictor-no-ml-library.md) for the reasoning, and
+[root ADR 0007](../../adr/0007-localstorage-for-private-session-persistence.md) for why
+state is kept in `localStorage`.
 
 ## How to Run
 
@@ -95,7 +94,8 @@ ceiling — the most edge any predictor could extract from that style.
 
 For deeper work on the AI — measuring how fast it recovers when you change tactics
 mid-game — `bench/` holds a richer evaluation suite (a switching-opponent battery
-with post-switch recovery metrics and acceptance gates). See
+with post-switch recovery metrics and acceptance gates), and
+`bench/human.js` scores the bot on 31 recorded games between real people. See
 [`bench/README.md`](bench/README.md) for the iteration workflow and
 [`AGENTS.md`](AGENTS.md) for the design notes and the log of strategies already
 tried and rejected.

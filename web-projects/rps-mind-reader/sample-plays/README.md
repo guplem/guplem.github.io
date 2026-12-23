@@ -45,7 +45,7 @@ Each file is the app's exported state:
 Reported by `realplay-bench.js` and `bench/suite.js`:
 
 - **replay** — net if the AI re-faced this exact move sequence (fixed-sequence sanity check; noisier).
-- **vs-model** — net vs a reactive model fit to the session (the primary held-out signal).
+- **vs-model** — net vs a reactive model fit to the session (information only, see ADR 0002).
 
 ## Current corpus
 
