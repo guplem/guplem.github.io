@@ -10,7 +10,7 @@
 //
 // Messages, all JSON over a link (link.js):
 //
-//   guest -> host   hello   { protocol, app, player: { id, name }, v }
+//   guest -> host   hello   { protocol, app, player: { id, name }, v, takeOver? }
 //                   intent  { i }
 //                   restore { v, s }      only when the host asks for it
 //   host -> guest   welcome { room, host: { id, name } }
@@ -18,7 +18,7 @@
 //                   peers   { list }
 //                   refuse  { reason }    "app", "protocol", "id-in-use", or the game's own
 //                   restore?              "you hold a newer board than I do"
-//                   bye     { reason }    "removed", "host-left", or the game's own
+//                   bye     { reason }    "removed", "host-left", "replaced", or the game's own
 //
 // The sender of an intent is the link it came in on, never a field in the
 // message, so a guest cannot act for somebody else.
@@ -96,7 +96,10 @@ export function createHost({ app, room, self, state, version = 0, apply, admit, 
     }
 
     const old = peers.get(player.id);
-    if (old && old.link !== link) old.link.close();
+    if (old && old.link !== link) {
+      old.link.send({ t: "bye", reason: "replaced" });
+      old.link.close();
+    }
     const peer = { id: player.id, name: player.name, link, status: "live" };
     peers.set(player.id, peer);
 
@@ -137,7 +140,8 @@ export function createHost({ app, room, self, state, version = 0, apply, admit, 
           }
           const hello = { id: String(message.player?.id ?? ""), name: String(message.player?.name ?? "").slice(0, 24) };
           const holder = peers.get(hello.id);
-          if (!hello.id || hello.id === self.id || (holder && holder.status === "live" && holder.link !== link)) {
+          const taken = holder && holder.status === "live" && holder.link !== link && message.takeOver !== true;
+          if (!hello.id || hello.id === self.id || taken) {
             // The link stays open: the guest picks a fresh id and says hello again.
             link.send({ t: "refuse", reason: "id-in-use" });
             return;
@@ -236,6 +240,9 @@ export function createHost({ app, room, self, state, version = 0, apply, admit, 
  * @param {() => string} [options.freshId] - Makes a new id when the host
  *   says this one is already sitting at the table (a second tab).
  * @param {(id: string) => void} [options.onIdChange] - Told about that new id.
+ * @param {boolean} [options.takeOver] - Take this player's seat even when an
+ *   older page still holds it. A reconnect needs it: the host can believe for
+ *   some seconds that the lost connection is alive.
  * @param {(change: object) => void} [options.onChange] - Called with
  *   `{ state, version, peers, status }` after every change.
  * @param {(reason: string) => void} [options.onRefuse]
@@ -249,6 +256,7 @@ export function createGuest({
   version = 0,
   freshId = () => `p${Math.random().toString(36).slice(2, 10)}`,
   onIdChange = () => {},
+  takeOver = false,
   onChange = () => {},
   onRefuse = () => {},
   onClose = () => {},
@@ -275,7 +283,14 @@ export function createGuest({
   };
 
   const hello = () =>
-    link.send({ t: "hello", protocol: PROTOCOL, app, player: { id: me.id, name: me.name }, v: currentVersion });
+    link.send({
+      t: "hello",
+      protocol: PROTOCOL,
+      app,
+      player: { id: me.id, name: me.name },
+      v: currentVersion,
+      ...(takeOver ? { takeOver: true } : {}),
+    });
 
   link.listen({
     message(message) {

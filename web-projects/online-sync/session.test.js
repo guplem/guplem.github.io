@@ -274,3 +274,24 @@ describe("versions and restoring", () => {
     expect(a.guest.state.count).toBe(7);
   });
 });
+
+describe("taking over a seat", () => {
+  it("replaces a live link of the same player when the guest asks for it", async () => {
+    const { host } = makeHost();
+    const first = join(host, { id: "a", name: "Ama" }, { takeOver: true });
+    await settle();
+    const second = join(host, { id: "a", name: "Ama" }, { takeOver: true });
+    await settle();
+    expect(first.seen.closed).toBe("replaced");
+    expect(second.guest.self.id).toBe("a");
+    expect(second.guest.status).toBe("live");
+    expect(host.peers.filter((p) => p.id === "a")).toHaveLength(1);
+  });
+
+  it("never takes over the host's own seat", async () => {
+    const { host } = makeHost();
+    const { guest } = join(host, { id: "h", name: "Me again" }, { takeOver: true, freshId: () => "new" });
+    await settle();
+    expect(guest.self.id).toBe("new");
+  });
+});

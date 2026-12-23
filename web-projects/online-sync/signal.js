@@ -31,6 +31,7 @@ const ADDRESS_IPV6 = 1;
 const ADDRESS_MDNS = 2;
 const ADDRESS_NAME = 3;
 const MAX_CANDIDATES = 8;
+const LINK_WORDS = { offer: "join", answer: "answer", room: "room" };
 
 /**
  * Packs a description and its envelope into a short, URL-safe code.
@@ -114,13 +115,14 @@ export function unpackSignal(code) {
  * browsers and the chat app that carried it.
  *
  * @param {string} pageUrl - The page's own address; any fragment is replaced.
- * @param {"offer" | "answer"} kind
+ * @param {"offer" | "answer" | "room"} kind - "room" is the code of a whole
+ *   table (room.js); the other two are one half of a pairing by hand.
  * @param {string} code
  * @returns {string}
  */
 export function linkFor(pageUrl, kind, code) {
   const withoutHash = pageUrl.split("#")[0];
-  return `${withoutHash}#${kind === "offer" ? "join" : "answer"}=${code}`;
+  return `${withoutHash}#${LINK_WORDS[kind]}=${code}`;
 }
 
 /**
@@ -128,15 +130,16 @@ export function linkFor(pageUrl, kind, code) {
  * link inside, a bare `#join=` fragment, or the code on its own.
  *
  * @param {string} text
- * @returns {{ kind: "offer" | "answer" | null, code: string } | null}
+ * @returns {{ kind: "offer" | "answer" | "room" | null, code: string } | null}
  *   `kind` is null for a bare code, which says nothing about its kind until
  *   it is unpacked.
  */
 export function readLink(text) {
   const value = String(text ?? "");
-  const tagged = value.match(/#(join|answer)=([A-Za-z0-9_-]+)/);
-  if (tagged) return { kind: tagged[1] === "join" ? "offer" : "answer", code: tagged[2] };
+  const tagged = value.match(/#(join|answer|room)=([A-Za-z0-9_-]+)/);
+  if (tagged) return { kind: Object.keys(LINK_WORDS).find((k) => LINK_WORDS[k] === tagged[1]), code: tagged[2] };
   const bare = value.trim();
+  if (/^[A-Za-z0-9_-]{22}$/.test(bare)) return { kind: "room", code: bare }; // a pairing code is far longer
   if (/^[A-Za-z0-9_-]+$/.test(bare)) return { kind: null, code: bare };
   return null;
 }

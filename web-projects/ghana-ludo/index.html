@@ -6,8 +6,8 @@
   <meta name="color-scheme" content="light dark" />
   <meta name="theme-color" content="#f6efe2" media="(prefers-color-scheme: light)" />
   <meta name="theme-color" content="#17130f" media="(prefers-color-scheme: dark)" />
-  <meta name="description" content="Ghana Ludo in the browser: back kicks, side kicks and home kicks. Play alone against bots, pass one phone round, or invite friends to their own phones with a QR code, with no server in between." />
-  <title>Ghana Ludo · Online with friends, no server · Guillem Poy</title>
+  <meta name="description" content="Ghana Ludo in the browser: back kicks, side kicks and home kicks. Play alone against bots, pass one phone round, or invite friends to their own phones with one link or QR code, with no account and no game server." />
+  <title>Ghana Ludo · Online with friends, one link · Guillem Poy</title>
   <link rel="canonical" href="https://triunitystudios.com/web-projects/ghana-ludo/" />
   <!-- Search-engine and link-preview data, from data/projects/. Never hand-edit:
        written by `bun scripts/generateWebProjectMeta.js` (root ADR 0010). -->
@@ -69,6 +69,7 @@
       <span class="bar__room">Table <strong id="room-code"></strong></span>
       <span class="bar__conn" id="conn-badge"></span>
       <button class="btn btn--small btn--quiet" id="leave" type="button">Leave</button>
+      <p class="bar__trouble" id="conn-trouble" role="status"></p>
     </div>
 
     <!-- ============================= setup ============================= -->
@@ -80,8 +81,8 @@
         </label>
         <button class="btn btn--primary btn--wide" id="open-table" type="button">Open a table</button>
         <p class="hint">
-          Then add bots, add a second player on this phone, or invite friends. A friend joins from
-          their own phone by scanning a QR code or opening a link.
+          Then add bots, add a second player on this phone, or invite friends. Friends join from
+          their own phones: one QR code or one link serves them all.
         </p>
 
         <div class="resume" id="resume" hidden>
@@ -238,33 +239,33 @@
     </section>
 
     <section class="text" id="how">
-      <h2>How online play works, with no server</h2>
+      <h2>How online play works, with no game server</h2>
       <p>
         The phones talk to each other directly, over WebRTC, the same browser technology video calls
-        use. Before they can, each phone must hand the other a short description of how to reach it.
-        There is no server here to carry it, so you carry it: the host's invite is a link (or a QR
-        code), and the friend's phone answers with a link of its own. Once the host opens that
-        answer, the two phones are connected and no game message passes through anybody else.
-      </p>
-      <p>
-        The fastest way at one table: the friend scans the host's QR code with their camera, then
-        the host scans the answer code on the friend's phone. Far apart, send both links through
-        any chat app. Google's public STUN servers tell each phone its own internet address; they
-        see no moves. Some mobile networks block direct connections: then the two phones cannot
-        connect, and joining the same Wi-Fi fixes it.
+        use. Before they can, they must find each other. The host's link holds a secret code. Every
+        phone that opens it leaves a short encrypted note on free public message boards (MQTT
+        brokers), and the host's phone answers there. Only a phone with the link can read those
+        notes. From then on every move travels directly between the phones. Google's public STUN
+        servers tell each phone its own internet address; they see no moves.
       </p>
       <p>
         The host's phone holds the one true board and applies every move, so two phones can never
-        disagree about where a piece stands. If somebody loses the connection, their seat waits:
-        the host sends them a fresh invite and they sit back down where they were.
+        disagree about where a piece stands. So the host keeps this page open. If somebody loses the
+        connection, their seat waits, and their phone comes back to it by itself.
+      </p>
+      <p>
+        Some mobile networks block direct connections: then the two phones cannot connect, and
+        joining the same Wi-Fi usually fixes it. If the public message boards are down, the host can
+        still connect a friend by hand: an invite goes out, and the friend sends an answer back.
       </p>
     </section>
   </div>
 
   <footer class="footer">
     <p class="privacy">
-      No account and no server. Moves travel directly between the players' devices. This browser
-      keeps your name and, on the host's device, the table in progress, so a reload can resume it.
+      No account and no game server. Moves travel directly between the players' devices. Public
+      message boards carry only the encrypted notes that connect them. This browser keeps your name
+      and, on the host's device, the table in progress, so a reload can resume it.
     </p>
     <!-- The playground's standard "Report a problem" link (web-projects/AGENTS.md). -->
     <p>

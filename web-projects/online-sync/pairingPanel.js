@@ -1,4 +1,8 @@
-// The two cards a person sees while two devices pair up.
+// The cards a person sees while devices connect.
+//
+//   room card     on the host: one QR code and one link for everybody (room.js)
+//
+// And two for a pairing by hand (peer.js), when the room cannot be reached:
 //
 //   invite card   on the host: a QR code and a link for the guest, and a
 //                 box to paste the guest's answer into
@@ -11,6 +15,9 @@
 import { encodeQr, qrToSvg } from "./qr.js";
 
 export const DEFAULT_LABELS = {
+  roomHeading: "Invite your friends",
+  roomHint: "They scan this with their phone camera, or you send them the link. The same link works for everybody.",
+  close: "Hide",
   inviteHeading: "Invite a friend",
   inviteHint: "They scan this with their phone camera, or you send them the link.",
   answerHeading: "Almost there: send this back",
@@ -28,7 +35,45 @@ export const DEFAULT_LABELS = {
 };
 
 /**
- * Shows an invitation on the host's page.
+ * Shows the link of a whole room on the host's page. Nothing comes back by
+ * hand, so there is no box to paste into.
+ *
+ * @param {HTMLElement} container - Emptied and filled with the card.
+ * @param {{ link: string, labels?: object, onClose?: () => void }} options
+ * @returns {{ setStatus(text: string, tone?: "info" | "error" | "ok"): void, destroy(): void }}
+ */
+export function renderRoomCard(container, { link, labels = {}, onClose }) {
+  const words = { ...DEFAULT_LABELS, ...labels };
+  const card = el("div", "os-card");
+  const status = el("p", "os-card__status");
+  status.setAttribute("role", "status");
+  card.append(
+    el("p", "os-card__heading", words.roomHeading),
+    qrBlock(link),
+    el("p", "os-card__hint", words.roomHint),
+    shareRow(link, words),
+    status,
+  );
+  if (onClose) {
+    const close = el("button", "os-button os-button--quiet", words.close);
+    close.type = "button";
+    close.addEventListener("click", onClose);
+    card.append(close);
+  }
+  container.replaceChildren(card);
+  return {
+    setStatus(text, tone = "info") {
+      status.textContent = text;
+      status.dataset.tone = tone;
+    },
+    destroy() {
+      card.remove();
+    },
+  };
+}
+
+/**
+ * Shows an invitation for one guest on the host's page.
  *
  * @param {HTMLElement} container - Emptied and filled with the card.
  * @param {{ link: string, heading?: string, labels?: object,

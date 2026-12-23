@@ -4,15 +4,19 @@
 //           the rules; saves the table so a reload can resume it
 //   guest   joined from an invite link: sends intents, draws what comes back
 //
+// Friends join through one link for the whole table (online-sync/room.js).
+// Pairing by hand (online-sync/peer.js) is the way in when that fails.
+//
 // Nothing worth testing lives here. The rules are rules.js, the table and
 // its reducer are table.js, the words are captions.js, the drawing is
 // render.js, and the networking is the shared ../online-sync/ module.
 
 import { createGuest, createHost } from "../online-sync/session.js";
 import { answerInvite, createInvite, randomToken } from "../online-sync/peer.js";
+import { joinRoom, openRoom } from "../online-sync/room.js";
 import { linkFor, readLink, unpackSignal } from "../online-sync/signal.js";
 import { listenForAnswers, relayAnswer } from "../online-sync/relay.js";
-import { renderAnswerCard, renderInviteCard } from "../online-sync/pairingPanel.js";
+import { renderAnswerCard, renderInviteCard, renderRoomCard } from "../online-sync/pairingPanel.js";
 import {
   MAX_SEATS,
   addBot,
@@ -75,8 +79,18 @@ const CLOSINGS = {
   removed: "The host took you out of the round.",
   "host-left": "The host closed the table.",
   lost: "The connection to the host was lost. Your seat is kept: ask the host for a new invite.",
+  replaced: "You opened this table in a newer tab. Play on there.",
+  "bad-code": "That link is not complete. Copy the whole link, or ask the host to send it again.",
   left: "You left the table.",
 };
+
+// Why a guest is still waiting; the page keeps trying meanwhile.
+const TROUBLES = {
+  "no-host": "Still looking for the host. Ask them to open their table on the screen.",
+  "no-meeting-point": "Still trying. Check that this device is online. If it is, ask the host to connect you by hand.",
+  blocked: "This network blocks a direct connection. Join the same Wi-Fi as the host. The page keeps trying.",
+};
+const HAND_WAIT_MS = 60000;
 
 let role = null; // "host" | "guest"
 let host = null;
@@ -85,6 +99,12 @@ let selfId = deviceId;
 let table = null;
 let peers = [];
 let connection = "live";
+let trouble = null;
+let roomName = "";
+let room = null; // the host's open room, once somebody is invited
+let roomOpen = false;
+let persisted = false; // #demo is never saved over a real table
+let roomCard = null;
 let selected = null;
 let stopRelay = null;
 let tickTimer = null;
@@ -121,11 +141,15 @@ function openTable(saved, { persist = true } = {}) {
   store.saveName(storage, name);
   const state = saved ? saved.state : newTable({ id: deviceId, name });
   selfId = state.seats[0].id;
-  const room = saved ? saved.room : randomToken(3);
+  persisted = persist;
+  roomName = saved ? saved.room : randomToken(3);
+  const save = (state, version) => {
+    if (persist) store.saveTable(storage, { room: roomName, code: room?.code ?? saved?.code, state, version });
+  };
 
   host = createHost({
     app: APP,
-    room,
+    room: roomName,
     self: { id: selfId, name: state.seats[0].name },
     state,
     version: saved ? saved.version : 0,
@@ -134,7 +158,7 @@ function openTable(saved, { persist = true } = {}) {
     onChange: ({ state: next, version, peers: list }) => {
       table = next;
       peers = list;
-      if (persist) store.saveTable(storage, { room, state: next, version });
+      save(next, version);
       render();
       hostTick();
     },
@@ -143,9 +167,73 @@ function openTable(saved, { persist = true } = {}) {
   table = host.state;
   peers = host.peers;
   stopRelay = listenForAnswers({ app: APP, onAnswer: (code) => readAnswer(code) });
-  if (persist) store.saveTable(storage, { room, state: table, version: host.version });
+  if (persist) {
+    store.saveSitting(tabStorage, { role: "host" });
+    claimTable();
+  }
+  if (saved?.code) openDoor(saved.code); // the friends still hold that link
+  save(table, host.version);
   render();
   hostTick();
+}
+
+/** Two tabs that host the same table would split the friends between them: the newest one wins. */
+function claimTable() {
+  if (typeof BroadcastChannel !== "function") return;
+  const tabs = new BroadcastChannel(`${APP}.host`);
+  tabs.postMessage("mine");
+  tabs.onmessage = () => {
+    store.clearSitting(tabStorage);
+    room?.close();
+    location.replace(location.pathname);
+  };
+}
+
+/** Lets friends in through one link, from now until the table closes. */
+function openDoor(code) {
+  room ??= openRoom({
+    app: APP,
+    host,
+    ...(code ? { code } : {}),
+    onStatus: (isOpen) => {
+      roomOpen = isOpen;
+      showRoomStatus();
+    },
+  });
+  return room;
+}
+
+function showRoomStatus() {
+  if (roomOpen) roomCard?.setStatus("Ready. Friends can join now.", "ok");
+  else roomCard?.setStatus("Getting the link ready... If this stays here, connect by hand below.");
+}
+
+/** Shows the table's one link, with the pairing by hand folded under it. */
+function showInvite(slot) {
+  if (role !== "host") return;
+  const { code } = openDoor();
+  if (persisted) store.saveTable(storage, { room: roomName, code, state: host.state, version: host.version });
+
+  const cardSlot = document.createElement("div");
+  const byHand = document.createElement("details");
+  byHand.className = "by-hand";
+  const summary = document.createElement("summary");
+  summary.textContent = "The link does not work? Connect by hand";
+  const handSlot = document.createElement("div");
+  byHand.append(summary, handSlot);
+  byHand.addEventListener("toggle", () => {
+    if (byHand.open && !handSlot.childElementCount) openInvite(handSlot);
+  });
+  slot.replaceChildren(cardSlot, byHand);
+
+  roomCard = renderRoomCard(cardSlot, {
+    link: linkFor(location.href, "room", code),
+    onClose: () => {
+      roomCard = null;
+      slot.replaceChildren();
+    },
+  });
+  showRoomStatus();
 }
 
 /** Bots and forced moves: the host plays them, a moment apart, so people can follow. */
@@ -174,6 +262,7 @@ function hostTick() {
   }, delay);
 }
 
+/** Pairs one friend by hand: an invite goes out, and an answer must come back. */
 async function openInvite(slot) {
   if (role !== "host") return;
   // One open invite per slot: a new one replaces the old and closes its connection.
@@ -246,6 +335,46 @@ function hostUpdate(fn) {
 
 // ---------- Joining ----------
 
+/** Joins through the table's link, and stays: a lost connection comes back by itself. */
+function joinTable(code) {
+  const name = $("join-name").value.trim() || "Guest";
+  store.saveName(storage, name);
+  $("join-go").hidden = true;
+  $("join-status").textContent = "Looking for the table...";
+  role = "guest";
+  store.saveSitting(tabStorage, { role: "guest", code });
+  const leaveWith = (text) => {
+    store.clearSitting(tabStorage);
+    clearHash();
+    notice(text);
+  };
+  guest = joinRoom({
+    app: APP,
+    code,
+    self: { id: deviceId, name },
+    freshId: () => randomToken(6),
+    onIdChange: keepTabId,
+    onChange: ({ state, peers: list, status, trouble: why, room: name }) => {
+      if (status === "closed") return;
+      if (state) table = state;
+      peers = list;
+      connection = status;
+      trouble = why;
+      roomName = name ?? roomName;
+      if (table) render();
+      else if (why) $("join-status").textContent = TROUBLES[why];
+    },
+    onRefuse: (reason) => leaveWith(REFUSALS[reason] ?? `The host said no (${reason}).`),
+    onClose: (reason) => leaveWith(CLOSINGS[reason] ?? "The table closed."),
+  });
+}
+
+function keepTabId(id) {
+  selfId = id;
+  tabStorage?.setItem(TAB_ID_KEY, id);
+}
+
+/** Joins through an invite made by hand. */
 async function joinWith(code) {
   const name = $("join-name").value.trim() || "Guest";
   store.saveName(storage, name);
@@ -264,18 +393,26 @@ async function joinWith(code) {
   const card = renderAnswerCard($("answer-slot"), { link: linkFor(location.href, "answer", answer.code) });
   card.setStatus("Waiting for the host to open your answer...");
 
+  const patience = setTimeout(
+    () =>
+      card.setStatus(
+        "Still waiting. If the host already opened your answer, this network blocks the connection: join the same Wi-Fi and ask for a new invite.",
+        "error",
+      ),
+    HAND_WAIT_MS,
+  );
+
   const link = await answer.connected;
+  clearTimeout(patience);
   card.destroy();
   guest = createGuest({
     app: APP,
     self: { id: deviceId, name },
     link,
     freshId: () => randomToken(6),
-    onIdChange: (id) => {
-      selfId = id;
-      tabStorage?.setItem(TAB_ID_KEY, id);
-    },
-    onChange: ({ state, peers: list, status }) => {
+    onIdChange: keepTabId,
+    onChange: ({ state, peers: list, status, room: name }) => {
+      roomName = name ?? roomName;
       if (state) table = state;
       peers = list;
       connection = status;
@@ -358,16 +495,19 @@ function kindLabel(seat) {
 
 function render() {
   if (!table) return;
-  $("room-code").textContent = role === "host" ? host.room : (guest?.room ?? "");
+  $("room-code").textContent = roomName;
   const guestsOnline = peers.filter((p) => !p.host && p.status === "live").length;
   $("conn-badge").textContent =
     role === "host"
       ? guestsOnline
         ? `${guestsOnline} connected`
         : "No one connected"
-      : connection === "quiet"
-        ? "Connection quiet..."
-        : "Connected directly";
+      : connection === "reconnecting"
+        ? "Reconnecting..."
+        : connection === "quiet"
+          ? "Connection quiet..."
+          : "Connected directly";
+  $("conn-trouble").textContent = role === "guest" && trouble ? TROUBLES[trouble] : "";
   $("conn-badge").dataset.state = role === "guest" ? connection : "live";
 
   if (!table.game) renderLobby();
@@ -542,8 +682,8 @@ function renderPlayers(game) {
       const reinvite = document.createElement("button");
       reinvite.className = "btn btn--small";
       reinvite.type = "button";
-      reinvite.textContent = "New invite";
-      reinvite.addEventListener("click", () => openInvite($("reinvite-slot")));
+      reinvite.textContent = "Show the link";
+      reinvite.addEventListener("click", () => showInvite($("reinvite-slot")));
       const out = document.createElement("button");
       out.className = "btn btn--small btn--quiet";
       out.type = "button";
@@ -615,14 +755,14 @@ $("paste-invite-form").addEventListener("submit", (event) => {
   const found = readLink($("paste-invite").value);
   let kind = found?.kind;
   if (found && !kind) kind = safely(() => unpackSignal(found.code).kind);
-  if (!found || kind !== "offer") {
+  if (!found || (kind !== "offer" && kind !== "room")) {
     $("paste-invite-error").textContent = "That is not an invite code.";
     return;
   }
-  startJoin(found.code);
+  startJoin(found.code, kind);
 });
 
-$("invite").addEventListener("click", () => openInvite($("invite-slot")));
+$("invite").addEventListener("click", () => showInvite($("invite-slot")));
 $("add-bot").addEventListener("click", () => hostUpdate((t) => addBot(t)));
 $("add-local").addEventListener("submit", (event) => {
   event.preventDefault();
@@ -644,6 +784,7 @@ $("leave").addEventListener("click", () => {
   if (role === "host") {
     if (!confirm("Close the table for everybody?")) return;
     host.close();
+    room?.close();
     stopRelay?.();
     store.clearTable(storage);
     invites.forEach(({ invite }) => invite.cancel());
@@ -651,22 +792,25 @@ $("leave").addEventListener("click", () => {
   } else {
     guest?.leave();
   }
-  location.replace(location.pathname);
+  store.clearSitting(tabStorage);
+  // A moment for the goodbye to reach the others: leaving the page cuts it off.
+  setTimeout(() => location.replace(location.pathname), 300);
 });
 $("notice-back").addEventListener("click", () => location.replace(location.pathname));
 
 window.addEventListener("beforeunload", (event) => {
-  // A reload drops every connection, and each friend then needs a new invite.
-  if (role === "host" && peers.some((p) => !p.host && p.status === "live")) {
+  // A friend who was connected by hand needs a new invite after a reload.
+  // With a link, everybody comes back by themselves.
+  if (role === "host" && !room && peers.some((p) => !p.host && p.status === "live")) {
     event.preventDefault();
     event.returnValue = "";
   }
 });
 
-function startJoin(code) {
+function startJoin(code, kind) {
   $("join-name").value = store.loadName(storage);
   show("join");
-  $("join-go").onclick = () => joinWith(code);
+  $("join-go").onclick = () => (kind === "room" ? joinTable(code) : joinWith(code));
 }
 
 // ---------- Start ----------
@@ -694,13 +838,24 @@ function startJoin(code) {
     openTable({ room: randomToken(3), state: demoTable({ id: deviceId, name }), version: 0 }, { persist: false });
     return;
   }
+  const sitting = store.loadSitting(tabStorage);
+  if (hash.startsWith("#room=") && found) {
+    // The code stays in the address, so a reload finds the table again.
+    startJoin(found.code, "room");
+    if (sitting?.role === "guest" && sitting.code === found.code) joinTable(found.code);
+    return;
+  }
   if (hash.startsWith("#join=") && found) {
     clearHash();
-    startJoin(found.code);
+    startJoin(found.code, "offer");
     return;
   }
 
   const saved = store.loadTable(storage);
+  if (saved && sitting?.role === "host") {
+    openTable(saved); // a reload of the host's tab
+    return;
+  }
   if (saved) {
     const players = saved.state.seats.length;
     const running = saved.state.game?.phase === "play";
