@@ -1,6 +1,7 @@
 name: Wildfire feed
 
-# Copies the NASA FIRMS active-fire files for Europe into one JSON feed for
+# Copies the NASA FIRMS active-fire files and the EUMETSAT fire layers
+# (Sentinel-3 and MTG) for Europe into one JSON feed for
 # web-projects/wildfire-watch. FIRMS files need no key but send no CORS header,
 # so the page cannot read them itself. This job publishes the feed to the
 # `wildfire-feed` branch, which the page reads from raw.githubusercontent.com.
@@ -16,6 +17,10 @@ on:
       - "web-projects/wildfire-watch/makeFeed.js"
       - "web-projects/wildfire-watch/feed.js"
       - "web-projects/wildfire-watch/firms.js"
+      - "web-projects/wildfire-watch/eumetsat.js"
+      - "web-projects/wildfire-watch/mtg.js"
+      - "web-projects/wildfire-watch/cluster.js"
+      - "web-projects/wildfire-watch/geo.js"
       - ".github/workflows/wildfire-feed.yml"
 
 permissions:

@@ -5,7 +5,7 @@ import { distanceKm } from "./geo.js";
 
 /** Link distance. A MODIS pixel is 1 km wide, so neighbours sit up to ~1.4 km apart. */
 export const LINK_KM = 1.5;
-/** Detections within this time of a fire's newest one count as the same pass. */
+/** Detections of one satellite within this time of the fire's newest one count as the same pass. */
 const PASS_MS = 20 * 60_000;
 const ACTIVE_MS = 24 * 3_600_000;
 const RANK = { low: 0, medium: 1, high: 2 };
@@ -52,7 +52,8 @@ function summarise(dets) {
   const lat = dets.reduce((s, d) => s + d.lat, 0) / dets.length;
   const lon = dets.reduce((s, d) => s + d.lon, 0) / dets.length;
   const centre = { lat, lon };
-  const latestPass = dets.filter((d) => last.time - d.time <= PASS_MS);
+  // One satellite only: two that pass minutes apart measure the same power twice.
+  const latestPass = dets.filter((d) => d.source === last.source && last.time - d.time <= PASS_MS);
   const sources = [...new Set(dets.map((d) => d.source))];
   const lastBySource = {};
   for (const d of dets) lastBySource[d.source] = Math.max(lastBySource[d.source] ?? 0, d.time);

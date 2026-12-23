@@ -28,16 +28,26 @@ export function freshnessLine(now, updated, timeZone) {
   ];
 }
 
+const FAMILIES = [
+  { name: "NASA FIRMS", prefix: /^(VIIRS|MODIS)/ },
+  { name: "Sentinel-3", prefix: /^SLSTR/ },
+  { name: "Meteosat", prefix: /^MTG/ },
+];
+
 /**
- * Real mode. The FIRMS age is the newest satellite pass, which is what the
- * reader cares about; the copy's age says whether the feed itself is stuck.
- * @param {{newestPass:number, feedBuilt:number, weather:number|null, fwiDay:string}} at
+ * Real mode. The newest detection of each satellite family is what the reader
+ * cares about; the copy's age says whether the feed itself is stuck.
+ * @param {{newest:Object<string, number>, feedBuilt:number|null, weather:number|null, fwiDay:string}} at
  */
 export function realFreshnessLine(now, at) {
+  const family = ({ name, prefix }) => {
+    const times = Object.entries(at.newest).filter(([key]) => prefix.test(key)).map(([, time]) => time);
+    return `${name} ${times.length ? `${formatAge(now - Math.max(...times))} ago` : "none"}`;
+  };
   return [
-    at.newestPass
-      ? `NASA FIRMS: newest satellite pass ${formatAge(now - at.newestPass)} ago (copy refreshed ${formatAge(now - at.feedBuilt)} ago)`
-      : "NASA FIRMS: not loaded",
+    ...(at.feedBuilt
+      ? [`Newest detection: ${FAMILIES.map(family).join(", ")}`, `Copy refreshed ${formatAge(now - at.feedBuilt)} ago`]
+      : ["Satellite data: not loaded"]),
     at.weather ? `Open-Meteo: updated ${formatAge(now - at.weather)} ago` : "Open-Meteo: not loaded yet",
     `EFFIS fire danger: forecast for ${at.fwiDay}`,
   ];
