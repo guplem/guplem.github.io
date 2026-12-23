@@ -9,6 +9,7 @@
 import {
   ALL_DIGITS,
   CELL_COUNT,
+  HOUSES,
   PEERS,
   bitOf,
   cellName,
@@ -42,8 +43,8 @@ function assign(board, cands, cell, digit) {
 }
 
 /**
- * Fill every cell that has only one candidate left, over and over, until no more
- * appear. This is the cheap part of the search and removes most of the branching.
+ * Fill every cell that has only one candidate left, and every digit that has only
+ * one place left, over and over, until no more appear. This is the cheap part of the search and removes most of the branching.
  * @returns {boolean} false when the grid contradicts itself.
  */
 function propagate(board, cands) {
@@ -59,8 +60,43 @@ function propagate(board, cands) {
         progress = true;
       }
     }
+    if (progress) continue;
+    const placed = placeLoneDigits(board, cands);
+    if (placed === -1) return false;
+    progress = placed > 0;
   }
   return true;
+}
+
+/**
+ * Fill every digit that has only one place left in some house.
+ * It also sees a digit with no place left, which the cells alone do not show.
+ * Without that, a sparse grid with no answer takes minutes to give up on.
+ * @returns {number} how many digits it placed, or -1 when the grid contradicts itself
+ */
+function placeLoneDigits(board, cands) {
+  let placed = 0;
+  for (const { cells } of HOUSES) {
+    let once = 0; // digits seen in one cell of the house so far
+    let more = 0; // digits seen in two cells or more
+    let done = 0; // digits already on the board
+    for (const cell of cells) {
+      if (board[cell] !== 0) done |= bitOf(board[cell]);
+      more |= once & cands[cell];
+      once |= cands[cell];
+    }
+    if ((once | done) !== ALL_DIGITS) return -1;
+    let lone = once & ~more & ~done;
+    for (const cell of cells) {
+      const mask = cands[cell] & lone;
+      if (mask === 0) continue;
+      // Two lone digits in one cell cannot both go in.
+      if (countDigits(mask) > 1 || !assign(board, cands, cell, digitsOf(mask)[0])) return -1;
+      lone &= ~mask;
+      placed += 1;
+    }
+  }
+  return placed;
 }
 
 /** The empty cell with the fewest candidates, or -1 when the grid is full. */
