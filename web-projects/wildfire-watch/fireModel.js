@@ -13,6 +13,15 @@ export function confidenceColor(level) {
   return CONFIDENCE_COLORS[level] ?? CONFIDENCE_COLORS.low;
 }
 
+/** The text colour that stays readable on a badge of this colour (WCAG relative luminance). */
+export function textOn(hex) {
+  const [r, g, b] = [1, 3, 5].map((i) => {
+    const c = parseInt(hex.slice(i, i + 2), 16) / 255;
+    return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+  });
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b > 0.25 ? "#1d1f23" : "#ffffff";
+}
+
 /** Marker radius in pixels: the area grows with fire radiative power (MW), up to a cap. */
 export function frpToPixels(frp) {
   return Math.min(24, 6 + Math.sqrt(Math.max(0, frp)) * 1.6);

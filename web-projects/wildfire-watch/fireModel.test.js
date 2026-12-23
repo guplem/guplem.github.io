@@ -1,6 +1,7 @@
 import { describe, test, expect } from "bun:test";
 import {
   confidenceColor,
+  textOn,
   frpToPixels,
   windBand,
   fireDanger,
@@ -119,5 +120,14 @@ describe("real fires", () => {
     const windy = spreadEllipse(fire, 12, { windFrom: 0, windKmh: 40, tempC: 30, humidity: 25 });
     expect(windy.semiMajorKm).toBeGreaterThan(calm.semiMajorKm);
     expect(windy.bearing).toBe(180);
+  });
+});
+
+describe("textOn", () => {
+  test("puts dark text on light badges and white text on dark ones", () => {
+    expect(textOn("#f2c230")).toBe("#1d1f23");
+    expect(textOn("#c0ca33")).toBe("#1d1f23");
+    expect(textOn("#d62828")).toBe("#ffffff");
+    expect(textOn("#8e0000")).toBe("#ffffff");
   });
 });

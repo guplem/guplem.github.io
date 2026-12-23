@@ -81,7 +81,7 @@ When adding new content, ask: "Would a human need this to get started?" (README)
 | `web-projects/rps-mind-reader/AGENTS.md` | rps-mind-reader: predictor architecture + contracts, R&D workflow, strategies tried/rejected |
 | `web-projects/prime-sieve-arcs/AGENTS.md` | prime-sieve-arcs: the measured reference frames as spec, the scanner and pen model, geometry gotchas |
 | `web-projects/sudoku-screenshot-coach/AGENTS.md` | sudoku-screenshot-coach: module map, the technique/explanation contract, vision gotchas |
-| `web-projects/wildfire-watch/AGENTS.md` | wildfire-watch: the two modes, module map, the feed pipeline, the never-fake-fires rules, the wind-direction and map-pane gotchas |
+| `web-projects/wildfire-watch/AGENTS.md` | wildfire-watch: the two modes, module map, the feed pipeline, the EUMETView gotchas, the never-fake-fires rules, the wind-direction and map-pane gotchas |
 | `web-projects/spanish-random-word/AGENTS.md` | spanish-random-word: module map, the one-rules-module rule, the Wiktionary dump and rate-limit gotchas |
 | `web-projects/secret-santa/AGENTS.md` | secret-santa: module map, the permanent-draw rule, the URL parameters |
 | `web-projects/unit-converter/AGENTS.md` | unit-converter: module map, the one-input-box contract, unit-catalogue and number-parsing gotchas |

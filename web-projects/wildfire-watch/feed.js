@@ -1,6 +1,7 @@
 // The fire feed: one JSON file that the scheduled GitHub Action writes and the
-// page reads (ADR 0002). It holds the FIRMS detections of the past 48 hours
-// and the GeoNames towns near them, in a compact form.
+// page reads (ADR 0002). It holds the FIRMS and Sentinel-3 detections of the past
+// 48 hours, one cell per place that MTG saw, and the GeoNames towns near them, in
+// a compact form.
 
 import { distanceKm } from "./geo.js";
 
@@ -44,14 +45,16 @@ export function placesNear(places, detections, km) {
   return places.filter((p) => candidate(p) && detections.some((d) => distanceKm(p, d) <= km));
 }
 
-export function buildFeed({ detections, places, generatedAt, sourcesMeta }) {
+export function buildFeed({ detections, mtgCells = [], places, generatedAt, sourcesMeta }) {
   return {
     version: FEED_VERSION,
     generatedAt: new Date(generatedAt).toISOString(),
     region: "Europe",
     sources: sourcesMeta,
     detections: detections.map((d) => [round(d.lat, 5), round(d.lon, 5), round(d.frp, 2), CONF.indexOf(d.confidence), d.time / 60_000, d.source]),
-    places: placesNear(places, detections, PLACE_RADIUS_KM).map((p) => [p.name, round(p.lat, 4), round(p.lon, 4), p.population, p.country]),
+    // Added after version 1 shipped. An older page ignores it, and readFeed accepts its absence.
+    mtg: mtgCells.map((c) => [round(c.lat, 4), round(c.lon, 4), c.scans, c.first / 60_000, c.last / 60_000, CONF.indexOf(c.confidence), round(c.frp, 1)]),
+    places: placesNear(places, [...detections, ...mtgCells], PLACE_RADIUS_KM).map((p) => [p.name, round(p.lat, 4), round(p.lon, 4), p.population, p.country]),
   };
 }
 
@@ -60,12 +63,17 @@ export function readFeed(json) {
   const detections = json.detections.map(([lat, lon, frp, c, minutes, source]) => ({
     lat, lon, frp, confidence: CONF[c] ?? "low", time: minutes * 60_000, source,
   }));
+  const mtgCells = (json.mtg ?? []).map(([lat, lon, scans, first, last, c, frp]) => ({
+    lat, lon, scans, first: first * 60_000, last: last * 60_000, confidence: CONF[c] ?? "low", frp,
+  }));
   const newestBySource = {};
   for (const d of detections) newestBySource[d.source] = Math.max(newestBySource[d.source] ?? 0, d.time);
+  for (const c of mtgCells) newestBySource.MTG = Math.max(newestBySource.MTG ?? 0, c.last);
   return {
     generatedAt: Date.parse(json.generatedAt),
     sources: json.sources ?? [],
     detections,
+    mtgCells,
     newestBySource,
     places: json.places.map(([name, lat, lon, population, country]) => ({ name, lat, lon, population, country })),
   };

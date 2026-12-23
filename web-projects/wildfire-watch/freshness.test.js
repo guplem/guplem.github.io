@@ -39,29 +39,26 @@ describe("freshnessLine", () => {
 });
 
 describe("realFreshnessLine", () => {
-  test("names the newest satellite pass, the copy's age and the weather fetch", () => {
-    const now = Date.parse("2026-09-25T14:00:00Z");
-    expect(realFreshnessLine(now, {
-      newestPass: now - 2 * 3_600_000,
-      feedBuilt: now - 14 * 60_000,
-      weather: now - 30_000,
-      fwiDay: "2026-09-25",
-    })).toEqual([
-      "NASA FIRMS: newest satellite pass 2h 0m ago (copy refreshed 14 min ago)",
+  const now = Date.parse("2026-09-25T14:00:00Z");
+  const H = 3_600_000;
+  const at = {
+    newest: { VIIRS_SNPP: now - 5 * H, MODIS: now - 2 * H, SLSTR_S3A: now - 4 * H, SLSTR_S3B: now - 9 * H, MTG: now - 25 * 60_000 },
+    feedBuilt: now - 14 * 60_000, weather: now - 30_000, fwiDay: "2026-09-25",
+  };
+  test("gives each satellite family its newest fire, then the copy, weather and danger", () => {
+    expect(realFreshnessLine(now, at)).toEqual([
+      "Newest detection: NASA FIRMS 2h 0m ago, Sentinel-3 4h 0m ago, Meteosat 25 min ago",
+      "Copy refreshed 14 min ago",
       "Open-Meteo: updated <1 min ago",
       "EFFIS fire danger: forecast for 2026-09-25",
     ]);
   });
-  test("says so when the weather has not loaded", () => {
-    const now = Date.parse("2026-09-25T14:00:00Z");
-    const line = realFreshnessLine(now, { newestPass: now, feedBuilt: now, weather: null, fwiDay: "2026-09-25" });
-    expect(line[1]).toBe("Open-Meteo: not loaded yet");
+  test("says so when a family has no detection, or the weather has not loaded", () => {
+    const line = realFreshnessLine(now, { ...at, newest: { MODIS: now }, weather: null });
+    expect(line[0]).toBe("Newest detection: NASA FIRMS <1 min ago, Sentinel-3 none, Meteosat none");
+    expect(line[2]).toBe("Open-Meteo: not loaded yet");
   });
-});
-
-describe("realFreshnessLine before the feed loads", () => {
-  test("says the fire data is not loaded", () => {
-    const now = Date.parse("2026-09-25T14:00:00Z");
-    expect(realFreshnessLine(now, { newestPass: null, feedBuilt: null, weather: null, fwiDay: "2026-09-25" })[0]).toBe("NASA FIRMS: not loaded");
+  test("says the fire data is not loaded before the feed arrives", () => {
+    expect(realFreshnessLine(now, { newest: {}, feedBuilt: null, weather: null, fwiDay: "2026-09-25" })[0]).toBe("Satellite data: not loaded");
   });
 });

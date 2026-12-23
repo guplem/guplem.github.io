@@ -55,6 +55,18 @@ describe("buildFeed and readFeed", () => {
     const back = readFeed(feed);
     expect(back.newestBySource.VIIRS_SNPP).toBe(t);
   });
+  test("carries the MTG cells, and keeps the towns near them", () => {
+    const cell = { lat: 50.01, lon: 10.01, scans: 4, first: t - 7_200_000, last: t, confidence: "high", frp: 12.5 };
+    const withMtg = buildFeed({ detections, mtgCells: [cell], places: parseGeonames(GEONAMES), generatedAt: t, sourcesMeta: [] });
+    const back = readFeed(JSON.parse(JSON.stringify(withMtg)));
+    expect(back.mtgCells).toEqual([cell]);
+    expect(back.newestBySource.MTG).toBe(t);
+    expect(back.places.map((p) => p.name)).toEqual(["Berga", "Far Town"]);
+  });
+  test("reads a feed from before MTG was added", () => {
+    const { mtg, ...old } = feed;
+    expect(readFeed(old).mtgCells).toEqual([]);
+  });
   test("refuses a file of another version", () => {
     expect(() => readFeed({ ...feed, version: 99 })).toThrow();
   });

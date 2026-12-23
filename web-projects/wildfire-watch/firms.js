@@ -13,8 +13,6 @@ export const FIRMS_SOURCES = [
   { key: "MODIS", satellite: "Terra and Aqua", sensor: "MODIS", pixelKm: 1, url: `${BASE}/modis-c6.1/csv/MODIS_C6_1_Europe_48h.csv` },
 ];
 
-export const sourceByKey = (key) => FIRMS_SOURCES.find((s) => s.key === key);
-
 /** FIRMS gives the UTC date and the time as HHMM, sometimes without the zeros. */
 export function firmsTime(date, hhmm) {
   const t = String(hhmm).padStart(4, "0");
