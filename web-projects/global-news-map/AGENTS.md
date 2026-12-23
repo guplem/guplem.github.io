@@ -106,6 +106,17 @@ list, where `reading.topmostRow` decides which story the map marks. See ADR 0004
 - **The page opens on yesterday, not today.** Editors fill today's page as the day
   goes on, so at 01:00 UTC it is nearly empty and the map looks broken.
   `defaultDay()` is what encodes that; do not "fix" it to today.
+- **The address bar names a day only when the reader asked for one.** The page
+  follows the latest day while `state.dayChosen` is false, so a bookmark opens on
+  the latest day on every visit. `stateForLink` in `urlState.js` holds the rule:
+  - The arrows, the date box and a link with `?day=` choose a day. "Latest" lets
+    it go, so "Latest" stays enabled on a latest day that was chosen.
+  - A story that the reader opened puts its day in the address too, because a
+    story exists on one day only.
+  - A story that the phone list only scrolled to (`state.storyChosen` is false)
+    does not. A phone always has an open story, so without this rule every
+    phone visit would freeze the day in the address.
+  - Do not store the day in `localStorage`: a returning reader wants new news.
 - **Every date is handled in UTC.** The portal's day boundary is UTC, so a local
   reading shows a reader in Sydney a different day from a reader in Los Angeles,
   and shows one of them an empty map for part of every day. `calendar.js` has no
