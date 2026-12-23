@@ -1,0 +1,49 @@
+<!doctype html>
+<!--
+  Source of the animated portfolio image resources/images/projects/aiWorldGen.webp.
+  Re-render it with:
+    bun scripts/captureProjectImage.js --page resources/images/projects/sources/aiWorldGen/ --out resources/images/projects/aiWorldGen.webp --width 1280 --height 800 --wait 4000 --quality 100
+  Quality 100 is lossless, which gives the smallest file for pixel art.
+  The page gives window.captureFrames, so the script writes an animation.
+-->
+<html lang="en"><head><meta charset="utf-8"><title>aiWorldGen portfolio image</title><link rel="stylesheet" href="../shared/base.css">
+<style>
+@font-face{font-family:"Press Start 2P";src:url(PressStart2P-Latin.woff2) format("woff2");font-display:block}
+body{background:#000}
+#prompt{position:absolute;left:56px;top:120px;width:470px;font:400 41px/1.75 "Press Start 2P";letter-spacing:-4px;color:#fff}
+#prompt .village{color:#ff8a3c}
+#prompt .forest{color:#3fe06a}
+#prompt .off{visibility:hidden}
+canvas{inset:auto;left:540px;top:40px}
+</style></head><body>
+<div id="prompt"></div><canvas width="720" height="720"></canvas>
+<script type="module">
+import { createOrder } from "/web-projects/ai-world-gen/orderStrategies.js";
+import { cellKey } from "/web-projects/ai-world-gen/grid.js";
+import { drawTile } from "./map.js";
+
+const SIDE = 12, SIZE = 60, PER_FRAME = 2;
+// The start of the tool's own "Medieval village" preset.
+const words = "“A small farming village at the edge of a dark forest...”".split(" ");
+const context = document.querySelector("canvas").getContext("2d");
+
+// The tool's own default order: a spiral from the centre.
+const order = createOrder("spiral", { width: SIDE, height: SIDE, random: () => 0.5 }), placed = new Set(), cells = [];
+for (let next = order.nextCoordinate(placed); next; next = order.nextCoordinate(placed)) { placed.add(cellKey(next.x, next.y)); cells.push(next); }
+
+function draw(wordCount, cellCount) {
+  document.querySelector("#prompt").innerHTML = words.map((word, i) => `<span class="${["village", "forest"].find((w) => word.startsWith(w)) ?? ""} ${i < wordCount ? "" : "off"}">${word}</span>`).join(" ");
+  for (let y = 0; y < SIDE; y++) for (let x = 0; x < SIDE; x++) { context.fillStyle = (x + y) % 2 ? "#1a1826" : "#13121c"; context.fillRect(x * SIZE, y * SIZE, SIZE, SIZE); }
+  cells.slice(0, cellCount).forEach(({ x, y }) => drawTile(context, x, y, x * SIZE, y * SIZE, SIZE));
+  // A violet frame marks the cells that the model decides now.
+  cells.slice(cellCount, cellCount ? cellCount + PER_FRAME : 0).forEach(({ x, y }) => { context.fillStyle = "#4b3f86"; context.fillRect(x * SIZE, y * SIZE, SIZE, SIZE); context.strokeStyle = "#c9bcff"; context.lineWidth = 6; context.strokeRect(x * SIZE + 3, y * SIZE + 3, SIZE - 6, SIZE - 6); });
+}
+
+// The complete picture comes first: a link preview or a reader that shows only one frame gets that one.
+const frames = [{ ms: 2600, words: words.length, cells: cells.length }];
+for (let w = 1; w <= words.length; w++) frames.push({ ms: w === words.length ? 500 : 110, words: w, cells: 0 });
+for (let c = PER_FRAME; c < cells.length; c += PER_FRAME) frames.push({ ms: 70, words: words.length, cells: c });
+window.captureFrames = { durationsMs: frames.map((f) => f.ms), show: (i) => draw(frames[i].words, frames[i].cells) };
+window.captureFrames.show(0);
+</script>
+</body></html>

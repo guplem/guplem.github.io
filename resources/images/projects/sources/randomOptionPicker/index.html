@@ -2,104 +2,22 @@
 <!--
   Source of the portfolio image resources/images/projects/randomOptionPicker.webp.
   Re-render it with:
-    bun scripts/captureProjectImage.js --page resources/images/projects/sources/randomOptionPicker/ --out resources/images/projects/randomOptionPicker.webp --width 1280 --height 800 --quality 80
-  screenshot.webp comes from the page itself; the seed in the link pins the draw, so a re-capture gives the same picks:
-    bun scripts/captureProjectImage.js --page "web-projects/random-option-picker/?o=Pizza&o=Sushi&o=Tacos&o=Ramen&o=Burgers&o=Curry&n=2&s=friday" --out resources/images/projects/sources/randomOptionPicker/screenshot.webp --click "Pick" --width 1000 --height 900 --wait 4000 --quality 85
+    bun scripts/captureProjectImage.js --page resources/images/projects/sources/randomOptionPicker/ --out resources/images/projects/randomOptionPicker.webp --width 1280 --height 800 --wait 4000 --quality 85
 -->
-<html lang="en">
-  <head>
-    <meta charset="utf-8" />
-    <title>Random Option Picker portfolio image</title>
-    <style>
-      @font-face {
-        font-family: "Inter";
-        src: url("../../../../fonts/InterVariable.woff2") format("woff2");
-        font-weight: 100 900;
-      }
-      * {
-        box-sizing: border-box;
-        margin: 0;
-      }
-      html,
-      body {
-        width: 1280px;
-        height: 800px;
-        overflow: hidden;
-      }
-      body {
-        position: relative;
-        font-family: "Inter", "Segoe UI", sans-serif;
-        color: #f5f5f7;
-        background:
-          radial-gradient(circle at 12% 6%, rgba(124, 92, 255, 0.32), transparent 42%),
-          radial-gradient(circle at 96% 100%, rgba(155, 133, 255, 0.2), transparent 45%),
-          #0a0e1a;
-      }
-      .caption {
-        position: absolute;
-        left: 80px;
-        width: 440px;
-        top: 50%;
-        transform: translateY(-50%);
-      }
-      .brand {
-        display: flex;
-        align-items: center;
-        gap: 12px;
-        font-size: 20px;
-        font-weight: 600;
-        color: #94a3b8;
-      }
-      .brand::before {
-        content: "";
-        width: 14px;
-        height: 14px;
-        border-radius: 50%;
-        background: #7c5cff;
-        box-shadow: 0 0 0 5px rgba(124, 92, 255, 0.3);
-      }
-      h1 {
-        margin-top: 20px;
-        font-size: 70px;
-        line-height: 1.02;
-        font-weight: 800;
-        letter-spacing: -2px;
-      }
-      .accent {
-        color: #9b85ff;
-      }
-      .sub {
-        margin-top: 22px;
-        font-size: 24px;
-        line-height: 1.4;
-        color: #b4bfd0;
-      }
-      .shot {
-        position: absolute;
-        left: 545px;
-        top: 72px;
-        width: 700px;
-        height: 728px;
-        overflow: hidden;
-        border-radius: 16px 16px 0 0;
-        box-shadow:
-          0 30px 80px rgba(0, 0, 0, 0.6),
-          0 0 0 1px rgba(255, 255, 255, 0.1);
-      }
-      .shot img {
-        display: block;
-        width: 1000px;
-        margin-left: -150px;
-        margin-top: -158px;
-      }
-    </style>
-  </head>
-  <body>
-    <div class="caption">
-      <div class="brand">Random Option Picker</div>
-      <h1>Same link, <span class="accent">same pick.</span></h1>
-      <p class="sub">Draw at random from any list. A seed in the link replays the exact draw.</p>
-    </div>
-    <div class="shot"><img src="screenshot.webp" alt="" /></div>
-  </body>
-</html>
+<html lang="en"><head><meta charset="utf-8"><title>randomOptionPicker portfolio image</title><link rel="stylesheet" href="../shared/base.css">
+<style>
+body{background:linear-gradient(135deg,#8f6bff,#4a2bd0)}h1{color:#fff;font-size:70px;letter-spacing:-3px;top:44px}.reel{position:relative;overflow:hidden;border-radius:26px;background:linear-gradient(#0b1020,#1c2540 50%,#0b1020);box-shadow:inset 0 0 0 2px rgba(255,255,255,.1),inset 0 24px 40px rgba(0,0,0,.6),inset 0 -24px 40px rgba(0,0,0,.6)}.reel span{position:absolute;left:0;right:0;text-align:center;font-weight:800;letter-spacing:-.04em;line-height:1;color:#7d89a8}.reel .on{color:#fff;text-shadow:0 0 34px #9b85ff}.u{position:absolute;left:190px;width:900px;top:152px;height:96px;border-radius:48px;background:#fff;color:#241a52;font-size:38px;font-weight:600;letter-spacing:-1px;line-height:96px;padding-left:204px;box-shadow:0 20px 50px rgba(20,0,90,.4)}.u svg{position:absolute;left:138px;top:25px}.u b{color:#6a48ff}.w{position:absolute;inset:0}.lap{position:absolute;left:90px;top:368px;width:690px;height:400px;border-radius:26px 26px 0 0;background:#05070d;padding:18px;box-shadow:0 30px 70px rgba(15,0,70,.55)}.lap:after{content:'';position:absolute;left:-52px;right:-52px;bottom:-24px;height:28px;border-radius:4px 4px 24px 24px;background:linear-gradient(#e6e8f2,#9ba0b8)}.ph{position:absolute;left:880px;top:336px;width:296px;height:520px;border-radius:50px;background:#05070d;padding:15px;box-shadow:0 30px 70px rgba(15,0,70,.55)}.sc{width:100%;height:100%;background:radial-gradient(ellipse at 50% 0,#28325a,#0a0e1a);padding:26px;display:grid;gap:16px}.lap .sc{border-radius:12px;grid-template-columns:repeat(3,1fr);grid-template-rows:1fr}.ph .sc{border-radius:36px;grid-template-rows:repeat(3,112px);padding:44px 18px}
+</style></head><body>
+<h1>One link. The same random result.</h1>
+<svg class="w" width="1280" height="800" fill="none" stroke="#fff" stroke-width="7" stroke-linecap="round" stroke-dasharray="2 17"><path d="M435 256v100M1028 256v70"/></svg>
+<div class="u"><svg width="46" height="46" viewBox="0 0 24 24" fill="none" stroke="#6a48ff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.700 1.700M14 11a5 5 0 0 0-7.500-.5l-3 3a5 5 0 0 0 7 7l1.700-1.700"/></svg>random-option-picker/?<b>s=friday</b></div>
+<div class="lap"><div class="sc"></div></div><div class="ph"><div class="sc"></div></div>
+<script type="module">
+// Both screens show the same real draw: the tool's own picker with the seed "friday".
+import { pickOptions } from "/web-projects/random-option-picker/picker.js";
+const o = ["Pizza", "Sushi", "Tacos", "Ramen", "Burgers", "Curry"], { picks } = pickOptions({ options: o, count: 3, seed: "friday" });
+const reel = (p, mid, step, size) => { const i = o.indexOf(p); return `<div class="reel">${[-1, 0, 1].map((k) => `<span class="${k ? "" : "on"}" style="top:${mid + k * step}px;font-size:${k ? size * .72 : size}px;${k ? "opacity:.5" : ""}">${o[(i + k + 6) % 6]}</span>`).join("")}</div>`; };
+document.querySelector(".lap .sc").innerHTML = picks.map((p) => reel(p, 134, 104, 46)).join("");
+document.querySelector(".ph .sc").innerHTML = picks.map((p) => reel(p, 32, 74, 50)).join("");
+</script>
+</body></html>

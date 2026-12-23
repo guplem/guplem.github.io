@@ -11,12 +11,16 @@
 // button, or several, stops the script, so a renamed button cannot give the
 // wrong picture without a warning.
 //
+// A page that sets `window.captureFrames = { durationsMs, show(index) }` gives
+// an animated WebP: the script shows each frame, captures it and packs them all.
+//
 // Why a script and not the agent's browser pane: a pane screenshot reaches the
 // agent as an image, never as a file on disk, so it cannot become the image.
 
 import { existsSync, mkdtempSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, normalize } from "node:path";
+import { buildAnimatedWebp } from "../web-projects/whatsapp-sticker-creator/webp/animate.js";
 
 const ROOT = join(import.meta.dir, "..");
 
@@ -163,8 +167,23 @@ async function capture(options) {
       await tab.send("Runtime.evaluate", { expression: `document.querySelectorAll('button')[${index}].click()` });
       await Bun.sleep(options.waitMs);
     }
-    const { data } = await tab.send("Page.captureScreenshot", { format: "webp", quality: options.quality });
-    writeFileSync(join(ROOT, options.out), Buffer.from(data, "base64"));
+    const takePicture = async () => {
+      const { data } = await tab.send("Page.captureScreenshot", { format: "webp", quality: options.quality });
+      return Buffer.from(data, "base64");
+    };
+    const { result: timing } = await tab.send("Runtime.evaluate", { expression: "JSON.stringify(window.captureFrames?.durationsMs ?? [])", returnByValue: true });
+    const durationsMs = JSON.parse(timing.value);
+    let picture;
+    if (durationsMs.length === 0) picture = await takePicture();
+    else {
+      const frames = [];
+      for (const [index, durationMs] of durationsMs.entries()) {
+        await tab.send("Runtime.evaluate", { expression: `window.captureFrames.show(${index})` });
+        frames.push({ webp: await takePicture(), durationMs });
+      }
+      picture = buildAnimatedWebp({ frames, width: options.width, height: options.height });
+    }
+    writeFileSync(join(ROOT, options.out), picture);
     console.log(`Wrote ${options.out}`);
     tab.close();
   } finally {
