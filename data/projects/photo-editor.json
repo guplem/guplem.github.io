@@ -9,6 +9,8 @@
     "The editor is designed to be **100% mobile-friendly** with touch-optimized controls, safe area support, and a dark UI. Edited photos are saved locally as JPEG downloads — no server or database required."
   ],
   "skills": ["Vibe Coded"],
+  "image": "resources/images/projects/photoEditor.webp",
+  "imageAlt": "Headline \"Snap, draw, stick.\" beside an instant photo of a pool at sunset, decorated with stickers, a hand-drawn heart and the caption \"best summer!\"",
   "links": [
     { "url": "https://triunitystudios.com/web-projects/photo-editor/" },
     { "type": "github", "url": "https://github.com/guplem/guplem.github.io/tree/main/web-projects/photo-editor" }

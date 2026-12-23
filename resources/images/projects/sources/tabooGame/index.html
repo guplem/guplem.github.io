@@ -1,0 +1,17 @@
+<!doctype html>
+<!--
+  Source of the portfolio image resources/images/projects/tabooGame.webp.
+  Re-render it with:
+    bun scripts/captureProjectImage.js --page resources/images/projects/sources/tabooGame/ --out resources/images/projects/tabooGame.webp --width 1280 --height 800 --wait 4000 --quality 85
+-->
+<html lang="en"><head><meta charset="utf-8"><title>tabooGame portfolio image</title><link rel="stylesheet" href="../shared/base.css">
+<style>
+body{background:#ff4d6d;background:linear-gradient(135deg,#ff5d5d,#f43f8a)}h1{color:#fff;font-size:92px}.c{position:absolute;width:400px;height:560px;border-radius:34px;background:#fff;box-shadow:0 30px 60px rgba(90,0,50,.4);padding:34px 30px;text-align:center;color:#2a1240;top:206px;left:440px}.c h2{font-size:64px;letter-spacing:-3px;font-weight:900;background:#2a1240;color:#fff;border-radius:20px;padding:20px 0;margin-bottom:22px}.c p{font-size:42px;font-weight:700;line-height:1.62;letter-spacing:-1px}.c p span{position:relative}.c p span:after{content:"";position:absolute;left:-12px;right:-12px;top:54%;height:7px;border-radius:9px;background:#f43f5e;transform:rotate(-3deg)}
+</style></head><body>
+<h1>Say it without saying it.</h1>
+<script type="module">
+// Three real cards of the deck.
+const { cards } = await (await fetch("/web-projects/taboo-game/cards.json")).json();
+[["Guitarra", "translate(-330px,44px) rotate(-13deg)"], ["Titanic", "translate(330px,44px) rotate(13deg)"], ["Volcán", ""]].forEach(([w, t]) => { const k = cards.find((x) => x.word === w); document.body.insertAdjacentHTML("beforeend", `<div class="c" style="transform:${t}"><h2>${k.word}</h2>${k.forbidden.map((f) => `<p><span>${f}</span></p>`).join("")}</div>`); });
+</script>
+</body></html>

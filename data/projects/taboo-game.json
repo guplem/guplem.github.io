@@ -9,7 +9,7 @@
     "Shared state lives in URL query params for one-click invites; personal info stays in localStorage. The deterministic logic is **fully TDD-covered** with Bun's test runner."
   ],
   "image": "resources/images/projects/tabooGame.webp",
-  "imageAlt": "Taboo game card mid-turn: the word to guess is 'James Bond' with the forbidden words Espía, Martini, Agente, Inglés and Pistola, above a green 'Acierto' hit button",
+  "imageAlt": "Headline \"Say it without saying it.\" above three game cards in Spanish: Volcán, Guitarra and Titanic, each with its five forbidden words crossed out",
   "skills": ["Vibe Coded", "Architecture"],
   "links": [
     {

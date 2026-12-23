@@ -11,7 +11,7 @@
   "skills": ["Vibe Coded"],
   "image": "resources/images/projects/spanishRandomWord.webp",
   "imageStretched": true,
-  "imageAlt": "Headline \"A random Spanish word. Do you know it?\" above the page showing the word coger, with its definition open: four senses of the transitive verb and links to Wiktionary and the RAE dictionary",
+  "imageAlt": "The Spanish word madrugada in large red letters on yellow, under the question \"¿Sabes qué significa?\", with its definition covered and a button to show it",
   "links": [
     { "url": "web-projects/spanish-random-word/" },
     { "type": "github", "url": "https://github.com/guplem/guplem.github.io/tree/main/web-projects/spanish-random-word" }

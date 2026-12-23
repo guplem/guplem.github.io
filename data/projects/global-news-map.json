@@ -11,7 +11,7 @@
   "skills": ["Vibe Coded", "Architecture", "API Integration", "Data Visualization"],
   "image": "resources/images/projects/globalNewsMap.webp",
   "imageStretched": true,
-  "imageAlt": "A world map with orange pins marking where the day's news stories happened",
+  "imageAlt": "Headline \"Today's news, where it happened.\" beside a large globe with red and yellow pins over Europe, Africa and Asia; one pin holds the number 3",
   "links": [
     { "url": "web-projects/global-news-map/" },
     { "type": "github", "url": "https://github.com/guplem/guplem.github.io/tree/main/web-projects/global-news-map" }

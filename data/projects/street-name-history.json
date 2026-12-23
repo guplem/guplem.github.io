@@ -11,7 +11,7 @@
   "skills": ["Vibe Coded", "Architecture"],
   "image": "resources/images/projects/streetNameHistory.webp",
   "imageStretched": true,
-  "imageAlt": "Headline \"Every name a street has ever had\" above a search for Karl-Marx-Allee in Berlin, showing it is named after Karl Marx and was called Stalinallee from 1950 to 1961",
+  "imageAlt": "Headline \"Streets change names.\" above two street signs on one pole: Stalinallee, 1950 to 1961, and Karl-Marx-Allee, 1961 to today",
   "links": [
     {
       "url": "web-projects/street-name-history/"
