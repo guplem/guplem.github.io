@@ -11,7 +11,7 @@
   "skills": ["Vibe Coded", "AI Integration", "API Integration", "Architecture", "UI/UX"],
   "image": "resources/images/projects/aiWorldGen.webp",
   "imageStretched": true,
-  "imageAlt": "A generated pixel-art village map with houses, trees, fields and paths",
+  "imageAlt": "The sentence \"A small farming village at the edge of a dark forest...\" beside a pixel-art map that fills in from the centre, tile by tile, with a stone house, trees, a wooden house and fields",
   "links": [
     { "url": "web-projects/ai-world-gen/" },
     { "type": "blog", "url": "blog/ai-world-gen-thousands-of-tiny-decisions/" },

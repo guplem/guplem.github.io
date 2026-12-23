@@ -148,7 +148,8 @@ Every web-project in the portfolio gets an image in the pull request that adds i
 | **Framed screenshot** (the default) | The page has a real UI to show. A headline says what the project does; a cropped screenshot sits below it. | `sources/wildfireWatch/` |
 | **Composed scene** | The idea is a flow or a gesture that one screenshot cannot show. A headline, numbered steps, and a drawn mock of the key UI. | `margin-notes.webp` |
 | **Plain screenshot** | The page is a picture already (a map, a game, generated art) and it reads at card size with no words. | `globalNewsMap.webp` |
-| **Drawn output** | The page cannot show its point on screen (a page behind a key). Draw the output with the project's own code. | `aiWorldGen.webp` |
+| **Drawn output** | The page cannot show its point on screen (a page behind a key). Draw the output with the project's own code. | `terrainPrint.webp` |
+| **Animation** | The project's point is that something builds up over time. Set `window.captureFrames = { durationsMs, show(index) }` on the source page, and the capture tool writes a looping animated WebP. Make frame 0 the finished picture, because a link preview shows only that frame. | `sources/aiWorldGen/` |
 
 **The capture tool.** A browser pane screenshot never reaches the disk, so capture every file with `scripts/captureProjectImage.js`. It opens any page in the repo in headless Chrome, presses one `--click` per button text, in order, and writes a WebP:
 
