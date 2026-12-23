@@ -8,7 +8,7 @@
     "I designed and directed the plugin: a single **Liquid template** with embedded CSS and JavaScript. Events are positioned at their actual time slots (like Google Calendar), with overlapping events displayed side by side. Each calendar gets a distinct grayscale bar pattern for visual differentiation. Weather data comes from the **Open-Meteo API** and is rendered as mini-charts with precipitation bars, temperature lines, and sunrise/sunset indicators."
   ],
   "image": "resources/images/projects/trmnlCalendarWeather.webp",
-  "imageAlt": "TRMNL e-ink display showing weekly calendar with weather forecast overlay",
+  "imageAlt": "A white e-ink display on a soft peach and blue background, showing a week of calendar events under a seven-day weather forecast",
   "skills": ["Vibe Coded", "Frontend", "API Integration", "UI/UX", "Architecture"],
   "links": [
     {
