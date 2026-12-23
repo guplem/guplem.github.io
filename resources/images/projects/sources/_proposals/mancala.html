@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>mancala portfolio image</title><link rel="stylesheet" href="base.css">
+<style>
+body{background:#e9d9bd}h1{color:#3d2415}
+</style></head><body>
+<h1>Kalah, and Ghana’s Ba-awa</h1>
+<style>h1{font-size:88px;letter-spacing:-4px}</style>
+<script type="module">
+import { THREE, stage } from "./stage.js";
+import { mulberry32 } from "/web-projects/random-option-picker/picker.js";
+const s = stage({ bg: "#ecdcbf", table: "#ecdcbf", eye: [0, 640, 640], look: [0, 0, -52], fov: 30, area: 460 });
+const rnd = mulberry32(11);
+// Board: a rounded slab with real holes cut out, over a set of bowls.
+const W = 610, D = 232, H = 40, R = 60;
+const shape = new THREE.Shape();
+const x = -W / 2, y = -D / 2;
+shape.moveTo(x + R, y); shape.lineTo(x + W - R, y); shape.quadraticCurveTo(x + W, y, x + W, y + R); shape.lineTo(x + W, y + D - R);
+shape.quadraticCurveTo(x + W, y + D, x + W - R, y + D); shape.lineTo(x + R, y + D); shape.quadraticCurveTo(x, y + D, x, y + D - R); shape.lineTo(x, y + R); shape.quadraticCurveTo(x, y, x + R, y);
+const pits = [];
+for (let c = 0; c < 6; c++) for (const r of [-1, 1]) pits.push({ x: -187.5 + c * 75, y: r * 49, rx: 32, ry: 32, side: r });
+pits.push({ x: -262, y: 0, rx: 27, ry: 80 }, { x: 262, y: 0, rx: 27, ry: 80 });
+for (const p of pits) { const h = new THREE.Path(); h.absellipse(p.x, p.y, p.rx, p.ry, 0, Math.PI * 2); shape.holes.push(h); }
+// Wood grain, drawn on a canvas.
+const cv = document.createElement("canvas"); cv.width = 2048; cv.height = 1024; const g = cv.getContext("2d");
+g.fillStyle = "#a9652f"; g.fillRect(0, 0, 2048, 1024);
+for (let i = 0; i < 420; i++) { const yy = rnd() * 1024; g.strokeStyle = `rgba(${rnd() < .5 ? "74,36,12" : "214,146,84"},${.05 + rnd() * .16})`; g.lineWidth = 1 + rnd() * 5; g.beginPath(); g.moveTo(0, yy); for (let k = 0; k <= 2048; k += 128) g.lineTo(k, yy + Math.sin(k / 330 + yy / 90) * 16 + Math.sin(k / 120) * 3); g.stroke(); }
+const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace; tex.repeat.set(1 / W, 1 / D); tex.offset.set(.5, .5); tex.anisotropy = 8;
+const wood = new THREE.MeshStandardMaterial({ map: tex, roughness: .5 });
+const board = new THREE.Mesh(new THREE.ExtrudeGeometry(shape, { depth: H, bevelEnabled: true, bevelSize: 5, bevelThickness: 5, bevelSegments: 6, curveSegments: 48 }), wood);
+board.rotation.x = -Math.PI / 2; board.position.y = 5; s.add(board);
+const bowl = new THREE.MeshStandardMaterial({ color: "#7d431b", roughness: .6, side: THREE.DoubleSide });
+for (const p of pits) { const b = new THREE.Mesh(new THREE.SphereGeometry(1, 48, 24, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2), bowl); b.scale.set(p.rx + 4, 34, p.ry + 4); b.position.set(p.x, H + 7, -p.y); s.add(b); b.castShadow = false; }
+// Seeds: a mid-game position. Red and blue mark the two sides, as in the game.
+const paint = (c) => new THREE.MeshPhysicalMaterial({ color: c, roughness: .22, clearcoat: 1, clearcoatRoughness: .15 });
+const red = [paint("#d13b2e"), paint("#e8553f"), paint("#b52a24")], blue = [paint("#2468c4"), paint("#3b86e0"), paint("#1b4f9e")];
+const seed = (px, py, pz, m) => { const e = new THREE.Mesh(new THREE.SphereGeometry(10, 32, 20), m); e.scale.set(1.12, .82, .95); e.rotation.set(rnd(), rnd() * 6, rnd()); e.position.set(px, py, pz); s.add(e); };
+const counts = [6, 5, 4, 1, 0, 5, 3, 5, 6, 4, 4, 5];
+pits.slice(0, 12).forEach((p, i) => { const set = p.side > 0 ? red : blue; for (let k = 0; k < counts[i]; k++) { const a = k * 2.4 + i, r = k === 0 ? 0 : 15; seed(p.x + Math.cos(a) * r, 27 + (k === 0 ? 0 : 3) + (k > 4 ? 12 : 0), -p.y + Math.sin(a) * r, set[k % 3]); } });
+for (let k = 0; k < 9; k++) seed(-262 + (k % 2 ? 9 : -9), 28 + (k > 6 ? 10 : 0), -52 + k * 13, red[k % 3]);
+for (let k = 0; k < 11; k++) seed(262 + (k % 2 ? 9 : -9), 28 + (k > 7 ? 10 : 0), -58 + k * 12, blue[k % 3]);
+// One hand of seeds in flight along the lower row: that is a move.
+[[0, 72], [38, 96], [76, 108], [114, 98]].forEach(([dx, h], k) => seed(-10 + dx * 1.7, h + 14, 62 - k * 4, blue[k % 3]));
+s.done();
+</script>
+</body></html>

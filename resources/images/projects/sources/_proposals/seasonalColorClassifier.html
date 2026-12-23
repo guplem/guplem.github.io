@@ -1,0 +1,14 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>seasonalColorClassifier portfolio image</title><link rel="stylesheet" href="base.css">
+<style>
+body{background:#fbf6ee}h1{color:#2b2320}
+</style></head><body>
+<h1>Find your color season.</h1><style>h1{font-size:96px}.s{position:absolute;bottom:0;width:320px;height:590px}.s b{position:absolute;bottom:34px;left:0;right:0;text-align:center;font-size:46px;letter-spacing:-1.5px;color:#2b2320}.f{position:absolute;width:92px;height:440px;border-radius:20px;left:114px;bottom:110px;transform-origin:50% 96%;box-shadow:0 6px 16px rgba(40,20,10,.28)}</style>
+<script src="/web-projects/seasonal-color-classifier/classifier.js"></script>
+<script>
+// Every swatch is sorted by the tool's own classifier.
+const pool = { spring: [], summer: [], autumn: [], winter: [] };
+for (let H = 0; H < 360; H += 6) for (const L of [.4, .48, .56, .64, .72, .8, .86]) for (const C of [.05, .09, .13, .17, .22]) { const { r, g, b } = (() => { const o = oklchToOklab(L, C, H); return oklabToLinearRgb(o.L, o.a, o.b); })(); if ([r, g, b].some((v) => v < 0 || v > 1)) continue; const hex = [r, g, b].map((v) => Math.round((v <= .0031308 ? 12.92 * v : 1.055 * v ** (1 / 2.4) - .055) * 255).toString(16).padStart(2, "0")).join(""); const s = getSeasonScoreAndPrimary(getPrimarySeason(L, C, H), L, C, H); pool[getPrimarySeason(L, C, H)].push({ hex, H, w: C }); }
+Object.entries(pool).forEach(([name, list], i) => { const n = 7, best = []; for (let k = 0; k < n; k++) { const hues = [...new Set(list.map((c) => c.H))].sort((a, b) => a - b); const h = hues[Math.floor((k + .5) * hues.length / n)]; best.push(list.filter((c) => c.H === h).sort((a, b) => b.w - a.w)[0]); } document.body.insertAdjacentHTML("beforeend", `<div class="s" style="left:${i * 320}px">${best.map((c, k) => `<div class="f" style="background:#${c.hex};transform:rotate(${(k - 3) * 7.5}deg)"></div>`).join("")}<b>${name[0].toUpperCase() + name.slice(1)}</b></div>`); });
+</script>
+</body></html>

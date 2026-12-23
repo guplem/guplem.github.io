@@ -1,0 +1,13 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>unitConverter portfolio image</title><link rel="stylesheet" href="base.css">
+<style>
+body{background:#fff}h1{text-align:left;left:70px;top:70px;font-size:210px;letter-spacing:-12px;color:#111}.a{position:absolute;left:0;right:0;bottom:0;top:360px;background:#ff5a1f;display:grid;grid-template-columns:1fr 1fr;padding:34px 70px 30px;gap:0 60px}.a div{border-bottom:3px solid rgba(255,255,255,.35);display:flex;align-items:baseline;gap:16px;color:#fff;font-weight:800;font-size:84px;letter-spacing:-4px;line-height:1;padding-top:26px}.a div:nth-child(n+5){border:0}.a span{font-size:36px;font-weight:600;letter-spacing:-1px;margin-left:auto}.c{position:absolute;left:705px;top:92px;width:9px;height:180px;background:#ff5a1f}p{position:absolute;right:70px;top:120px;font-size:46px;line-height:1.15;font-weight:700;letter-spacing:-1.5px;text-align:right;color:#666;width:420px}
+</style></head><body>
+<h1></h1><div class="c"></div><p>Type it once.<br>See every unit.</p><div class="a"></div>
+<script type="module">
+// The answers are worked out here from 1 ft = 0.3048 m.
+document.querySelector("h1").textContent = "5’10”"; const m = 5 * .3048 + 10 * .0254;
+document.querySelector(".a").innerHTML = [[m * 100, "centimetres", 1], [m, "metres", 3], [m / .0254, "inches", 0], [m / .3048, "feet", 2], [m / .9144, "yards", 2], [m * 1000, "millimetres", 0]].map(([v, n, d]) => `<div>${Number(v.toFixed(d)).toLocaleString("en")}<span>${n}</span></div>`).join("");
+const w = document.querySelector("h1"); await document.fonts.ready; const r = document.createRange(); r.selectNodeContents(w); document.querySelector(".c").style.left = r.getBoundingClientRect().right + 22 + "px";
+</script>
+</body></html>
