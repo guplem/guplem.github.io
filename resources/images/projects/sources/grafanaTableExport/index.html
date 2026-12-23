@@ -1,4 +1,9 @@
 <!doctype html>
+<!--
+  Source of the portfolio image resources/images/projects/grafana-table-export.webp.
+  Re-render it with:
+    bun scripts/captureProjectImage.js --page resources/images/projects/sources/grafanaTableExport/ --out resources/images/projects/grafana-table-export.webp --width 1280 --height 800 --wait 4000 --quality 85
+-->
 <html lang="en"><head><meta charset="utf-8"><title>grafanaTableExport portfolio image</title><link rel="stylesheet" href="../shared/base.css">
 <style>
 body{background:#111217}h1{color:#fff;font-size:92px;text-align:left;left:212px;top:58px}.g{position:absolute;left:62px;top:40px;width:124px;height:124px}.p{position:absolute;left:62px;top:212px;width:760px;height:640px;background:#181b1f;border:2px solid #2f333b;border-radius:14px;color:#d8d9da;font-size:33px;overflow:hidden}.b{display:flex;align-items:center;gap:16px;padding:18px 26px;border-bottom:2px solid #2f333b;font-weight:600}.b i{font-style:normal;margin-left:auto;background:linear-gradient(90deg,#f55f3e,#ff8833);color:#fff;padding:12px 30px;border-radius:9px;box-shadow:0 0 0 7px rgba(255,136,51,.25)}table{width:100%;border-collapse:collapse}td,th{padding:16px 26px;text-align:left;border-bottom:2px solid #24272d;font-weight:500}th{color:#6e9fff}td:last-child,th:last-child{text-align:right}td:last-child{color:#73bf69}tr.r td:last-child{color:#ff9830}.d{position:absolute;left:880px;width:330px;height:148px;border-radius:18px;color:#fff;font-size:66px;font-weight:800;letter-spacing:-3px;line-height:148px;padding-left:112px}.d svg{position:absolute;left:32px;top:42px}
@@ -9,6 +14,6 @@ body{background:#111217}h1{color:#fff;font-size:92px;text-align:left;left:212px;
 // The Grafana logo comes from the simple-icons set, in Grafana's orange. The rows are examples.
 fetch("grafana.svg").then(r=>r.text()).then(t=>{const g=document.querySelector(".g");g.innerHTML=t;const s=g.querySelector("svg");s.setAttribute("width",124);s.setAttribute("height",124);s.insertAdjacentHTML("afterbegin",'<linearGradient id="o" x1="0" y1="1" x2="0" y2="0"><stop stop-color="#fcee1f"/><stop offset="1" stop-color="#f15b2a"/></linearGradient>');s.querySelector("path").setAttribute("fill","url(#o)")});
 document.querySelector("table").innerHTML="<tr><th>service</th><th>errors</th></tr>"+[["checkout",1204],["payments",873],["search",651],["login",402],["orders",288]].map(([a,b],i)=>`<tr class="${i<2?"r":""}"><td>${a}</td><td>${b.toLocaleString("en")}</td></tr>`).join("");
-document.body.insertAdjacentHTML("beforeend",[["CSV","#f2682a"],["JSON","#3d71d9"],["Markdown","#1a7f4b"]].map(([t,c],i)=>`<div class="d" style="top:${212+i*180}px;background:${c};${t.length>5?"font-size:38px;letter-spacing:-1.5px":""}"><svg width="54" height="64" fill="none" stroke="#fff" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"><path d="M27 4v36M11 26l16 16 16-16M5 60h44"/></svg>${t}</div>`).join(""));
+document.body.insertAdjacentHTML("beforeend",[["CSV","#f2682a"],["JSON","#3d71d9"],["MD","#1a7f4b"]].map(([t,c],i)=>`<div class="d" style="top:${212+i*180}px;background:${c}"><svg width="54" height="64" fill="none" stroke="#fff" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"><path d="M27 4v36M11 26l16 16 16-16M5 60h44"/></svg>${t}</div>`).join(""));
 </script>
 </body></html>

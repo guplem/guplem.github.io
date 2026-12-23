@@ -11,7 +11,7 @@
   "skills": ["Vibe Coded", "UI/UX", "Architecture", "API Integration"],
   "image": "resources/images/projects/unitConverter.webp",
   "imageStretched": true,
-  "imageAlt": "Headline \"Type it once. See every unit.\" above the converter with 100 km typed in the box and its answers in miles, metres, feet, yards, centimetres, inches, millimetres and nautical miles",
+  "imageAlt": "A search box that reads \"100 km\" above four answer cards: 62.14 miles, 100,000 metres, 54 nautical miles and 328,084 feet",
   "links": [
     { "url": "web-projects/unit-converter/" },
     { "type": "github", "url": "https://github.com/guplem/guplem.github.io/tree/main/web-projects/unit-converter" }
