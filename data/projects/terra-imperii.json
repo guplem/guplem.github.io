@@ -1,0 +1,20 @@
+{
+  "$schema": "../schemas/project.schema.json",
+  "types": ["Videogame"],
+  "date": "2026",
+  "title": "Terra Imperii",
+  "image": "resources/images/projects/terraImperii.webp",
+  "imageStretched": true,
+  "imageAlt": "Headline \"Build a city where everyone is a real person\" above a game screenshot: a Roman town with red tile roofs, thatched huts and a temple, at sunset beside the sea",
+  "description": [
+    "*Terra Imperii* is a calm, deep and beautiful **city builder** with the controls of a **strategy game**, set between 2000 BC and AD 1500. Every person lives a real life, goods really travel, and you can **step into the body** of anyone.",
+    "Lead one of several civilizations, alone or with friends: trade, explore, make allies or fight.",
+    "I directed the **game design**, and AI agents wrote the code in **Godot** and **C#**. The game is **free** for Windows and Linux, and its source is available for noncommercial use."
+  ],
+  "skills": ["Vibe Coded", "Game Design", "Architecture", "UI/UX"],
+  "links": [
+    { "url": "https://triunitystudios.com/Terra-Imperii/" },
+    { "type": "play", "url": "https://triunitystudios.com/Terra-Imperii/#trailer" },
+    { "type": "github", "url": "https://github.com/guplem/Terra-Imperii" }
+  ]
+}
