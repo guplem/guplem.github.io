@@ -1,6 +1,7 @@
 {
   "title": "My Work",
   "projects": [
+    "terra-imperii.json",
     "agent-hub.json",
     "image-enhancer.json",
     "grafana-table-export.json",
