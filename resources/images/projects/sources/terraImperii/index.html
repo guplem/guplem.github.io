@@ -2,9 +2,10 @@
 <!--
   Source of the portfolio image resources/images/projects/terraImperii.webp.
   Re-render it with:
-    bun scripts/captureProjectImage.js --page resources/images/projects/sources/terraImperii/ --out resources/images/projects/terraImperii.webp --width 1280 --height 800 --quality 80
-  screenshot.webp is site/media/hero.webp from github.com/guplem/Terra-Imperii
-  (the town at sunset, beside the sea).
+    bun scripts/captureProjectImage.js --page resources/images/projects/sources/terraImperii/ --out resources/images/projects/terraImperii.webp --width 1280 --height 720 --quality 80
+  screenshot.webp is the first frame of the hero video of the game's page
+  (the town at sunset, beside the sea). The image keeps the 16:9 shape of the
+  video, so the card shows the whole frame.
 -->
 <html lang="en">
   <head>
@@ -23,64 +24,32 @@
       html,
       body {
         width: 1280px;
-        height: 800px;
+        height: 720px;
         overflow: hidden;
       }
       body {
         position: relative;
         font-family: "Inter", "Segoe UI", sans-serif;
-        color: #fdf6ea;
+        color: #fff;
         background:
-          radial-gradient(circle at 86% 0%, rgba(245, 176, 80, 0.35), transparent 45%),
-          radial-gradient(circle at 0% 100%, rgba(180, 81, 47, 0.45), transparent 50%),
-          #1f130e;
-      }
-      .caption {
-        position: absolute;
-        left: 90px;
-        right: 90px;
-        top: 44px;
-      }
-      .brand {
-        font-size: 20px;
-        font-weight: 600;
-        color: #c9b6a4;
+          linear-gradient(rgba(31, 19, 14, 0) 48%, rgba(31, 19, 14, 0.7) 74%, rgba(31, 19, 14, 0.95)),
+          url("screenshot.webp") center / cover no-repeat;
       }
       h1 {
-        margin-top: 14px;
-        font-size: 50px;
-        line-height: 1.05;
+        position: absolute;
+        left: 64px;
+        bottom: 60px;
+        font-size: 88px;
+        line-height: 1;
         font-weight: 800;
-        letter-spacing: -1.5px;
+        letter-spacing: -3px;
       }
       .accent {
         color: #f5b050;
       }
-      .sub {
-        margin-top: 14px;
-        font-size: 22px;
-        color: #c9b6a4;
-      }
-      .shot {
-        position: absolute;
-        left: 90px;
-        bottom: 0;
-        width: 1100px;
-        height: 540px;
-        border-radius: 14px 14px 0 0;
-        background: #3a2a1c url("screenshot.webp") center bottom / 1100px auto no-repeat;
-        box-shadow:
-          0 30px 80px rgba(0, 0, 0, 0.6),
-          0 0 0 1px rgba(255, 255, 255, 0.08);
-      }
     </style>
   </head>
   <body>
-    <div class="caption">
-      <div class="brand">Terra Imperii · free, for Windows and Linux</div>
-      <h1>Build a city where everyone is <span class="accent">a real person</span></h1>
-      <p class="sub">A calm, deep city builder with the controls of a strategy game, from 2000 BC to AD 1500.</p>
-    </div>
-    <div class="shot" role="img" aria-label="A town at sunset beside the sea"></div>
+    <h1>A strategy game<br /><span class="accent">that lets you breathe</span></h1>
   </body>
 </html>
