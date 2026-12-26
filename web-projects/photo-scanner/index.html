@@ -68,15 +68,24 @@
   <main>
     <section id="intake" class="intake">
       <div id="dropzone" class="dropzone">
-        <p class="dropzone-title">Drop your photos here</p>
-        <p class="muted">One or many. You can also paste with <kbd>Ctrl</kbd>+<kbd>V</kbd>.</p>
-        <button id="choose" class="button primary" type="button">Choose photos</button>
+        <p class="dropzone-title mouse-only">Drop your photos here</p>
+        <p class="dropzone-title touch-only">Add your photos</p>
+        <p class="muted mouse-only">One or many. You can also paste with <kbd>Ctrl</kbd>+<kbd>V</kbd>.</p>
+        <button class="button primary mouse-only" type="button" data-source="file-input">Choose photos</button>
+        <div class="sources touch-only">
+          <button class="button primary" type="button" data-source="camera-input">Take a photo</button>
+          <button class="button" type="button" data-source="file-input">Choose from the gallery</button>
+          <button class="button" type="button" data-source="any-input">Choose any file</button>
+        </div>
         <p class="muted small">JPEG, PNG or WebP. Your photos never leave this device. Nothing is saved.</p>
       </div>
       <ul id="queue" class="queue" aria-label="Photos to process"></ul>
       <button id="process" class="button primary big" type="button" hidden>Process images</button>
     </section>
     <input id="file-input" type="file" accept="image/*" multiple hidden />
+    <!-- A phone opens the gallery for accept="image/*", so the camera and the file browser need their own inputs. -->
+    <input id="camera-input" type="file" accept="image/*" capture="environment" hidden />
+    <input id="any-input" type="file" multiple hidden />
     <div id="problems" class="problems" role="alert" hidden></div>
 
     <section id="review" hidden>
@@ -164,6 +173,17 @@
 
   <canvas id="loupe" class="loupe" hidden aria-hidden="true"></canvas>
 
+  <dialog id="sources" aria-labelledby="sources-title">
+    <form method="dialog">
+      <h2 id="sources-title">Add more</h2>
+      <div class="sources">
+          <button class="button primary" type="button" data-source="camera-input">Take a photo</button>
+          <button class="button" type="button" data-source="file-input">Choose from the gallery</button>
+          <button class="button" type="button" data-source="any-input">Choose any file</button>
+      </div>
+      <div class="dialog-actions"><button class="button ghost" value="cancel">Cancel</button></div>
+    </form>
+  </dialog>
   <dialog id="options" aria-labelledby="options-title">
     <form method="dialog">
       <h2 id="options-title">Automatic help</h2>

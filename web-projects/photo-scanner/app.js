@@ -374,8 +374,17 @@ $("download-all").onclick = () =>
 
 // ---------- Events ----------
 
-$("choose").onclick = $("add-more").onclick = () => $("file-input").click();
-$("file-input").onchange = (event) => {
+for (const button of document.querySelectorAll("[data-source]")) {
+  button.onclick = () => {
+    $("sources").close();
+    $(button.dataset.source).click();
+  };
+}
+$("add-more").onclick = () => {
+  if (matchMedia("(pointer: coarse)").matches) $("sources").showModal();
+  else $("file-input").click();
+};
+$("file-input").onchange = $("camera-input").onchange = $("any-input").onchange = (event) => {
   addFiles(event.target.files);
   event.target.value = "";
 };
@@ -499,7 +508,7 @@ $("compare").addEventListener("keydown", (event) => {
 $("compare").addEventListener("keyup", () => setComparing(false));
 
 addEventListener("keydown", (event) => {
-  if (!started || $("options").open || event.defaultPrevented) return;
+  if (!started || $("options").open || $("sources").open || event.defaultPrevented) return;
   const inControl = event.target.closest?.("input, select, textarea, .handle");
   if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "z") {
     event.preventDefault();

@@ -182,3 +182,13 @@ dialog .toggle { margin: 12px 0; }
   .slider { width: 100%; justify-content: space-between; }
   .slider input { flex: 1; max-width: 220px; }
 }
+
+/* A phone gets the camera, the gallery and the file browser as separate buttons. */
+.sources { display: grid; gap: 10px; width: min(280px, 100%); }
+dialog .sources { width: 100%; }
+.touch-only { display: none; }
+@media (pointer: coarse) {
+  .mouse-only { display: none; }
+  .touch-only { display: block; }
+  .sources.touch-only { display: grid; }
+}
