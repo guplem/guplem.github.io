@@ -123,18 +123,8 @@
 
         <section class="pane" aria-label="Result">
           <div class="pane-bar">
-            <label class="inline">Shape
-              <select id="shape">
-                <option value="auto">Auto</option>
-                <option value="a4">A4</option>
-                <option value="letter">Letter</option>
-                <option value="3:2">10x15 / 3:2</option>
-                <option value="13x18">13x18</option>
-                <option value="4:3">4:3</option>
-                <option value="1:1">1:1</option>
-              </select>
-            </label>
-            <button id="swap" class="button small" type="button" title="Portrait or landscape">Swap</button>
+            <label class="inline">Final shape <select id="shape"></select></label>
+            <button id="swap" class="button small" type="button" hidden>Make it landscape</button>
             <span class="spacer"></span>
             <span class="pair">
               <button id="rotate-left" class="button small" type="button" aria-label="Rotate left">&#8634;</button>
@@ -144,6 +134,13 @@
           <div class="frame">
             <canvas id="result" aria-label="Flattened result"></canvas>
             <span id="rendering" class="badge" hidden>Updating</span>
+          </div>
+          <p id="shape-message" class="help" role="status"></p>
+          <div id="fit-row" class="fit" hidden>
+            <label class="inline">To fit
+              <select id="fit"><option value="crop">Cut the picture</option><option value="stretch">Stretch the picture</option></select>
+            </label>
+            <label id="position-row" class="slider"><span id="position-start"></span> <input id="position" type="range" min="0" max="100" aria-label="Part of the picture to keep" /> <span id="position-end"></span></label>
           </div>
           <button id="compare" class="button small" type="button">Hold to see without glare removal</button>
         </section>
@@ -155,9 +152,10 @@
           <label class="slider">Strength <input id="strength" type="range" min="0" max="100" /></label>
           <label class="slider">Sensitivity <input id="sensitivity" type="range" min="0" max="100" /></label>
           <label class="slider">Softness <input id="softness" type="range" min="0" max="100" /></label>
-          <button id="glare-auto" class="button small" type="button">Auto</button>
+          <button id="glare-auto" class="button small" type="button">Detect glare</button>
           <button id="glare-all" class="button small" type="button">Apply to all images</button>
         </div>
+        <p id="glare-message" class="glare-message" role="status"></p>
         <p class="muted small">Glare that burned to pure white has no detail left. The tool fills it from around it.</p>
         <div class="download">
           <label class="inline">Format

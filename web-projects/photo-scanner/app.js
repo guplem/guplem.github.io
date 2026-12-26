@@ -6,7 +6,9 @@ import { cloneOutline, fullOutline, isUsable } from "./outline.js";
 import { outputSize } from "./warp.js";
 import { createEditor } from "./editor.js";
 import { createHistory } from "./history.js";
-import { NO_GLARE, insetOutline, outputName, resolveAspect, stepCandidate, uniqueNames } from "./batch.js";
+import { DEFAULT_SHAPE, FORMATS, fitBox, planShape } from "./shape.js";
+import { changedShare, glareMessage } from "./glareStatus.js";
+import { NO_GLARE, insetOutline, outputName, stepCandidate, uniqueNames } from "./batch.js";
 import { buildZip } from "./zip.js";
 import { readStamp, renderDeployLine } from "./deployStamp.js";
 import { escapeHtml, say } from "./deployText.js";
@@ -160,16 +162,26 @@ async function prepare(entry) {
   entry.note = choices.borders && found.best < 0 ? "No clear border found. Drag the corners." : "";
   entry.outline = cloneOutline(found.candidates[found.best] ?? insetOutline(0.05));
   entry.rotation = 0;
-  entry.shape = "auto";
-  entry.swap = false;
-  const auto = choices.glare ? await engine.suggestGlare(entry.id, entry.outline) : NO_GLARE;
-  entry.glare = { ...(entry.forcedGlare ?? auto) };
+  Object.assign(entry, DEFAULT_SHAPE);
+  if (entry.forcedGlare) setGlare(entry, entry.forcedGlare, { reason: "copied" });
+  else if (choices.glare) await detectGlare(entry);
+  else setGlare(entry, NO_GLARE, { reason: "skipped" });
   entry.history = createHistory(snapshot(entry));
+}
+
+function setGlare(entry, glare, status) {
+  entry.glare = { ...glare };
+  entry.glareStatus = status;
+}
+
+async function detectGlare(entry) {
+  const { glare, reason, share } = await engine.suggestGlare(entry.id, entry.outline);
+  setGlare(entry, glare, { reason, share });
 }
 
 // ---------- Review ----------
 
-const snapshot = (entry) => ({ outline: entry.outline, rotation: entry.rotation, shape: entry.shape, swap: entry.swap });
+const snapshot = (entry) => ({ outline: entry.outline, rotation: entry.rotation, shape: entry.shape, swap: entry.swap, fit: entry.fit, position: entry.position });
 const record = () => item().history.push(snapshot(item()));
 
 let showing = 0;
@@ -223,13 +235,31 @@ function refreshControls() {
   $("undo").disabled = !entry.history.canUndo();
   $("redo").disabled = !entry.history.canRedo();
   $("shape").value = entry.shape;
-  $("swap").disabled = entry.shape === "auto";
+  refreshShape();
   $("glare-on").checked = entry.glare.enabled;
   for (const key of ["strength", "sensitivity", "softness"]) {
     $(key).value = entry.glare[key];
     $(key).disabled = !entry.glare.enabled;
   }
   $("compare").hidden = !entry.glare.enabled;
+  showGlareMessage(null);
+}
+
+function refreshShape() {
+  const plan = planOf(item());
+  $("shape-message").textContent = plan.message;
+  $("swap").hidden = plan.mode === "original" || plan.square;
+  $("swap").textContent = plan.landscape ? "Make it portrait" : "Make it landscape";
+  $("fit-row").hidden = plan.mode !== "crop" && plan.mode !== "stretch";
+  $("fit").value = plan.mode;
+  $("position-row").hidden = plan.mode !== "crop";
+  $("position").value = item().position;
+  $("position-start").textContent = plan.axis === "y" ? "Keep the top" : "Keep the left";
+  $("position-end").textContent = plan.axis === "y" ? "bottom" : "right";
+}
+
+function showGlareMessage(changed) {
+  $("glare-message").textContent = glareMessage(item().glare.enabled, item().glareStatus, changed);
 }
 
 /** Apply a change from a button to the current image, then record it. */
@@ -255,8 +285,33 @@ function travel(direction) {
 // ---------- Preview ----------
 
 function renderOptions(entry, maxSide, glare = entry.glare) {
-  const auto = outputSize(entry.outline, entry.size.width, entry.size.height, "auto", null);
-  return { outline: entry.outline, aspect: resolveAspect(entry.shape, entry.swap, auto), rotation: entry.rotation, glare, maxSide };
+  const { aspect, crop } = planOf(entry);
+  return { outline: entry.outline, aspect, crop, rotation: entry.rotation, glare, maxSide };
+}
+
+/** The shape follows the border, so work it out again each time. */
+function planOf(entry) {
+  return planShape(entry, outputSize(entry.outline, entry.size.width, entry.size.height, "auto", null), entry.rotation);
+}
+
+function layoutResult() {
+  const canvas = $("result");
+  if (!canvas.width) return;
+  const room = { width: canvas.parentElement.clientWidth - 32, height: Math.max(260, window.innerHeight * 0.62) };
+  const box = fitBox(canvas.width, canvas.height, room);
+  canvas.style.width = `${box.width}px`;
+  canvas.style.height = `${box.height}px`;
+}
+
+/** Compares small copies of the two previews, to tell the reader how much the glare settings change. */
+function measureChange(plain, reduced) {
+  const [a, b] = [plain, reduced].map((bitmap) => {
+    const box = fitBox(bitmap.width, bitmap.height, { width: 300, height: 300 });
+    const context = new OffscreenCanvas(box.width, box.height).getContext("2d");
+    context.drawImage(bitmap, 0, 0, box.width, box.height);
+    return context.getImageData(0, 0, box.width, box.height).data;
+  });
+  return changedShare(a, b);
 }
 
 const cache = createRenderCache(8);
@@ -293,9 +348,8 @@ async function requestRender() {
         const canvas = $("result");
         canvas.width = bitmap.width;
         canvas.height = bitmap.height;
-        // Keep the box the same size while a small preview shows during a drag.
-        canvas.style.width = `${Math.round((bitmap.width * PREVIEW_REST) / Math.max(bitmap.width, bitmap.height))}px`;
-        canvas.style.aspectRatio = `${bitmap.width} / ${bitmap.height}`;
+        layoutResult();
+        refreshShape();
         canvas.getContext("2d").drawImage(bitmap, 0, 0);
       }
       if (dragging) bitmap.close();
@@ -305,6 +359,8 @@ async function requestRender() {
         const plain = renderOptions(entry, PREVIEW_REST, NO_GLARE);
         const plainKey = renderKey(entry.id, plain);
         if (!cache.get(plainKey)) cache.set(plainKey, await engine.render(entry.id, plain));
+        const reduced = cache.get(renderKey(entry.id, renderOptions(entry, PREVIEW_REST)));
+        if (reduced && entry === item()) showGlareMessage(measureChange(cache.get(plainKey), reduced));
       }
     } catch (error) {
       console.error(error);
@@ -458,13 +514,29 @@ $("detect").onclick = async () => {
 $("whole").onclick = () => edit({ outline: fullOutline(), note: "" });
 $("undo").onclick = () => travel("undo");
 $("redo").onclick = () => travel("redo");
-$("shape").onchange = () => edit({ shape: $("shape").value });
+for (const group of new Set(FORMATS.map((format) => format.group))) {
+  const options = FORMATS.filter((format) => format.group === group).map((format) => new Option(format.label, format.id));
+  if (!group) $("shape").append(...options);
+  else {
+    const holder = Object.assign(document.createElement("optgroup"), { label: group });
+    holder.append(...options);
+    $("shape").append(holder);
+  }
+}
+$("shape").onchange = () => edit({ ...DEFAULT_SHAPE, shape: $("shape").value });
+$("fit").onchange = () => edit({ fit: $("fit").value });
+$("position").oninput = () => {
+  item().position = Number($("position").value);
+  requestRender();
+};
+$("position").onchange = () => edit({ position: Number($("position").value) });
 $("swap").onclick = () => edit({ swap: !item().swap });
 $("rotate-left").onclick = () => edit({ rotation: (item().rotation + 270) % 360 });
 $("rotate-right").onclick = () => edit({ rotation: (item().rotation + 90) % 360 });
 
 $("glare-on").onchange = () => {
   item().glare.enabled = $("glare-on").checked;
+  item().glareStatus = { reason: "manual" };
   refreshControls();
   requestRender();
 };
@@ -476,10 +548,8 @@ for (const key of ["strength", "sensitivity", "softness"]) {
 }
 $("glare-auto").onclick = async () => {
   const entry = item();
-  const glare = await engine.suggestGlare(entry.id, entry.outline);
-  entry.glare = { ...glare };
+  await detectGlare(entry);
   if (entry !== item()) return;
-  $("download-progress").textContent = glare.enabled ? "" : "No clear glare found in this image.";
   refreshControls();
   requestRender();
 };
@@ -487,7 +557,7 @@ $("glare-all").onclick = () => {
   const glare = item().glare;
   for (const entry of items) {
     entry.forcedGlare = { ...glare };
-    if (entry.glare) entry.glare = { ...glare };
+    if (entry.glare && entry !== item()) setGlare(entry, glare, { reason: glare.enabled ? "copied" : "manual" });
   }
   $("download-progress").textContent = "Glare settings copied to all images.";
 };
@@ -525,6 +595,7 @@ addEventListener("resize", () => {
   if (innerWidth === width) return;
   width = innerWidth;
   editor.layout();
+  layoutResult();
 });
 
 renderDeployLine($("deploy-line"), readStamp(document), "en", say, escapeHtml, "web-projects/photo-scanner");
