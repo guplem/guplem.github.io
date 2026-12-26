@@ -120,6 +120,10 @@ export const MESSAGES = {
     en: "Looks for the background at the edges of the picture, then follows it inwards.",
     es: "Busca el fondo en los bordes de la imagen y lo sigue hacia dentro.",
   },
+  "cutout.keptWhole": {
+    en: "The background could not be told apart from the subject, so the whole picture was kept. Use the brush, or lower the \"How similar\" and \"How far\" sliders.",
+    es: "No se pudo distinguir el fondo del sujeto, así que se ha mantenido toda la imagen. Usa el pincel o baja los controles \"Similitud\" y \"Alcance\".",
+  },
   "cutout.tolerance": { en: "How similar", es: "Similitud" },
   "cutout.toleranceHint": {
     en: "How close in colour two pixels must be to count as the same background.",
