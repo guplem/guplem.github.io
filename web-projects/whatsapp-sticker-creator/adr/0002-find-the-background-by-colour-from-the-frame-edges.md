@@ -78,10 +78,11 @@ patch.
   subject away from the edges.
 - **Hair, fur and anything translucent are where this loses to a model.** The
   edge refinement helps and does not solve it.
-- **A picture of one flat colour would swallow itself.** Every pixel passes both
-  tests, and the honest result is an empty sticker. So a fill that takes
-  everything is discarded and the picture is handed back whole, for the person to
-  cut by hand.
+- **A fill that leaves almost nothing is discarded.** A subject that touches the
+  frame, or a picture of one flat colour, can lose every pixel. After the
+  clean-up, the kept pixels must be at least 2% of the opaque pixels. If they are
+  not, the page hands the picture back whole, says so, and the person cuts it by
+  hand.
 - **A pixel that arrived transparent is background whatever its colour.** A PNG
   already cut out somewhere else keeps its holes rather than having them filled
   back in.

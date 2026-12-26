@@ -55,7 +55,12 @@ import {
 import { MAX_FRAMES, addFrame, playbackOrder, removeFrame, scaleDurations, setAllDurations, setFrameDuration, totalDurationMs } from "./frames.js";
 import { addSticker, contentsZipFiles, createPack, moveSticker, packFacts, removeSticker, updateSticker, wastickersFiles } from "./pack.js";
 import { hasTransparency, readAlphaMask } from "./compose.js";
-import { autoBackgroundMask, magicWandMask, refineEdgeAlpha } from "./segment.js";
+import {
+  autoBackgroundMask,
+  keepsEverything,
+  magicWandMask,
+  refineEdgeAlpha,
+} from "./segment.js";
 import { LANGUAGES, pickLanguage, sayFinding, sayIn } from "./i18n.js";
 import { buildAnimatedWebp } from "./webp/animate.js";
 import { buildZip } from "./zip.js";
@@ -135,7 +140,7 @@ for (const id of [
   "tool-tabs",
   // One panel per entry in TOOLS. `selectTool` shows one and hides the rest.
   "tool-cutout", "tool-crop", "tool-colour", "tool-text", "tool-frames", "tool-finish",
-  "cutout-auto", "cutout-auto-hint", "cutout-tolerance", "cutout-tolerance-label",
+  "cutout-auto", "cutout-auto-hint", "cutout-kept-whole", "cutout-tolerance", "cutout-tolerance-label",
   "cutout-tolerance-out", "cutout-tolerance-hint", "cutout-edge", "cutout-edge-label",
   "cutout-edge-out", "cutout-edge-hint", "cutout-feather", "cutout-feather-label",
   "cutout-feather-out", "cutout-refine", "cutout-refine-hint", "cutout-modes",
@@ -521,6 +526,8 @@ function basePlacement(frame) {
 /* --------------------------------------------------------------- rendering */
 
 function renderAll() {
+  // The notice belongs to one frame. Drop it when another frame is active.
+  if (keptWholeFrame !== activeFrame()) showKeptWhole(null);
   syncControlsToFrame();
   renderFrame();
   renderFramesTool();
@@ -642,6 +649,14 @@ function ensureMask(frame) {
   return frame.mask;
 }
 
+/** The frame whose last search kept the whole picture, or null. */
+let keptWholeFrame = null;
+
+function showKeptWhole(frame) {
+  keptWholeFrame = frame;
+  dom["cutout-kept-whole"].hidden = !frame;
+}
+
 function runAutoCutout() {
   const frame = activeFrame();
   if (!frame) return;
@@ -651,6 +666,7 @@ function runAutoCutout() {
     edgeTolerance: Number(dom["cutout-edge"].value),
     feather: Number(dom["cutout-feather"].value),
   });
+  showKeptWhole(keepsEverything(frame.mask) ? frame : null);
   renderAll();
 }
 
@@ -665,6 +681,7 @@ function runRefineEdge() {
 function undoMask() {
   const frame = activeFrame();
   if (!frame || frame.history.length === 0) return;
+  showKeptWhole(null);
   frame.future.push(frame.mask ? Uint8Array.from(frame.mask) : null);
   frame.mask = frame.history.pop();
   renderAll();
@@ -673,6 +690,7 @@ function undoMask() {
 function redoMask() {
   const frame = activeFrame();
   if (!frame || frame.future.length === 0) return;
+  showKeptWhole(null);
   frame.history.push(frame.mask ? Uint8Array.from(frame.mask) : null);
   frame.mask = frame.future.pop();
   renderAll();
@@ -681,6 +699,7 @@ function redoMask() {
 function resetMask() {
   const frame = activeFrame();
   if (!frame) return;
+  showKeptWhole(null);
   pushHistory(frame);
   frame.mask = null;
   renderAll();
@@ -721,6 +740,7 @@ function onStageDown(event) {
   if (state.tool !== "cutout") return;
 
   const source = toSourcePoint(point.x, point.y, placementFor(frame));
+  showKeptWhole(null);
   if (state.brushMode === "wand") {
     pushHistory(frame);
     const selection = magicWandMask(frame.rgba, frame.width, frame.height, {
@@ -1664,6 +1684,7 @@ function applyLanguage() {
     "pick-another": "pick.another",
     "cutout-auto": "cutout.auto",
     "cutout-auto-hint": "cutout.autoHint",
+    "cutout-kept-whole": "cutout.keptWhole",
     "cutout-tolerance-label": "cutout.tolerance",
     "cutout-tolerance-hint": "cutout.toleranceHint",
     "cutout-edge-label": "cutout.edgeTolerance",

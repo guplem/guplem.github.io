@@ -2,6 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { DROP, KEEP, contentBounds } from "./mask.js";
 import {
   autoBackgroundMask,
+  keepsEverything,
   magicWandMask,
   refineEdgeAlpha,
   sampleBorderColours,
@@ -187,6 +188,38 @@ describe("autoBackgroundMask", () => {
     expect(keptCount(autoBackgroundMask(flat, 20, 20, { feather: 0 }))).toBe(400);
   });
 
+  test("keeps everything when the cleanup removes all that the fill left", () => {
+    // Single red pixels survive the fill, then the cleanup removes them.
+    const specks = image(100, 100, (x, y) =>
+      x % 20 === 10 && y % 20 === 10 ? [200, 30, 40] : [128, 128, 128],
+    );
+    const mask = autoBackgroundMask(specks, 100, 100, { feather: 0 });
+    expect(keepsEverything(mask)).toBe(true);
+  });
+
+  test("keeps everything when the leftover is under the minimum share", () => {
+    // A 10 by 10 block is 1% of the picture.
+    const rgba = onFlat(100, 45, [200, 30, 40], [255, 255, 255]);
+    const mask = autoBackgroundMask(rgba, 100, 100, { feather: 0 });
+    expect(keepsEverything(mask)).toBe(true);
+  });
+
+  test("still cuts out a small but real subject", () => {
+    // A 20 by 20 block is 4% of the picture.
+    const rgba = onFlat(100, 40, [200, 30, 40], [255, 255, 255]);
+    const mask = autoBackgroundMask(rgba, 100, 100, { feather: 0 });
+    expect(keptCount(mask)).toBe(400);
+  });
+
+  test("judges a cut-out PNG against its opaque pixels, not its area", () => {
+    // The subject is 1% of the area, but 100% of the opaque pixels.
+    const rgba = image(100, 100, (x, y) =>
+      x >= 45 && x < 55 && y >= 45 && y < 55 ? [200, 30, 40, 255] : [0, 0, 0, 0],
+    );
+    const mask = autoBackgroundMask(rgba, 100, 100, { feather: 0 });
+    expect(keptCount(mask)).toBe(100);
+  });
+
   test("treats an already transparent pixel as background", () => {
     // A PNG that was cut out elsewhere arrives with holes already in it.
     // Those must not come back as opaque.
@@ -196,6 +229,14 @@ describe("autoBackgroundMask", () => {
     const mask = autoBackgroundMask(rgba, 20, 20, { feather: 0 });
     expect(mask[0]).toBe(DROP);
     expect(mask[10 * 20 + 10]).toBe(KEEP);
+  });
+});
+
+describe("keepsEverything", () => {
+  test("is true only when every value is KEEP", () => {
+    expect(keepsEverything(Uint8Array.of(KEEP, KEEP))).toBe(true);
+    expect(keepsEverything(Uint8Array.of(KEEP, DROP))).toBe(false);
+    expect(keepsEverything(Uint8Array.of(KEEP, 128))).toBe(false);
   });
 });
 

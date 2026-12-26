@@ -49,6 +49,12 @@ const MAX_BORDER_COLOURS = 16;
 const ALREADY_TRANSPARENT = 8;
 
 /**
+ * The smallest share of the opaque pixels that still counts as a subject.
+ * A leftover under this share is noise, not something to make a sticker of.
+ */
+const MIN_SUBJECT_SHARE = 0.02;
+
+/**
  * The handful of colours the border of the picture holds.
  *
  * Camera noise means no two background pixels match exactly, so the border is
@@ -181,13 +187,6 @@ export function autoBackgroundMask(
     enqueue(to);
   }
 
-  // A picture of one flat colour swallows itself: every pixel passes both
-  // tests, and the answer is an empty sticker. Nobody wants that, so hand the
-  // picture back whole and let the person cut it by hand.
-  let dropped = 0;
-  for (let i = 0; i < count; i += 1) dropped += isBackground[i];
-  if (dropped === count) return createMask(width, height, KEEP);
-
   let mask = new Uint8Array(count);
   for (let i = 0; i < count; i += 1) mask[i] = isBackground[i] ? DROP : KEEP;
 
@@ -196,8 +195,27 @@ export function autoBackgroundMask(
   const area = count;
   mask = removeSmallIslands(mask, width, height, minIsland ?? Math.max(4, Math.round(area / 4000)));
   mask = fillHoles(mask, width, height, maxHole ?? Math.max(16, Math.round(area / 400)));
+  // The fill takes almost everything when the subject touches the frame, or
+  // when the picture is one flat colour. An empty sticker looks like a picture
+  // that did not load, so hand the picture back whole. Judge this after the
+  // cleanup, because the cleanup can remove the last specks. Count only opaque
+  // pixels, so a small subject in a cut-out PNG still passes.
+  let opaque = 0;
+  let kept = 0;
+  for (let i = 0; i < count; i += 1) {
+    if (rgba[i * 4 + 3] <= ALREADY_TRANSPARENT) continue;
+    opaque += 1;
+    if (mask[i] === KEEP) kept += 1;
+  }
+  if (kept === 0 || kept < opaque * MIN_SUBJECT_SHARE) return createMask(width, height, KEEP);
+
   if (featherRadius > 0) mask = feather(mask, width, height, featherRadius);
   return mask;
+}
+
+/** Does this mask keep the whole picture? */
+export function keepsEverything(mask) {
+  return mask.every((value) => value === KEEP);
 }
 
 /**
