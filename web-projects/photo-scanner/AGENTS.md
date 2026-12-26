@@ -13,6 +13,8 @@ Browser tool that flattens phone photos of prints and documents. No server, no l
 | `detect.js` | Border candidates |
 | `warp.js` | Flattens the outline to a rectangle |
 | `glare.js` | Glare reduction and its suggested settings |
+| `shape.js` | Final formats, and the plan to cut or stretch the picture to one |
+| `glareStatus.js` | The line that explains why glare reduction is on or off |
 | `engine.js`, `engineWorker.js` | Run the heavy work in a Web Worker |
 
 ## Contract
@@ -22,9 +24,14 @@ Browser tool that flattens phone photos of prints and documents. No server, no l
 - `detectOutlines` returns candidates outermost first.
 - `engine.render` with `maxSide: null` renders from the full pixels. A number renders from the preview.
 - Glare is `{enabled, strength, sensitivity, softness}`.
+- `suggestGlare` returns `{glare, reason, share}`. Only `reason: "found"` switches glare reduction on. Clouds and pale tables look like soft glare, so `"maybe"` only tells the reader.
+- `crop` in `engine.render` holds shares of the picture after the rotation. `aspect` applies before the rotation.
+- A final shape never changes the outline.
 
 ## Gotchas
 
+- The page must explain each state: what a choice changes, and why an automatic step did nothing. The owner asked for this.
+- Set the size of `#result` in `layoutResult()`. A CSS `max-width` beside a `max-height` stretches a tall picture and hides every shape change.
 - `renderCache.js` owns the previews at rest. Do not close a bitmap that comes from it.
 - `LOUPE_SIZE` in `editor.js` and the `.loupe` size in `style.css` must match.
 - Keep the SVG handle elements between redraws. A new element loses keyboard focus.

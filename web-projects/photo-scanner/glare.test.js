@@ -45,12 +45,12 @@ describe("glare", () => {
     const fixed = removeGlare(dirty, on);
     expect(errorNear(fixed, clean, 70)).toBeLessThan(errorNear(dirty, clean, 70) * 0.55);
     expect(fixed.data[0]).toBe(dirty.data[0]);
-    expect(suggestGlare(dirty).enabled).toBe(true);
+    expect(suggestGlare(dirty)).toMatchObject({ reason: "found", glare: { enabled: true } });
   });
 
   test("leaves a white document alone", () => {
     const doc = page();
-    expect(suggestGlare(doc).enabled).toBe(false);
+    expect(suggestGlare(doc)).toMatchObject({ reason: "document", glare: { enabled: false } });
     const out = removeGlare(doc, on);
     let changed = 0;
     for (let i = 0; i < doc.data.length; i += 4) if (Math.abs(out.data[i] - doc.data[i]) > 4) changed += 1;
@@ -65,6 +65,18 @@ describe("glare", () => {
   });
 
   test("suggests nothing for a clean photo", () => {
-    expect(suggestGlare(paint(W, H, photo)).enabled).toBe(false);
+    expect(suggestGlare(paint(W, H, photo))).toMatchObject({ reason: "none", glare: { enabled: false } });
+  });
+
+  test("reports soft glare as uncertain, and does not switch on", () => {
+    const soft = paint(W, H, (x, y) => {
+      const veil = 0.86 * Math.exp(-(((x - 300) / 80) ** 2) - ((y - 225) / 70) ** 2);
+      return photo(x, y).map((v) => v + (255 - v) * veil);
+    });
+    const { glare, reason, share } = suggestGlare(soft);
+    expect(reason).toBe("maybe");
+    expect(glare.enabled).toBe(false);
+    expect(glare.sensitivity).toBeGreaterThan(50);
+    expect(share).toBeGreaterThan(0.003);
   });
 });

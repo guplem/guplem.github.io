@@ -152,8 +152,14 @@ body.dragging { outline: 3px dashed var(--accent); outline-offset: -8px; }
   box-shadow: 0 8px 30px rgba(0, 0, 0, .45);
   pointer-events: none;
 }
-#result { display: block; max-width: 100%; max-height: 62svh; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+/* app.js sets the size. A max-width beside a max-height here would stretch a tall result. */
+#result { display: block; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
 .badge { position: absolute; top: 8px; right: 8px; padding: 2px 8px; border-radius: 8px; background: rgba(0, 0, 0, .65); color: #fff; font-size: 12px; }
+.fit { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 18px; }
+.fit .slider { flex: 1; }
+.fit .slider input { flex: 1; min-width: 80px; }
+.glare-message { margin: 0; font-size: 14px; }
+#shape { max-width: 230px; }
 .help { margin: 0; color: var(--muted); font-size: 12.5px; }
 .note { margin: 0; color: var(--warn); font-size: 13px; }
 

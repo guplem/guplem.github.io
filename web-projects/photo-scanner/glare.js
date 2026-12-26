@@ -263,10 +263,17 @@ export function removeGlare(raster, glare) {
   return copy;
 }
 
+/** A soft reflection shows only at this sensitivity, and so do clouds and pale tables. */
+const SOFT_SENSITIVITY = 70;
+
+/**
+ * Looks for glare.
+ * @returns glare: settings to start with, reason: "found" | "maybe" | "none" | "document" | "wide", share: of the picture
+ */
 export function suggestGlare(raster) {
-  const off = { ...DEFAULT_GLARE };
   const { small, mask } = analyse(raster, DEFAULT_GLARE);
   const { rgb, w, h } = small;
+  const answer = (reason, share = 0, changes = {}) => ({ glare: { ...DEFAULT_GLARE, ...changes }, reason, share });
   let paper = 0;
   for (let i = 0; i < w * h; i += 1) {
     const hi = Math.max(rgb[0][i], rgb[1][i], rgb[2][i]);
@@ -274,8 +281,12 @@ export function suggestGlare(raster) {
     if (low > 140 && hi - low < hi * 0.2) paper += 1;
   }
   // A mostly bright and grey picture is a document.
-  if (paper > w * h * 0.55) return off;
-  let found = 0;
-  for (const v of mask) if (v > 0.35) found += 1;
-  return { ...off, enabled: found > w * h * 0.003 && found < w * h * 0.35 };
+  if (paper > w * h * 0.55) return answer("document");
+  const shareOf = (values) => values.reduce((sum, v) => sum + (v > 0.35 ? 1 : 0), 0) / (w * h);
+  const share = shareOf(mask);
+  if (share >= 0.35) return answer("wide", share);
+  if (share > 0.003) return answer("found", share, { enabled: true });
+  const soft = shareOf(analyse(raster, { ...DEFAULT_GLARE, sensitivity: SOFT_SENSITIVITY }).mask);
+  if (soft > 0.003) return answer("maybe", soft, { sensitivity: SOFT_SENSITIVITY });
+  return answer("none");
 }

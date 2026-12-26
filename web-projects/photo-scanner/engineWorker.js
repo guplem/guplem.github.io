@@ -29,13 +29,16 @@ function preview(id) {
   return cached.raster;
 }
 
-async function toBitmap({ data, width, height }, rotation) {
+/** Turns the picture, then cuts it. `crop` holds shares of the turned picture. */
+async function toBitmap({ data, width, height }, rotation, crop) {
   const bitmap = await createImageBitmap(new ImageData(data, width, height));
-  if (!rotation) return bitmap;
+  if (!rotation && !crop) return bitmap;
   const turned = rotation % 180 !== 0;
-  const canvas = new OffscreenCanvas(turned ? height : width, turned ? width : height);
+  const full = { width: turned ? height : width, height: turned ? width : height };
+  const part = crop ?? { x: 0, y: 0, width: 1, height: 1 };
+  const canvas = new OffscreenCanvas(Math.max(1, Math.round(full.width * part.width)), Math.max(1, Math.round(full.height * part.height)));
   const context = canvas.getContext("2d");
-  context.translate(canvas.width / 2, canvas.height / 2);
+  context.translate(full.width / 2 - Math.round(full.width * part.x), full.height / 2 - Math.round(full.height * part.y));
   context.rotate((rotation * Math.PI) / 180);
   context.drawImage(bitmap, -width / 2, -height / 2);
   bitmap.close();
@@ -65,12 +68,12 @@ const operations = {
     const size = outputSize(outline, raster.width, raster.height, "auto", 900);
     return suggestGlare(warp(raster, outline, size));
   },
-  async render({ id, outline, aspect = "auto", rotation = 0, glare, maxSide = null }) {
+  async render({ id, outline, aspect = "auto", rotation = 0, crop = null, glare, maxSide = null }) {
     const source = maxSide ? preview(id) : rasterOf(bitmapOf(id), MAX_FULL);
     const size = outputSize(outline, source.width, source.height, aspect, maxSide);
     let result = warp(source, outline, size);
     if (glare?.enabled) result = removeGlare(result, glare);
-    return toBitmap(result, rotation);
+    return toBitmap(result, rotation, crop);
   },
   forget({ id }) {
     images.get(id)?.close();
