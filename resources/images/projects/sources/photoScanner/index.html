@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<!-- Source of resources/images/projects/photoScanner.webp.
+     screenshot.webp shows the review screen at 1160x900 with a framed test photo and one corner held.
+     It needs an upload, so a Playwright script took it, not captureProjectImage.js.
+     Render: bun scripts/captureProjectImage.js --page resources/images/projects/sources/photoScanner/ -->
+<!-- plus: out resources/images/projects/photoScanner.webp, width 1280, height 800, quality 80. -->
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<title>Photo Scanner listing image</title>
+<link rel="icon" href="data:," />
+<link rel="preload" href="/resources/fonts/InterVariable.woff2" as="font" type="font/woff2" crossorigin />
+<link rel="stylesheet" href="/css/global/fonts.css" />
+<style>
+body { margin: 0; width: 1280px; height: 800px; overflow: hidden; background: linear-gradient(135deg, #5b5be6, #2aa9c9); font-family: Inter, sans-serif; color: #fff; }
+h1 { margin: 52px 64px 10px; font-size: 66px; line-height: 1.05; letter-spacing: -0.03em; }
+p { margin: 0 64px; font-size: 29px; opacity: 0.92; }
+.shot { position: absolute; left: 40px; top: 232px; width: 1200px; height: 540px; border-radius: 20px; overflow: hidden; box-shadow: 0 24px 60px #0006; background: #f5f6fb; }
+.shot img { position: absolute; left: 0; top: -200px; width: 1200px; }
+</style>
+</head>
+<body>
+<h1>Photo of a photo? Make it flat.</h1>
+<p>Finds the borders, straightens curves and reduces glare.</p>
+<div class="shot"><img src="screenshot.webp" alt="" /></div>
+</body>
+</html>

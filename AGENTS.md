@@ -72,6 +72,7 @@ When adding new content, ask: "Would a human need this to get started?" (README)
 | `web-projects/ai-world-gen/AGENTS.md` | ai-world-gen: module map, the two OpenRouter endpoints and their shapes, the per-cell state rules, the tileset gotchas |
 | `web-projects/ai-world-gen/README.md` | ai-world-gen: the concept, the phase roadmap with progress, and the open questions (the project's memory between sessions) |
 | `web-projects/image-enhancer/AGENTS.md` | image-enhancer: module map, the Images API, print-size and cut-out rules, the model guide and price rules, the classic upscale, the full-quality download rule, the hidden-attribute and 1:1 gotchas |
+| `web-projects/photo-scanner/AGENTS.md` | photo-scanner: module map, the outline and engine contract, editor gotchas |
 | `web-projects/online-sync/AGENTS.md` | online-sync: the shared real-time module map, its rules, the adoption checklist, the WebRTC, broker and QR gotchas |
 | `web-projects/ghana-ludo/AGENTS.md` | ghana-ludo: module map, the rules-module invariants, the side-kick and target-layer gotchas |
 | `web-projects/github-work-board/AGENTS.md` | github-work-board: module map, the higher reliability bar and why, the GitHub API gotchas |
@@ -339,6 +340,7 @@ Reference a project ADR with its project so the number is unambiguous (path, or 
 | [image-enhancer 0001](web-projects/image-enhancer/adr/0001-images-api-and-print-size-done-in-the-browser.md) | Use OpenRouter's Images API, and make the print size in the browser |
 | [image-enhancer 0002](web-projects/image-enhancer/adr/0002-a-cut-out-keeps-the-photos-pixels-when-the-outline-fits.md) | A cut-out keeps the photo's pixels when the model's outline fits |
 | [image-enhancer 0003](web-projects/image-enhancer/adr/0003-recommend-from-a-dated-benchmark-and-live-prices.md) | Recommend models from a dated benchmark and live prices, and upscale without AI too |
+| [photo-scanner 0001](web-projects/photo-scanner/adr/0001-coons-patch-in-rectified-space-and-no-library.md) | Flatten with a Coons patch in rectified space, and detect with no library |
 | [secret-santa 0001](web-projects/secret-santa/adr/0001-the-link-carries-the-event-and-the-seed-never-the-result.md) | The link carries the event and the seed, never the result, and the draw output is permanent |
 | [terrain-print 0001](web-projects/terrain-print/adr/0001-read-heights-the-browser-can-reach-at-the-resolution-the-print-shows.md) | Read heights from sources the browser can reach, at the resolution the print can show |
 | [terrain-print 0002](web-projects/terrain-print/adr/0002-measure-a-tiled-copy-against-the-nasa-file-before-trusting-it.md) | Measure a tiled copy against the NASA file before trusting it |

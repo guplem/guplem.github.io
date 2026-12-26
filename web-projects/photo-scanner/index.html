@@ -1,0 +1,192 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="color-scheme" content="light dark" />
+  <meta name="theme-color" content="#f6f7fb" media="(prefers-color-scheme: light)" />
+  <meta name="theme-color" content="#0b0d12" media="(prefers-color-scheme: dark)" />
+  <meta name="description" content="Turn phone photos of prints, framed pictures and documents into flat scans. Finds the borders, fixes the perspective and curved edges, and reduces glare. Free, in your browser, nothing uploaded." />
+  <title>Photo Scanner · Flatten photos of prints and documents · Guillem Poy</title>
+  <link rel="canonical" href="https://triunitystudios.com/web-projects/photo-scanner/" />
+  <!-- Search-engine and link-preview data, from data/projects/. Never hand-edit:
+       written by `bun scripts/generateWebProjectMeta.js` (root ADR 0010). -->
+  <!-- BEGIN GENERATED:WEB-PROJECT-META -->
+  <meta property="og:type" content="website" />
+  <meta property="og:title" content="Photo Scanner" />
+  <meta property="og:description" content="Photo Scanner turns phone photos of printed pictures, frames and documents into flat scans. It finds the borders, fixes the perspective and curved edges, and reduces glare." />
+  <meta property="og:url" content="https://triunitystudios.com/web-projects/photo-scanner/" />
+  <meta property="og:image" content="https://triunitystudios.com/resources/images/projects/photoScanner.webp" />
+  <meta property="og:image:alt" content="Headline &quot;Photo of a photo? Make it flat.&quot; above two panels: a tilted framed photo with its borders outlined and a magnifier on one corner, and the same photo flat and with the glare reduced" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "WebApplication",
+    "name": "Photo Scanner",
+    "url": "https://triunitystudios.com/web-projects/photo-scanner/",
+    "description": "Photo Scanner turns phone photos of printed pictures, frames and documents into flat scans. It finds the borders, fixes the perspective and curved edges, and reduces glare.",
+    "image": "https://triunitystudios.com/resources/images/projects/photoScanner.webp",
+    "applicationCategory": "UtilitiesApplication",
+    "operatingSystem": "Any",
+    "browserRequirements": "Requires JavaScript",
+    "isAccessibleForFree": true,
+    "offers": {
+      "@type": "Offer",
+      "price": "0",
+      "priceCurrency": "EUR"
+    },
+    "author": {
+      "@type": "Person",
+      "name": "Guillem Poy",
+      "url": "https://triunitystudios.com/"
+    }
+  }
+  </script>
+<!-- END GENERATED:WEB-PROJECT-META -->
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%235b5bf0'/%3E%3Cpath d='M9 8l15 3-2 14-15-3z' fill='none' stroke='%23fff' stroke-width='2.5' stroke-linejoin='round'/%3E%3C/svg%3E" />
+  <!-- Which pull request published this file. Keep the placeholder: the deploy
+       writes the real values into the published copy only (root ADR 0013). -->
+  <!-- BEGIN GENERATED:DEPLOY -->
+  <meta name="deploy-pull-request" content="0" />
+  <meta name="deploy-date" content="1970-01-01T00:00:00.000Z" />
+<!-- END GENERATED:DEPLOY -->
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div>
+      <h1>Photo Scanner</h1>
+      <p class="tagline">Flat scans from photos of prints, frames and documents</p>
+    </div>
+    <div class="top-actions" id="top-actions" hidden>
+      <button id="add-more" class="button" type="button">Add more</button>
+      <button id="start-over" class="button ghost" type="button">Start over</button>
+    </div>
+  </header>
+
+  <main>
+    <section id="intake" class="intake">
+      <div id="dropzone" class="dropzone">
+        <p class="dropzone-title">Drop your photos here</p>
+        <p class="muted">One or many. You can also paste with <kbd>Ctrl</kbd>+<kbd>V</kbd>.</p>
+        <button id="choose" class="button primary" type="button">Choose photos</button>
+        <p class="muted small">JPEG, PNG or WebP. Your photos never leave this device. Nothing is saved.</p>
+      </div>
+      <ul id="queue" class="queue" aria-label="Photos to process"></ul>
+      <button id="process" class="button primary big" type="button" hidden>Process images</button>
+    </section>
+    <input id="file-input" type="file" accept="image/*" multiple hidden />
+    <div id="problems" class="problems" role="alert" hidden></div>
+
+    <section id="review" hidden>
+      <div class="navigation">
+        <div class="stepper" id="stepper">
+          <button id="previous" class="button" type="button">&larr; Previous</button>
+          <span id="counter" class="counter"></span>
+          <button id="next" class="button" type="button">Next &rarr;</button>
+        </div>
+        <span id="progress" class="muted" role="status"></span>
+      </div>
+      <ul id="strip" class="strip" aria-label="All photos"></ul>
+
+      <div class="panes">
+        <section class="pane" aria-label="Original photo">
+          <div class="pane-bar">
+            <button id="border-larger" class="button small" type="button">Larger border</button>
+            <button id="border-smaller" class="button small" type="button">Smaller border</button>
+            <button id="detect" class="button small" type="button">Detect again</button>
+            <button id="whole" class="button small" type="button">Whole image</button>
+            <span class="spacer"></span>
+            <button id="undo" class="button small" type="button" title="Undo (Ctrl+Z)">Undo</button>
+            <button id="redo" class="button small" type="button" title="Redo (Ctrl+Shift+Z)">Redo</button>
+          </div>
+          <div class="frame">
+            <div class="editor" id="editor">
+              <canvas id="source"></canvas>
+              <svg id="overlay" aria-label="Outline editor"></svg>
+            </div>
+            <p id="waiting" class="muted" hidden></p>
+          </div>
+          <p id="note" class="note" hidden></p>
+          <p class="help">Drag the corners. Drag an edge to bend it. Double click or right click an edge to fix a point there, and again on a point to remove it.</p>
+        </section>
+
+        <section class="pane" aria-label="Result">
+          <div class="pane-bar">
+            <label class="inline">Shape
+              <select id="shape">
+                <option value="auto">Auto</option>
+                <option value="a4">A4</option>
+                <option value="letter">Letter</option>
+                <option value="3:2">10x15 / 3:2</option>
+                <option value="13x18">13x18</option>
+                <option value="4:3">4:3</option>
+                <option value="1:1">1:1</option>
+              </select>
+            </label>
+            <button id="swap" class="button small" type="button" title="Portrait or landscape">Swap</button>
+            <span class="spacer"></span>
+            <span class="pair">
+              <button id="rotate-left" class="button small" type="button" aria-label="Rotate left">&#8634;</button>
+              <button id="rotate-right" class="button small" type="button" aria-label="Rotate right">&#8635;</button>
+            </span>
+          </div>
+          <div class="frame">
+            <canvas id="result" aria-label="Flattened result"></canvas>
+            <span id="rendering" class="badge" hidden>Updating</span>
+          </div>
+          <button id="compare" class="button small" type="button">Hold to see without glare removal</button>
+        </section>
+      </div>
+
+      <section class="controls" aria-label="Glare and download">
+        <div class="glare">
+          <label class="toggle"><input id="glare-on" type="checkbox" /> Reduce glare</label>
+          <label class="slider">Strength <input id="strength" type="range" min="0" max="100" /></label>
+          <label class="slider">Sensitivity <input id="sensitivity" type="range" min="0" max="100" /></label>
+          <label class="slider">Softness <input id="softness" type="range" min="0" max="100" /></label>
+          <button id="glare-auto" class="button small" type="button">Auto</button>
+          <button id="glare-all" class="button small" type="button">Apply to all images</button>
+        </div>
+        <p class="muted small">Glare that burned to pure white has no detail left. The tool fills it from around it.</p>
+        <div class="download">
+          <label class="inline">Format
+            <select id="format"><option value="jpeg">JPEG</option><option value="png">PNG</option></select>
+          </label>
+          <button id="download" class="button primary" type="button">Download</button>
+          <button id="download-all" class="button" type="button">Download all (ZIP)</button>
+          <span id="download-progress" class="muted" role="status"></span>
+        </div>
+      </section>
+    </section>
+  </main>
+
+  <canvas id="loupe" class="loupe" hidden aria-hidden="true"></canvas>
+
+  <dialog id="options" aria-labelledby="options-title">
+    <form method="dialog">
+      <h2 id="options-title">Automatic help</h2>
+      <label class="toggle"><input id="auto-borders" type="checkbox" checked /> Find the borders automatically</label>
+      <label class="toggle"><input id="auto-glare" type="checkbox" checked /> Reduce glare automatically</label>
+      <p class="muted small">You can change everything by hand afterwards.</p>
+      <div class="dialog-actions">
+        <button class="button ghost" value="cancel">Cancel</button>
+        <button class="button primary" value="start">Start</button>
+      </div>
+    </form>
+  </dialog>
+
+  <footer class="footer">
+    <p>Everything runs in your browser. Your photos never leave this device.</p>
+    <p id="deploy-line"></p>
+    <!-- The playground's standard "Report a problem" link (web-projects/AGENTS.md). -->
+    <p><a target="_blank" rel="noopener noreferrer"
+      href="https://github.com/guplem/guplem.github.io/issues/new?template=web-project.yml&amp;project=photo-scanner&amp;title=%5Bphoto-scanner%5D%20">Report a problem</a>.
+      You need a GitHub account, and the report is public.</p>
+    <p><a href="../">All web projects</a></p>
+  </footer>
+
+  <script type="module" src="app.js"></script>
+</body>
+</html>
