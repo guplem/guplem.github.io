@@ -1,5 +1,6 @@
 // Page glue: the queue, the automatic pass, the review carousel and the downloads.
 
+import { createRenderCache, renderKey } from "./renderCache.js";
 import { createEngine } from "./engine.js";
 import { cloneOutline, fullOutline, isUsable } from "./outline.js";
 import { outputSize } from "./warp.js";
@@ -258,6 +259,7 @@ function renderOptions(entry, maxSide, glare = entry.glare) {
   return { outline: entry.outline, aspect: resolveAspect(entry.shape, entry.swap, auto), rotation: entry.rotation, glare, maxSide };
 }
 
+const cache = createRenderCache(8);
 let rendering = false;
 let stale = false;
 
@@ -277,10 +279,16 @@ async function requestRender() {
     }
     $("note").textContent = entry.note;
     $("note").hidden = !entry.note;
-    $("rendering").hidden = editor.isDragging();
+    const dragging = editor.isDragging();
     try {
-      const maxSide = editor.isDragging() ? PREVIEW_DRAG : PREVIEW_REST;
-      const bitmap = await engine.render(entry.id, renderOptions(entry, maxSide, comparing ? NO_GLARE : entry.glare));
+      const options = renderOptions(entry, dragging ? PREVIEW_DRAG : PREVIEW_REST, comparing ? NO_GLARE : entry.glare);
+      const key = renderKey(entry.id, options);
+      let bitmap = cache.get(key);
+      if (!bitmap) {
+        $("rendering").hidden = dragging;
+        bitmap = await engine.render(entry.id, options);
+        if (!dragging) cache.set(key, bitmap);
+      }
       if (entry === item()) {
         const canvas = $("result");
         canvas.width = bitmap.width;
@@ -290,7 +298,14 @@ async function requestRender() {
         canvas.style.aspectRatio = `${bitmap.width} / ${bitmap.height}`;
         canvas.getContext("2d").drawImage(bitmap, 0, 0);
       }
-      bitmap.close();
+      if (dragging) bitmap.close();
+      $("rendering").hidden = true;
+      // Prepare the "without glare" view now, so that the hold button shows it at once.
+      if (!stale && !dragging && entry.glare.enabled) {
+        const plain = renderOptions(entry, PREVIEW_REST, NO_GLARE);
+        const plainKey = renderKey(entry.id, plain);
+        if (!cache.get(plainKey)) cache.set(plainKey, await engine.render(entry.id, plain));
+      }
     } catch (error) {
       console.error(error);
     }
@@ -359,8 +374,17 @@ $("download-all").onclick = () =>
 
 // ---------- Events ----------
 
-$("choose").onclick = $("add-more").onclick = () => $("file-input").click();
-$("file-input").onchange = (event) => {
+for (const button of document.querySelectorAll("[data-source]")) {
+  button.onclick = () => {
+    $("sources").close();
+    $(button.dataset.source).click();
+  };
+}
+$("add-more").onclick = () => {
+  if (matchMedia("(pointer: coarse)").matches) $("sources").showModal();
+  else $("file-input").click();
+};
+$("file-input").onchange = $("camera-input").onchange = $("any-input").onchange = (event) => {
   addFiles(event.target.files);
   event.target.value = "";
 };
@@ -403,6 +427,7 @@ $("start-over").onclick = () => {
   showing++;
   view?.bitmap.close();
   view = null;
+  cache.clear();
   editor.clear();
   $("intake").hidden = false;
   $("review").hidden = $("top-actions").hidden = $("problems").hidden = true;
@@ -483,7 +508,7 @@ $("compare").addEventListener("keydown", (event) => {
 $("compare").addEventListener("keyup", () => setComparing(false));
 
 addEventListener("keydown", (event) => {
-  if (!started || $("options").open || event.defaultPrevented) return;
+  if (!started || $("options").open || $("sources").open || event.defaultPrevented) return;
   const inControl = event.target.closest?.("input, select, textarea, .handle");
   if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "z") {
     event.preventDefault();

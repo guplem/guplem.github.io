@@ -5,8 +5,8 @@ import { edgeCurve, nearestOnOutline, insertPoint, movePoint, removePoint, clone
 import { placeLoupe } from "./loupe.js";
 
 const NS = "http://www.w3.org/2000/svg";
-const LOUPE_SIZE = 170;
-const LOUPE_ZOOM = 4; // screen pixels per source pixel
+const LOUPE_SIZE = 240;
+const LOUPE_ZOOM = 5; // screen pixels per source pixel
 const CORNER_NAMES = ["Top left", "Top right", "Bottom right", "Bottom left"];
 const EDGE_NAMES = ["top", "right", "bottom", "left"];
 
@@ -145,8 +145,11 @@ export function createEditor({ svg, canvas, loupe, onChange, onCommit }) {
         });
       }
     };
-    stroke("rgba(0,0,0,.5)", 3, edges);
-    stroke("#4de1ff", 1.5, edges);
+    // The dashes let the reader see the paper edge under the line.
+    context.setLineDash([6, 9]);
+    stroke("rgba(0,0,0,.45)", 2.5, edges);
+    stroke("#4de1ff", 1.25, edges);
+    context.setLineDash([]);
     const c = LOUPE_SIZE / 2;
     const cross = () => {
       for (const [dx, dy] of [[1, 1], [1, -1]]) {
