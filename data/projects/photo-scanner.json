@@ -1,0 +1,18 @@
+{
+  "$schema": "../schemas/project.schema.json",
+  "types": ["Web"],
+  "date": "2026",
+  "title": "Photo Scanner",
+  "description": [
+    "*Photo Scanner* turns phone photos of **printed pictures, frames and documents** into flat scans. It finds the borders, fixes the perspective and **curved edges**, and reduces **glare**.",
+    "Add one photo or a whole batch, adjust each outline with a **magnifier**, and download the results as a ZIP. Everything runs in the browser, so **no photo leaves the device**."
+  ],
+  "skills": ["Vibe Coded", "Computer Vision", "UI/UX"],
+  "image": "resources/images/projects/photoScanner.webp",
+  "imageStretched": true,
+  "imageAlt": "Headline \"Photo of a photo? Make it flat.\" above two panels: a tilted framed photo with its borders outlined and a magnifier on one corner, and the same photo flat and with the glare reduced",
+  "links": [
+    { "url": "web-projects/photo-scanner/" },
+    { "type": "github", "url": "https://github.com/guplem/guplem.github.io/tree/main/web-projects/photo-scanner" }
+  ]
+}
