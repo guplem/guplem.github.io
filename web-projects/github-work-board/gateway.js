@@ -16,6 +16,7 @@
 import { CHECKS_READ } from "./checks.js";
 import { readAnswer, readGraphAnswer } from "./gatewayAnswer.js";
 import { PERMISSIONS } from "./permissions.js";
+import { OPEN_WORK_MAX_PAGES } from "./refresh.js";
 import { childIssueIds } from "./relationships.js";
 
 const API = "https://api.github.com";
@@ -140,13 +141,25 @@ export function fetchPublicOrganisations(token, login) {
 
 /**
  * Every open issue assigned to the token's owner, across every repository the
- * token can read. Pull requests come back in this answer too; `issues.js`
- * drops them.
+ * token can read. Pull requests come back in this answer too, and the board
+ * keeps both (ADR 0006).
+ *
+ * It follows the pages, or the work past the first 100 items is missing and
+ * nothing says so. A page that fails fails the read: half a list looks exactly
+ * like a whole one, and the board keeps its last answer instead (ADR 0056).
  */
-export function fetchAssignedIssues(token) {
-  return call(token, "/issues?filter=assigned&state=open&sort=updated&per_page=100", {
-    need: PERMISSIONS.issuesRead,
-  });
+export async function fetchAssignedIssues(token) {
+  const all = [];
+  for (let page = 1; page <= OPEN_WORK_MAX_PAGES; page += 1) {
+    const answer = await call(token, `/issues?filter=assigned&state=open&sort=updated&per_page=100&page=${page}`, {
+      need: PERMISSIONS.issuesRead,
+    });
+    if (!answer.ok) return answer;
+    const rows = Array.isArray(answer.data) ? answer.data : [];
+    all.push(...rows);
+    if (rows.length < 100) break;
+  }
+  return { ok: true, data: all };
 }
 
 /** How many closed items one page holds, and how many pages the board will ask for. */

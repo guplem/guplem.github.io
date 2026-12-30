@@ -113,7 +113,8 @@ Data flow, saving: a keystroke, a card moved, a colour, a part of the board or o
   fires, not when.
 - **One refresh costs six GitHub calls for each token, and seven when
   something on the board has children**, plus one for a token that found
-  nothing (ADR 0041). The sixth is the projects query (ADR 0051). The tight
+  nothing (ADR 0041), and one for each 100 open items after the first 100
+  (`OPEN_WORK_MAX_PAGES`). The sixth is the projects query (ADR 0051). The tight
   budget is `search` at 30 a minute, not `core` at 5000 an hour. A new call in the connect path
   multiplies by the number of tokens and by the refresh rate. Do that
   arithmetic in `refresh.test.js` before you add one.
