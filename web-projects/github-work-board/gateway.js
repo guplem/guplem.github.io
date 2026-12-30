@@ -14,6 +14,7 @@
 // one to add. `status: 0` means the request never reached GitHub at all.
 
 import { CHECKS_READ } from "./checks.js";
+import { readAnswer, readGraphAnswer } from "./gatewayAnswer.js";
 import { PERMISSIONS } from "./permissions.js";
 import { childIssueIds } from "./relationships.js";
 
@@ -55,11 +56,12 @@ async function call(token, path, { method = "GET", body = null, need = "" } = {}
   }
 
   const payload = await response.json().catch(() => null);
-  if (!response.ok) {
-    const message = typeof payload?.message === "string" ? payload.message : response.statusText;
-    return { ok: false, status: response.status, message, need };
-  }
-  return { ok: true, data: payload };
+  return readAnswer(response, payload, need);
+}
+
+/** One GraphQL query. GraphQL says 200 even when it answers nothing (`gatewayAnswer.js`). */
+async function graph(token, query, variables, need) {
+  return readGraphAnswer(await call(token, "/graphql", { method: "POST", need, body: { query, variables } }), need);
 }
 
 /** Who the token belongs to. Also the cheapest proof that the token is valid at all. */
@@ -303,11 +305,8 @@ async function askAbout(token, ids, login) {
   const found = [];
   for (let start = 0; start < ids.length; start += RELATIONSHIP_BATCH) {
     const batch = ids.slice(start, start + RELATIONSHIP_BATCH);
-    const answer = await call(token, "/graphql", {
-      method: "POST",
-      need: PERMISSIONS.issuesRead,
-      body: { query: RELATIONSHIPS_QUERY, variables: { ids: batch, login, knowsReader: login !== null } },
-    });
+    const variables = { ids: batch, login, knowsReader: login !== null };
+    const answer = await graph(token, RELATIONSHIPS_QUERY, variables, PERMISSIONS.issuesRead);
     if (!answer.ok) return { ok: false, answer, found };
     // GraphQL answers 200 with an `errors` array when part of a query fails.
     // A partial answer is still worth keeping: the board shows what it got.
@@ -382,11 +381,8 @@ export async function fetchProjects(token, ids) {
   const nodes = [];
   const errors = [];
   for (let start = 0; start < wanted.length; start += RELATIONSHIP_BATCH) {
-    const answer = await call(token, "/graphql", {
-      method: "POST",
-      need: PERMISSIONS.projectsRead,
-      body: { query: PROJECTS_QUERY, variables: { ids: wanted.slice(start, start + RELATIONSHIP_BATCH) } },
-    });
+    const batch = wanted.slice(start, start + RELATIONSHIP_BATCH);
+    const answer = await graph(token, PROJECTS_QUERY, { ids: batch }, PERMISSIONS.projectsRead);
     if (!answer.ok) return start === 0 ? answer : { ok: true, data: { data: { nodes }, errors } };
     nodes.push(...(Array.isArray(answer.data?.data?.nodes) ? answer.data.data.nodes : []));
     if (Array.isArray(answer.data?.errors)) errors.push(...answer.data.errors);
@@ -420,11 +416,8 @@ export async function fetchItemStates(token, ids) {
   const wanted = Array.isArray(ids) ? ids.filter((id) => typeof id === "string" && id !== "") : [];
   const found = [];
   for (let start = 0; start < wanted.length; start += RELATIONSHIP_BATCH) {
-    const answer = await call(token, "/graphql", {
-      method: "POST",
-      need: PERMISSIONS.issuesRead,
-      body: { query: ITEM_STATES_QUERY, variables: { ids: wanted.slice(start, start + RELATIONSHIP_BATCH) } },
-    });
+    const batch = wanted.slice(start, start + RELATIONSHIP_BATCH);
+    const answer = await graph(token, ITEM_STATES_QUERY, { ids: batch }, PERMISSIONS.issuesRead);
     if (!answer.ok) return start === 0 ? answer : { ok: true, data: found };
     found.push(...(Array.isArray(answer.data?.data?.nodes) ? answer.data.data.nodes : []));
   }

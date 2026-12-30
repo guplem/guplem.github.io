@@ -125,12 +125,14 @@ import {
   toggleInList,
 } from "./filters.js";
 import { describeFailure, describeMissingPermission } from "./githubErrors.js";
+import { READ_PARTS, isPassingFailure, keepLastAnswers } from "./lastAnswers.js";
 import {
   bootStepProgress,
   bootStepWords,
   describeCleanup,
   describeLastRefresh,
   describeOpened,
+  keptCardsNote,
   describeFinished,
   describeWorkKind,
   describeReading,
@@ -404,7 +406,14 @@ const state = {
   checking: false,
   refreshId: DEFAULT_REFRESH,
   refreshTimer: null,
+  // When GitHub last answered, for the words beside the button, and when the
+  // board last asked, for the schedule. A read that failed moves only the
+  // second one (ADR 0029, ADR 0056).
   lastReadAt: null,
+  lastAskedAt: null,
+  // What each token answered last, by token id, for a read that fails for a
+  // reason that passes on its own (ADR 0056).
+  lastAnswers: new Map(),
   // The button stays down for a moment after a press it has already answered,
   // so a read GitHub finished in 80 milliseconds still reads as something that
   // happened (ADR 0029).
@@ -1481,7 +1490,6 @@ function renderLoading() {
   element("tokens").replaceChildren(
     ...times(skeletonCount(last.tokens ?? state.tokens.length, 1), buildSkeletonTokenRow),
   );
-  state.checks = {};
 }
 
 /**
@@ -3482,7 +3490,9 @@ function renderFailures(failures) {
       title.className = "callout-title";
       title.textContent = `The token "${entry.name || suggestedTokenName(entry, index)}" could not read GitHub.`;
       const reason = document.createElement("p");
-      reason.textContent = detail;
+      // The cards of this token are still there, from its last good read.
+      const kept = state.lastAnswers.get(entry.id)?.raw.length > 0;
+      reason.textContent = kept ? `${detail} ${keptCardsNote()}` : detail;
       const actions = document.createElement("p");
       const fix = document.createElement("button");
       fix.type = "button";
@@ -4488,9 +4498,10 @@ function showNotice(where, text) {
  * @param {object} entry the token to ask.
  * @param {(step: string) => void} [onStep] called with a `READ_STEPS` name
  *   after each call ends, for the read bar (ADR 0039).
- * @returns {{entry: object, login: string, raw: array, rows: array}} the entry
- *   with what it learned, who it signed in as, the raw items it returned, and
- *   what to show about it.
+ * @returns {{entry: object, login: string, raw: array, finishedRaw: array,
+ *   rows: array, lost: string[]}} the entry with what it learned, who it signed
+ *   in as, the raw items it returned, what to show about it, and the parts that
+ *   failed for a passing reason (ADR 0056).
  */
 async function inspectToken(entry, onStep = () => {}) {
   const rows = [];
@@ -4498,6 +4509,12 @@ async function inspectToken(entry, onStep = () => {}) {
   let updated = { ...entry, owners: [], itemCount: 0 };
   let links = {};
   let projects = {};
+  // The parts of this read that failed for a reason that passes on its own,
+  // which `keepLastAnswers` fills in from the read before (ADR 0056).
+  const lost = [];
+  const lose = (failure, parts) => {
+    if (isPassingFailure(failure)) lost.push(...parts);
+  };
 
   // What landed in the days the last column is about. A second question,
   // because the first one asks only for open work and a merged pull request is
@@ -4505,6 +4522,7 @@ async function inspectToken(entry, onStep = () => {}) {
   // but an empty last column. The range is the reader's, and defaults to today
   // (ADR 0034).
   const { from: since, to: until } = rangeBounds(state.doneRange, new Date());
+  const nothing = { raw: [], finishedRaw: [], days: { since, until }, reviews: [], approval: null, lost };
   const stepWhenDone = (step, request) =>
     request.then((answer) => {
       onStep(step);
@@ -4519,14 +4537,16 @@ async function inspectToken(entry, onStep = () => {}) {
 
   if (!viewer.ok) {
     rows.push({ id: identity.id, label: identity.label, ok: false, detail: describeFailure({ ...viewer, need: identity.need }) });
-    return { entry: updated, login: "", raw: [], rows, links, projects, reviews: [], approval: null };
+    lose(viewer, READ_PARTS);
+    return { ...nothing, entry: updated, login: "", rows, links, projects };
   }
   const login = viewer.data?.login ?? "";
   rows.push({ id: identity.id, label: identity.label, ok: true, detail: `Signed in as ${login}.` });
 
   if (!answer.ok) {
     rows.push({ id: work.id, label: work.label, ok: false, detail: describeFailure({ ...answer, need: work.need }) });
-    return { entry: updated, login, raw: [], rows, links, projects, reviews: [], approval: null };
+    lose(answer, READ_PARTS.filter((part) => part !== "identity"));
+    return { ...nothing, entry: updated, login, rows, links, projects };
   }
   const raw = Array.isArray(answer.data) ? answer.data : [];
   const items = normalizeWorkItems(raw);
@@ -4550,6 +4570,8 @@ async function inspectToken(entry, onStep = () => {}) {
   // token that cannot answer it is not broken: the board simply shows nothing
   // from it (ADR 0013).
   const reviews = waiting.ok ? normalizeWorkItems(waiting.data?.items) : [];
+  lose(closed, ["finished"]);
+  lose(waiting, ["reviews"]);
 
   // A token waiting for an organisation's approval finds nothing, exactly like
   // a token with nothing to do. Only a token that found nothing pays for the
@@ -4573,6 +4595,8 @@ async function inspectToken(entry, onStep = () => {}) {
     stepWhenDone("relationships", fetchRelationships(entry.token, keys, login)),
     stepWhenDone("projects", fetchProjects(entry.token, keys)),
   ]);
+  lose(linked, ["links"]);
+  lose(projected, ["projects"]);
   links = linked.ok ? normalizeRelationships(linked.data) : {};
   const projectAnswer = projected.ok ? readProjectsAnswer(projected.data) : null;
   projects = projectAnswer ? normalizeProjects(projectAnswer.nodes) : {};
@@ -4618,7 +4642,7 @@ async function inspectToken(entry, onStep = () => {}) {
 
   rows.push(projectsRow(projectsCheck, projected, projectAnswer, projects));
 
-  return { entry: updated, login, raw: [...raw, ...finishedRaw], rows, links, projects, reviews, approval };
+  return { ...nothing, entry: updated, login, raw, finishedRaw, rows, links, projects, reviews, approval };
 }
 
 /**
@@ -4900,8 +4924,12 @@ async function connectAll({ quiet = false } = {}) {
     // Merged in the order of the list, never in the order the answers came, so
     // the same two tokens always resolve a shared item the same way.
     const readers = [];
+    const lastAnswers = new Map();
     for (const [index, entry] of asked.entries()) {
-      const result = results[index];
+      // A part that failed for a passing reason keeps the last answer, so a
+      // lost connection does not empty a good board (ADR 0056).
+      const result = keepLastAnswers(results[index], state.lastAnswers.get(entry.id), entry);
+      lastAnswers.set(entry.id, result);
       if (result.login) readers.push(result.login);
       // The first token in the list that answered names the reader, as it did
       // when the tokens read one after another.
@@ -4910,7 +4938,7 @@ async function connectAll({ quiet = false } = {}) {
       // start of the read, and the reader may have renamed the token since.
       const { owners, itemCount } = result.entry;
       state.tokens = updateToken(state.tokens, entry.id, { owners, itemCount });
-      everything.push(...result.raw);
+      everything.push(...result.raw, ...result.finishedRaw);
       checks[entry.id] = result.rows;
       if (result.approval) awaitingApproval.set(entry.id, result.approval);
       waiting.push(...(result.reviews ?? []));
@@ -4918,6 +4946,7 @@ async function connectAll({ quiet = false } = {}) {
       for (const id of Object.keys(result.links ?? {})) linkReaders.set(id, entry.id);
       projects = { ...projects, ...(result.projects ?? {}) };
     }
+    state.lastAnswers = lastAnswers;
     state.readers = readers;
     state.checks = keepProvedRows(state.checks, checks);
     state.awaitingApproval = awaitingApproval;
@@ -4932,7 +4961,13 @@ async function connectAll({ quiet = false } = {}) {
     state.items = applyProjects(applyPullRequestState(normalizeWorkItems(everything), links), projects);
 
     state.loading = false;
-    state.lastReadAt = Date.now();
+    state.lastAskedAt = Date.now();
+    // Whether any token read its work. A read that reached nobody says nothing
+    // about when the board last heard from GitHub, or about its shape.
+    const heard = failedReads(state.tokens, checks).length < state.tokens.length;
+    if (heard) {
+      state.lastReadAt = Date.now();
+    }
     element("board-columns").removeAttribute("aria-busy");
     showNotice("settings-notice", "");
     renderTokenList();
@@ -4942,7 +4977,7 @@ async function connectAll({ quiet = false } = {}) {
     // or every note (ADR 0043, ADR 0048).
     if (!quiet) showView(state.view);
     askLinkedFields().catch(() => {});
-    saveLastCounts(storage, {
+    if (heard) saveLastCounts(storage, {
       reviews: withoutItems(state.reviews, state.items).length,
       items: state.items.length,
       repositories: availableRepositories(state.items).length,
@@ -5118,7 +5153,7 @@ function boardIsBusy() {
 function tickRefresh() {
   const due = refreshDue({
     choice: state.refreshId,
-    lastAt: state.lastReadAt,
+    lastAt: state.lastAskedAt,
     now: Date.now(),
     hidden: document.visibilityState === "hidden",
     busy: boardIsBusy(),
@@ -5169,6 +5204,8 @@ function signOut() {
   // runs no timer without a token.
   state.refreshId = DEFAULT_REFRESH;
   state.lastReadAt = null;
+  state.lastAskedAt = null;
+  state.lastAnswers = new Map();
   applyAutoRefresh();
   element("refresh").value = state.refreshId;
   state.tokens = [];

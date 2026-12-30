@@ -1527,3 +1527,26 @@ describe("an edited copy line starts from the stored line (ADR 0031)", () => {
     expect(read("app.js")).not.toContain("{ ...action,");
   });
 });
+
+describe("a failed read keeps the last good answer (ADR 0056)", () => {
+  const app = read("app.js");
+  const connect = functionBody(app, "async function connectAll(");
+
+  test("every token's answer goes through the module that keeps it", () => {
+    expect(connect).toContain("keepLastAnswers(");
+    expect(functionBody(app, "function signOut(")).toContain("state.lastAnswers = new Map();");
+  });
+
+  // "Refreshed just now" over a read that never reached GitHub was not true.
+  test("the time on the page moves only when GitHub answered", () => {
+    expect(connect).toMatch(/if \(heard\) \{\s*state\.lastReadAt = Date\.now\(\);/);
+    expect(connect).toContain("state.lastAskedAt = Date.now();");
+    expect(functionBody(app, "function tickRefresh(")).toContain("lastAt: state.lastAskedAt");
+  });
+
+  test("every GraphQL answer is checked for a failure that says 200", () => {
+    const gateway = read("gateway.js");
+    expect(gateway.match(/"\/graphql"/g)).toHaveLength(1);
+    expect(functionBody(gateway, "async function graph(")).toContain("readGraphAnswer(");
+  });
+});

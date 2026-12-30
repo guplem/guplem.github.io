@@ -6,6 +6,7 @@ import {
   joinWithAnd,
   describeLastRefresh,
   describeOpened,
+  keptCardsNote,
   describeFinished,
   describeWorkKind,
   describeReading,
@@ -623,5 +624,11 @@ describe("describeWorkKind: the words behind the kind icon", () => {
     expect(describeWorkKind({ ...pull, isDraft: true })).toBe("Draft pull request");
     expect(describeWorkKind({ ...pull, state: "closed", mergedAt: "2026-10-28T10:00:00Z" })).toBe("Merged pull request");
     expect(describeWorkKind({ ...pull, state: "closed" })).toBe("Closed pull request");
+  });
+});
+
+describe("cards kept from an earlier read say so (ADR 0056)", () => {
+  test("the note says the cards are not fresh", () => {
+    expect(keptCardsNote()).toMatch(/last read that worked/);
   });
 });
