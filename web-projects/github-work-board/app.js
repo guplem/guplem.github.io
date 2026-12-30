@@ -2210,6 +2210,15 @@ function fitNote(note) {
   note.style.height = `${note.scrollHeight + (note.offsetHeight - note.clientHeight)}px`;
 }
 
+/**
+ * Fit every note on the board. A hidden box measures nothing, so this runs
+ * after a draw and again each time the board comes into view: a read can end
+ * behind the start-up screen or behind Settings.
+ */
+function fitNotes() {
+  for (const note of document.querySelectorAll(".issue .note")) fitNote(note);
+}
+
 /** The speech bubble in the corner of a note: the reader's own words. */
 const NOTE_BUBBLE_PATH = "M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z";
 
@@ -3516,7 +3525,7 @@ function renderBoard() {
   );
   showTotal(counts);
   // The cards are on the page now, so every note can be measured (ADR 0014).
-  for (const note of document.querySelectorAll(".issue .note")) fitNote(note);
+  fitNotes();
   resumeWriting(writing);
   paint(element("reviews"), REVIEW_ROW_ID);
   for (const column of document.querySelectorAll("#board-columns .column")) {
@@ -4203,6 +4212,7 @@ function finishBoot() {
   const hideBoot = () => {
     if (boot.hidden) return;
     boot.hidden = true;
+    fitNotes();
     // The first read ended behind this screen, where the review row measured
     // nothing, so it is measured now that the board is on the page.
     if (!state.loading && state.lastReadAt) {
@@ -4266,6 +4276,7 @@ function showView(view, section, { prove = true } = {}) {
   element("settings-view").hidden = state.view !== "settings";
   element("add-token-view").hidden = state.view !== "add-token";
   element("cleanup-view").hidden = state.view !== "cleanup";
+  if (state.view === "board") fitNotes();
   rememberUrl();
 }
 

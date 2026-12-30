@@ -1601,3 +1601,15 @@ describe("a read does not prove every permission again (ADR 0005, ADR 0048)", ()
     for (const call of calls) expect(call).toContain("prove: false");
   });
 });
+
+describe("a note is never cut off (ADR 0014)", () => {
+  const app = read("app.js");
+
+  // A hidden box measures nothing. A board drawn behind the start-up screen or
+  // behind Settings set every note to no height, and showed half a line.
+  test("the notes are measured again when the board comes into view", () => {
+    for (const name of ["renderBoard", "finishBoot", "showView"]) {
+      expect(functionBody(app, `function ${name}(`)).toContain("fitNotes();");
+    }
+  });
+});
