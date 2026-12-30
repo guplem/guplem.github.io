@@ -76,6 +76,10 @@ describe("markdownToInlineHtml", () => {
     expect(markdownToInlineHtml("see [my profile](https://example.com)")).toBe('see <a href="https://example.com">my profile</a>');
   });
 
+  it("converts code spans, and keeps their content literal", () => {
+    expect(markdownToInlineHtml('Type `5\'10"` or `2 * 3 * 4`, **now**')).toBe("Type <code>5'10&quot;</code> or <code>2 * 3 * 4</code>, <strong>now</strong>");
+  });
+
   it("escapes HTML before converting", () => {
     expect(markdownToInlineHtml("**Drink & Play** <b>")).toBe("<strong>Drink &amp; Play</strong> &lt;b&gt;");
   });
