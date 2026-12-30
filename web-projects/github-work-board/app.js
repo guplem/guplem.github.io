@@ -317,6 +317,13 @@ const REFRESH_TICK_MS = 5000;
  * (ADR 0029).
  */
 const MANUAL_REFRESH_REST_MS = 1000;
+
+/**
+ * How often the words "Refreshed ... ago" are written again. They sit in the
+ * masthead, so they move seldom, and never on the schedule that asks GitHub:
+ * a board set to "Off" ages too (ADR 0029).
+ */
+const LAST_READ_WORDS_MS = 30_000;
 const PROJECT_PATH = "web-projects/github-work-board";
 
 const storage = browserStorage();
@@ -5418,8 +5425,11 @@ function start() {
   // A tab that was hidden caught no tick, so it catches up the moment it is
   // looked at again rather than up to a whole interval later.
   document.addEventListener("visibilitychange", () => {
-    if (document.visibilityState === "visible") tickRefresh();
+    if (document.visibilityState !== "visible") return;
+    tickRefresh();
+    renderRefreshTip();
   });
+  setInterval(renderRefreshTip, LAST_READ_WORDS_MS);
 
   element("connect").addEventListener("click", () => connectPastedToken(element("token")));
   const openAddToken = () => {

@@ -23,7 +23,12 @@ says.** It works with the schedule off, which is the case it is most needed in.
 **It says when the board last heard anything, and it says it at the moment the
 reader asks.** The sentence is built on hover and on focus, never written once
 when the button is drawn: a label reading "Refreshed just now" for an hour is
-worse than no label, because it is an answer and it is wrong.
+worse than no label, because it is an answer and it is wrong. While the pointer
+rests on the button, the page builds the sentence again every 30 seconds, and
+again when the tab comes back into view.
+
+**Only a read that GitHub answered moves the time.** A read with no connection
+heard nothing, so the words keep the time of the last good answer (ADR 0056).
 
 **It reports in the largest whole unit** ("Refreshed 5 minutes ago"), and
 anything under ten seconds is "just now", because a number of seconds is noise
