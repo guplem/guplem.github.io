@@ -82,6 +82,9 @@ It is the short procedure for all of the above.
 | `messages.js` | Yes | Every sentence the page says, the one HTML escaper, the folded-row summary, how long ago the board read (ADR 0029), how long a review card has been open (`describeOpened`), how long ago a finished card landed (`describeFinished`, ADR 0017), the words behind a card's kind icon (`describeWorkKind`), the find box's match count (`describeMatches`, ADR 0038), what a running read waits on (ADR 0039), whether the notes are syncing (ADR 0019), what the cleanup found (ADR 0043), the confirmations the snackbar gives after an action, and how long a passing line stays there (ADR 0004) |
 | `deployStamp.js` | Yes | The "deployed at" line (root ADR 0013) |
 | `style.css` | - | The design system: colour roles, one radius, and the five parts every screen is built from (ADR 0004) |
+| `gatewayAnswer.js` | Yes | Whether an answer from GitHub is really one: a cut-off body and a GraphQL 200 with no data are failures (ADR 0056) |
+| `lastAnswers.js` | Yes | Which failures pass on their own, and what a token's read keeps from its last one when a part fails (ADR 0056) |
+| `samePlace.js` | Yes | Which control in a rebuilt list is the one that held the keyboard |
 | `gateway.js` | No | The **only** file that calls the network |
 | `app.js` | No | The page: listens, calls the modules above, builds elements |
 | `invariants.test.js` | - | The decisions that must not be undone by accident (ADR 0003) |
@@ -111,7 +114,8 @@ Data flow, saving: a keystroke, a card moved, a colour, a part of the board or o
   fires, not when.
 - **One refresh costs six GitHub calls for each token, and seven when
   something on the board has children**, plus one for a token that found
-  nothing (ADR 0041). The sixth is the projects query (ADR 0051). The tight
+  nothing (ADR 0041), and one for each 100 open items after the first 100
+  (`OPEN_WORK_MAX_PAGES`). The sixth is the projects query (ADR 0051). The tight
   budget is `search` at 30 a minute, not `core` at 5000 an hour. A new call in the connect path
   multiplies by the number of tokens and by the refresh rate. Do that
   arithmetic in `refresh.test.js` before you add one.
@@ -219,6 +223,10 @@ Data flow, saving: a keystroke, a card moved, a colour, a part of the board or o
   `assignee=` narrows the review row by whose work each pull request is.
   `reviewer=` narrows the board by who is in the review. A link can carry both.
   Do not merge them: they answer different questions (ADR 0028).
+- **A function that rebuilds a list starts with `markPlace()` and ends with
+  `returnToPlace(place)`.** The control with the focus goes away with the old
+  list, and without the pair the keyboard falls back to the top of the page.
+  `invariants.test.js` names the functions.
 - **`requestAnimationFrame` never runs in a hidden tab, so nothing that has to
   measure the page may depend on it.** A board drawn in a background tab would
   keep its measurements from before. The note boxes are sized from `renderBoard`
@@ -260,9 +268,10 @@ Data flow, saving: a keystroke, a card moved, a colour, a part of the board or o
   the older run. `readWorkflowRuns` keeps only the newest run of each workflow
   and event, as GitHub's page does. Count every run and a green pull request
   reads "Checks failed" (ADR 0037).
-- **A commit's checks are asked about once and kept, keyed by the commit id.**
-  A run that finished stays finished, and the id changes the moment anybody
-  pushes. `needsAsking` holds that rule, and it is what keeps this from being one
+- **A commit whose checks passed is asked about once and kept, keyed by the
+  commit id.** The id changes the moment anybody pushes. A red commit is asked
+  again on every read, because "Re-run failed jobs" turns it green and keeps
+  the id. `needsAsking` holds that rule, and it is what keeps this from being one
   call per pull request on every refresh (ADR 0037).
 - **Re-measure `GRAPHQL_POINTS_PER_TOKEN` whenever the query grows a field.** It
   read 26 for a year and measured 36 on 2026-09-23, because fields were added
@@ -887,6 +896,7 @@ Check `performance.getEntriesByType("resource")` for a `transferSize` of 0, and
 | [0053](adr/0053-approved-work-is-read-from-the-latest-verdicts.md) | Approved work is read from the latest verdicts, and the review row can hide it |
 | [0054](adr/0054-an-issue-and-its-pull-request-pass-the-filters-together.md) | An issue and its pull request pass the filters together |
 | [0055](adr/0055-the-board-sorts-by-an-issue-field-over-the-smart-order.md) | The board sorts by an issue field, in groups laid over the smart order |
+| [0056](adr/0056-a-failed-read-keeps-the-last-good-answer.md) | A failed read keeps the last good answer |
 
 ## What is not built yet
 

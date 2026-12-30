@@ -181,6 +181,14 @@ function describeSince(verb, isoDate, now) {
   return `${verb} just now`;
 }
 
+/**
+ * What a failed read adds when the board still shows that token's cards from
+ * the read before (ADR 0056). Old cards must never pass for fresh ones.
+ */
+export function keptCardsNote() {
+  return "Its cards below are from the last read that worked.";
+}
+
 /** A passing message stays at least this long, and never longer than the cap. */
 const SNACKBAR_MIN_MS = 4000;
 const SNACKBAR_MAX_MS = 10_000;

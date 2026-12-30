@@ -24,7 +24,7 @@ import { MAX_DOCUMENT_BYTES, documentBytes, hasRecords, migrate, parseDocument }
 import { fetchFile, fetchFolder, fetchRepository, fetchViewer, saveFile } from "./cloudGateway.js";
 import { CONNECTION_CHECKS, permissionsFingerprint } from "./cloudPermissions.js";
 import { describeFailure, describeSync } from "./cloudMessages.js";
-import { planSave, planText, sameRecords } from "./merge.js";
+import { mergeDocuments, planSave, planText, sameRecords } from "./merge.js";
 import { applyAnswer, describeCopies } from "./reconcile.js";
 import { readJson, writeJson } from "./localStore.js";
 
@@ -187,7 +187,9 @@ export function openStore({
       status({ state: "broken", label: "Not saving", detail: describeFailure(written) });
       return;
     }
-    replace(plan.document);
+    // Merged, not put back as it was sent: the reader can write while the
+    // upload is on its way, and that newer record must win.
+    replace(mergeDocuments(state.document, plan.document, now()));
     const folder = state.rows.find((one) => one.id === "folder");
     if (folder) folder.detail = `Saved ${project}/${file} to ${state.config.repo.owner}/${state.config.repo.repo}.`;
     status();

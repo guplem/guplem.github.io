@@ -33,6 +33,9 @@ Three things had to be right, and each was wrong first:
 2. **The submenu is nested inside the menu in the DOM.** Two auto popovers that
    are not nested are unrelated, so opening the second closes the first. As
    siblings, hovering "Move to" closed the menu it lives in.
+   A press on "Move to" only ever opens it (`popovertargetaction="show"`). The
+   pointer opens the submenu before the press lands, so a press that toggled
+   closed what the reader had just asked for.
    The menu has three groups: the note and copy lines, the priorities, and
    "Move to". A thin separator sits between two groups, and it hides when a
    neighbouring group is empty. The "Move to" submenu has the heading "Put this

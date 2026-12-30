@@ -125,12 +125,15 @@ import {
   toggleInList,
 } from "./filters.js";
 import { describeFailure, describeMissingPermission } from "./githubErrors.js";
+import { READ_PARTS, isPassingFailure, keepLastAnswers } from "./lastAnswers.js";
+import { samePlace } from "./samePlace.js";
 import {
   bootStepProgress,
   bootStepWords,
   describeCleanup,
   describeLastRefresh,
   describeOpened,
+  keptCardsNote,
   describeFinished,
   describeWorkKind,
   describeReading,
@@ -315,6 +318,13 @@ const REFRESH_TICK_MS = 5000;
  * (ADR 0029).
  */
 const MANUAL_REFRESH_REST_MS = 1000;
+
+/**
+ * How often the words "Refreshed ... ago" are written again. They sit in the
+ * masthead, so they move seldom, and never on the schedule that asks GitHub:
+ * a board set to "Off" ages too (ADR 0029).
+ */
+const LAST_READ_WORDS_MS = 30_000;
 const PROJECT_PATH = "web-projects/github-work-board";
 
 const storage = browserStorage();
@@ -397,14 +407,21 @@ const state = {
   // last answer arrived. The schedule stays in this browser, because it decides
   // what this device spends of the reader's rate limit (ADR 0025).
   // What GitHub said about the checks on one commit, kept by commit id. A
-  // commit that has finished stays finished, so the board asks once and reads
-  // its own answer on every refresh after that (ADR 0037).
+  // commit that passed is asked about once, and the board reads its own answer
+  // on every refresh after that (ADR 0037).
   checksBySha: new Map(),
   // Settings is proving every permission on every token right now (ADR 0005).
   checking: false,
   refreshId: DEFAULT_REFRESH,
   refreshTimer: null,
+  // When GitHub last answered, for the words beside the button, and when the
+  // board last asked, for the schedule. A read that failed moves only the
+  // second one (ADR 0029, ADR 0056).
   lastReadAt: null,
+  lastAskedAt: null,
+  // What each token answered last, by token id, for a read that fails for a
+  // reason that passes on its own (ADR 0056).
+  lastAnswers: new Map(),
   // The button stays down for a moment after a press it has already answered,
   // so a read GitHub finished in 80 milliseconds still reads as something that
   // happened (ADR 0029).
@@ -549,6 +566,72 @@ function holdStatus() {
       statusPassing = null;
     }, SNACKBAR_LEAVE_MS);
   }, snackbarHoldMs(statusPassing));
+}
+
+/** What names the part of the page a control sits in, and keeps its name in a redraw. */
+const PLACE_ANCHORS = "[data-key], [data-copy-action], [id]";
+
+/** True while the board itself puts the keyboard back, so nothing lights or explains itself. */
+let returningToPlace = false;
+
+const wordsOf = (control) => control.getAttribute("aria-label") ?? control.textContent;
+
+/** Every control in `anchor` with the same shape as `control`: its tag and its first class. */
+function controlsLike(anchor, { tag, className }) {
+  return [...anchor.querySelectorAll(className === "" ? tag : `${tag}.${CSS.escape(className)}`)];
+}
+
+/**
+ * Where the keyboard is, before a list is rebuilt.
+ *
+ * Every list on this page is rebuilt whole, and the control with the focus goes
+ * with it. The next Tab then started from the top of the page, after every
+ * press on a filter and after every scheduled read.
+ */
+function markPlace() {
+  const control = document.activeElement;
+  const anchor = control === document.body ? null : control?.closest(PLACE_ANCHORS);
+  if (!anchor) return null;
+  const shape = { tag: control.localName, className: control.classList[0] ?? "" };
+  const typing = control instanceof HTMLInputElement && (control.type === "text" || control.type === "search");
+  return {
+    control,
+    anchorId: anchor.id,
+    anchorKey: anchor.dataset.key ?? "",
+    anchorLine: anchor.dataset.copyAction ?? "",
+    shape,
+    was: { label: wordsOf(control), index: controlsLike(anchor, shape).indexOf(control) },
+    ring: control.matches(":focus-visible"),
+    typed: typing ? { value: control.value, start: control.selectionStart, end: control.selectionEnd } : null,
+  };
+}
+
+/**
+ * Put the keyboard back on the same control after the redraw, with the words
+ * that were being typed. It does nothing when the control is still there, when
+ * it is gone for good, or when something else took the focus on purpose.
+ */
+function returnToPlace(place) {
+  if (place === null || place.control.isConnected) return;
+  if (document.activeElement !== null && document.activeElement !== document.body) return;
+  const anchor =
+    place.anchorId !== ""
+      ? element(place.anchorId)
+      : document.querySelector(
+          place.anchorKey !== ""
+            ? `[data-key="${CSS.escape(place.anchorKey)}"]`
+            : `[data-copy-action="${CSS.escape(place.anchorLine)}"]`,
+        );
+  if (!anchor) return;
+  const alike = controlsLike(anchor, place.shape);
+  // A control with an id is its own anchor.
+  const control = place.was.index === -1 ? anchor : alike[samePlace(alike.map(wordsOf), place.was)];
+  if (!control) return;
+  if (place.typed) control.value = place.typed.value;
+  returningToPlace = true;
+  control.focus({ preventScroll: true, focusVisible: place.ring });
+  returningToPlace = false;
+  if (place.typed) control.setSelectionRange(place.typed.start, place.typed.end);
 }
 
 /**
@@ -1481,7 +1564,6 @@ function renderLoading() {
   element("tokens").replaceChildren(
     ...times(skeletonCount(last.tokens ?? state.tokens.length, 1), buildSkeletonTokenRow),
   );
-  state.checks = {};
 }
 
 /**
@@ -1554,6 +1636,7 @@ function chooseTheme(id) {
 
 /** The masthead's theme switch: the machine's setting, light, or dark (ADR 0024). */
 function renderThemeSwitch() {
+  const place = markPlace();
   const theme = readTheme(state.board);
   element("theme-switch").replaceChildren(
     ...THEMES.map((one) => {
@@ -1565,6 +1648,7 @@ function renderThemeSwitch() {
       return segment;
     }),
   );
+  returnToPlace(place);
 }
 
 /**
@@ -1712,6 +1796,7 @@ function filterListOf(menuId) {
  * can only ever empty the board is not offered.
  */
 function renderFilters() {
+  const place = markPlace();
   element("kind-filters").replaceChildren(
     ...KIND_FILTERS.map((kind) =>
       buildSegment(kind.label, state.kind === kind.id, () => {
@@ -1767,6 +1852,7 @@ function renderFilters() {
       }),
     ),
   );
+  returnToPlace(place);
 }
 
 /** One button in the filter bar. It opens the shared menu, filled for it. */
@@ -1811,8 +1897,6 @@ function fillFilterMenu() {
   const menu = filterMenus(state.items, state).find((one) => one.id === state.filterMenuId);
   const list = element("filter-menu");
   list.setAttribute("aria-label", menu ? menu.label : "Filter");
-  // A redraw after a tick keeps the words in the find box, and the focus.
-  const finding = document.activeElement?.classList.contains("filter-find") ?? false;
 
   const rows = (menu?.options ?? []).map((option) => {
     const row = document.createElement("button");
@@ -1859,7 +1943,6 @@ function fillFilterMenu() {
       narrow();
     });
     parts.push(find);
-    if (finding) queueMicrotask(() => find.focus());
   }
   parts.push(...rows);
   narrow();
@@ -1935,11 +2018,20 @@ function buildTokenRow(entry, index) {
   name.value = entry.name || suggestion;
   name.placeholder = suggestion;
   name.id = `token-name-${entry.id}`;
-  // On change, not on input: renaming must not save on every keystroke, and the
-  // row must not be rebuilt under the cursor.
-  name.addEventListener("change", () => {
+  // On change, not on input: renaming must not save on every keystroke. And on
+  // blur, because a redraw puts typed words back into a new box, and a browser
+  // reports no change for words that a script wrote.
+  let kept = name.value;
+  const keepName = () => {
+    if (name.value === kept) return;
+    kept = name.value;
     state.tokens = renameToken(state.tokens, entry.id, name.value);
     saveTokens(storage, state.tokens);
+  };
+  name.addEventListener("change", keepName);
+  name.addEventListener("blur", () => {
+    // Taken off the page by a redraw: the reader is still typing in it.
+    if (name.isConnected) keepName();
   });
   // A visible label, so the box reads as the reader's own name for the token
   // and not as something GitHub said (ADR 0007).
@@ -2032,6 +2124,7 @@ function buildTokenRow(entry, index) {
   const proved = Array.isArray(state.checks[entry.id]) ? state.checks[entry.id] : [];
   const fold = document.createElement("details");
   fold.className = "token-checks";
+  fold.dataset.token = entry.id;
   const summary = document.createElement("summary");
   summary.className = "token-checks-summary";
   summary.textContent = summariseChecks(proved);
@@ -2115,6 +2208,15 @@ function fitNote(note) {
   // The box is `border-box`, so its height has to carry the border as well, or
   // the last line is short by two pixels and the box starts scrolling.
   note.style.height = `${note.scrollHeight + (note.offsetHeight - note.clientHeight)}px`;
+}
+
+/**
+ * Fit every note on the board. A hidden box measures nothing, so this runs
+ * after a draw and again each time the board comes into view: a read can end
+ * behind the start-up screen or behind Settings.
+ */
+function fitNotes() {
+  for (const note of document.querySelectorAll(".issue .note")) fitNote(note);
 }
 
 /** The speech bubble in the corner of a note: the reader's own words. */
@@ -2338,6 +2440,7 @@ function wireTooltip() {
 
   // A keyboard has no pointer to rest, so focus says it at once.
   document.addEventListener("focusin", (event) => {
+    if (returningToPlace) return;
     const target = tipTarget(event.target);
     hideTip();
     if (target) showTip(target);
@@ -3231,6 +3334,7 @@ async function askLinkedFields() {
  * "ones you noted first" moves an item the moment the first character lands.
  */
 function renderBoard() {
+  const place = markPlace();
   const writing = noteBeingWritten();
   paintTheme();
   // Every card is about to be replaced, and a tooltip about an element that no
@@ -3421,7 +3525,7 @@ function renderBoard() {
   );
   showTotal(counts);
   // The cards are on the page now, so every note can be measured (ADR 0014).
-  for (const note of document.querySelectorAll(".issue .note")) fitNote(note);
+  fitNotes();
   resumeWriting(writing);
   paint(element("reviews"), REVIEW_ROW_ID);
   for (const column of document.querySelectorAll("#board-columns .column")) {
@@ -3463,6 +3567,7 @@ function renderBoard() {
   element("clear-find").hidden = !missed;
   renderFailures(failures);
   renderApproval();
+  returnToPlace(place);
 }
 
 /**
@@ -3482,7 +3587,9 @@ function renderFailures(failures) {
       title.className = "callout-title";
       title.textContent = `The token "${entry.name || suggestedTokenName(entry, index)}" could not read GitHub.`;
       const reason = document.createElement("p");
-      reason.textContent = detail;
+      // The cards of this token are still there, from its last good read.
+      const kept = state.lastAnswers.get(entry.id)?.raw.length > 0;
+      reason.textContent = kept ? `${detail} ${keptCardsNote()}` : detail;
       const actions = document.createElement("p");
       const fix = document.createElement("button");
       fix.type = "button";
@@ -3636,6 +3743,7 @@ function buildApprovalCallout({ entry, index, organisations }) {
  * project.
  */
 function renderCounting() {
+  const place = markPlace();
   element("counting-areas").replaceChildren(
     ...colourableAreas().map((area) => {
       const row = document.createElement("li");
@@ -3669,6 +3777,7 @@ function renderCounting() {
       return row;
     }),
   );
+  returnToPlace(place);
 }
 
 /**
@@ -3863,11 +3972,13 @@ function chooseCopyIcon(icon) {
 
 /** The lines the reader wrote, in Settings. */
 function renderCopyActions() {
+  const place = markPlace();
   const actions = readCopyActions(state.board);
   // The line a new board starts with is not one the reader wrote, so the
   // examples stay until they write their own (ADR 0031).
   element("copy-actions-empty").hidden = writtenByReader(actions).length > 0;
   element("copy-actions").replaceChildren(...actions.map(buildCopyActionRow));
+  returnToPlace(place);
 }
 
 /**
@@ -3912,6 +4023,7 @@ function renderCopyActionHelp() {
 }
 
 function renderAppearance() {
+  const place = markPlace();
   renderCounting();
   renderCardParts();
   renderCopyActions();
@@ -3983,6 +4095,7 @@ function renderAppearance() {
       return row;
     }),
   );
+  returnToPlace(place);
 }
 
 /**
@@ -3992,6 +4105,7 @@ function renderAppearance() {
  * question: is this on screen or not. Every card is drawn again at once.
  */
 function renderCardParts() {
+  const place = markPlace();
   element("card-parts").replaceChildren(
     ...CARD_PARTS.map((part) => {
       const shown = readCardPartShown(state.board, part.id);
@@ -4028,11 +4142,20 @@ function renderCardParts() {
       return row;
     }),
   );
+  returnToPlace(place);
 }
 
 function renderTokenList() {
+  const place = markPlace();
   renderAppearance();
+  // The checks a reader unfolded stay unfolded: this list is drawn again as
+  // each token answers, and on every read.
+  const open = new Set([...document.querySelectorAll("details.token-checks[open]")].map((one) => one.dataset.token));
   element("tokens").replaceChildren(...state.tokens.map((entry, index) => buildTokenRow(entry, index)));
+  for (const fold of element("tokens").querySelectorAll("details.token-checks")) {
+    if (open.has(fold.dataset.token)) fold.open = true;
+  }
+  returnToPlace(place);
 }
 
 /**
@@ -4089,6 +4212,7 @@ function finishBoot() {
   const hideBoot = () => {
     if (boot.hidden) return;
     boot.hidden = true;
+    fitNotes();
     // The first read ended behind this screen, where the review row measured
     // nothing, so it is measured now that the board is on the page.
     if (!state.loading && state.lastReadAt) {
@@ -4112,8 +4236,10 @@ function finishBoot() {
  *
  * @param section the section to open in Settings; left out, Settings opens on
  *   the section the reader was last on, or the one a sub-screen was opened from
+ * @param options `prove: false` opens the tokens section without trying every
+ *   permission again, for a read that only draws the open screen once more
  */
-function showView(view, section) {
+function showView(view, section, { prove = true } = {}) {
   // The board has decided something, so the start-up screen has nothing left
   // to say.
   finishBoot();
@@ -4122,7 +4248,7 @@ function showView(view, section) {
   if (view === "settings") state.section = readSection(section ?? cameFrom ?? state.section);
   const connected = state.tokens.length > 0;
   state.view = connected ? view : DEFAULT_VIEW;
-  if (state.view === "settings") showSettingsSection(state.section);
+  if (state.view === "settings") showSettingsSection(state.section, { prove });
 
   // The way back depends on where you are. Adding a token was opened from
   // Settings, so "back" from there means Settings (ADR 0018). The cleanup is
@@ -4150,6 +4276,7 @@ function showView(view, section) {
   element("settings-view").hidden = state.view !== "settings";
   element("add-token-view").hidden = state.view !== "add-token";
   element("cleanup-view").hidden = state.view !== "cleanup";
+  if (state.view === "board") fitNotes();
   rememberUrl();
 }
 
@@ -4161,7 +4288,7 @@ function showView(view, section) {
  * cloud storage panel asks its repository again (root ADR 0016). A reader who
  * comes to change a colour spends no call at all.
  */
-function showSettingsSection(section) {
+function showSettingsSection(section, { prove = true } = {}) {
   state.section = readSection(section);
   for (const pane of document.querySelectorAll(".settings-pane")) {
     pane.hidden = pane.dataset.section !== state.section;
@@ -4172,7 +4299,7 @@ function showSettingsSection(section) {
     }
     else link.removeAttribute("aria-current");
   }
-  if (state.section === "tokens") checkEveryToken().catch(() => {});
+  if (state.section === "tokens" && prove) checkEveryToken().catch(() => {});
   if (state.section === "storage") cloudPanel?.refresh();
 }
 
@@ -4261,7 +4388,9 @@ function jumpToSetting(entry) {
   openSettingsSection(entry.section, { focus: false });
   const row = document.querySelector(`[data-setting="${entry.id}"]`);
   if (!row) return;
-  row.scrollIntoView({ block: "center", behavior: "smooth" });
+  // A `behavior` given here wins over the reader's own setting, so ask for it.
+  const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  row.scrollIntoView({ block: "center", behavior: still ? "auto" : "smooth" });
   row.classList.remove("setting-lit");
   // A reflow between the two, so the light runs again on a second jump.
   void row.offsetWidth;
@@ -4488,9 +4617,10 @@ function showNotice(where, text) {
  * @param {object} entry the token to ask.
  * @param {(step: string) => void} [onStep] called with a `READ_STEPS` name
  *   after each call ends, for the read bar (ADR 0039).
- * @returns {{entry: object, login: string, raw: array, rows: array}} the entry
- *   with what it learned, who it signed in as, the raw items it returned, and
- *   what to show about it.
+ * @returns {{entry: object, login: string, raw: array, finishedRaw: array,
+ *   rows: array, lost: string[]}} the entry with what it learned, who it signed
+ *   in as, the raw items it returned, what to show about it, and the parts that
+ *   failed for a passing reason (ADR 0056).
  */
 async function inspectToken(entry, onStep = () => {}) {
   const rows = [];
@@ -4498,6 +4628,12 @@ async function inspectToken(entry, onStep = () => {}) {
   let updated = { ...entry, owners: [], itemCount: 0 };
   let links = {};
   let projects = {};
+  // The parts of this read that failed for a reason that passes on its own,
+  // which `keepLastAnswers` fills in from the read before (ADR 0056).
+  const lost = [];
+  const lose = (failure, parts) => {
+    if (isPassingFailure(failure)) lost.push(...parts);
+  };
 
   // What landed in the days the last column is about. A second question,
   // because the first one asks only for open work and a merged pull request is
@@ -4505,6 +4641,7 @@ async function inspectToken(entry, onStep = () => {}) {
   // but an empty last column. The range is the reader's, and defaults to today
   // (ADR 0034).
   const { from: since, to: until } = rangeBounds(state.doneRange, new Date());
+  const nothing = { raw: [], finishedRaw: [], days: { since, until }, reviews: [], approval: null, lost };
   const stepWhenDone = (step, request) =>
     request.then((answer) => {
       onStep(step);
@@ -4519,14 +4656,16 @@ async function inspectToken(entry, onStep = () => {}) {
 
   if (!viewer.ok) {
     rows.push({ id: identity.id, label: identity.label, ok: false, detail: describeFailure({ ...viewer, need: identity.need }) });
-    return { entry: updated, login: "", raw: [], rows, links, projects, reviews: [], approval: null };
+    lose(viewer, READ_PARTS);
+    return { ...nothing, entry: updated, login: "", rows, links, projects };
   }
   const login = viewer.data?.login ?? "";
   rows.push({ id: identity.id, label: identity.label, ok: true, detail: `Signed in as ${login}.` });
 
   if (!answer.ok) {
     rows.push({ id: work.id, label: work.label, ok: false, detail: describeFailure({ ...answer, need: work.need }) });
-    return { entry: updated, login, raw: [], rows, links, projects, reviews: [], approval: null };
+    lose(answer, READ_PARTS.filter((part) => part !== "identity"));
+    return { ...nothing, entry: updated, login, rows, links, projects };
   }
   const raw = Array.isArray(answer.data) ? answer.data : [];
   const items = normalizeWorkItems(raw);
@@ -4550,6 +4689,8 @@ async function inspectToken(entry, onStep = () => {}) {
   // token that cannot answer it is not broken: the board simply shows nothing
   // from it (ADR 0013).
   const reviews = waiting.ok ? normalizeWorkItems(waiting.data?.items) : [];
+  lose(closed, ["finished"]);
+  lose(waiting, ["reviews"]);
 
   // A token waiting for an organisation's approval finds nothing, exactly like
   // a token with nothing to do. Only a token that found nothing pays for the
@@ -4573,6 +4714,8 @@ async function inspectToken(entry, onStep = () => {}) {
     stepWhenDone("relationships", fetchRelationships(entry.token, keys, login)),
     stepWhenDone("projects", fetchProjects(entry.token, keys)),
   ]);
+  lose(linked, ["links"]);
+  lose(projected, ["projects"]);
   links = linked.ok ? normalizeRelationships(linked.data) : {};
   const projectAnswer = projected.ok ? readProjectsAnswer(projected.data) : null;
   projects = projectAnswer ? normalizeProjects(projectAnswer.nodes) : {};
@@ -4618,7 +4761,7 @@ async function inspectToken(entry, onStep = () => {}) {
 
   rows.push(projectsRow(projectsCheck, projected, projectAnswer, projects));
 
-  return { entry: updated, login, raw: [...raw, ...finishedRaw], rows, links, projects, reviews, approval };
+  return { ...nothing, entry: updated, login, raw, finishedRaw, rows, links, projects, reviews, approval };
 }
 
 /**
@@ -4789,10 +4932,10 @@ async function checkEveryToken() {
  * Ask GitHub how the checks are going, for every commit this answer names.
  *
  * One call for each commit the board has no final answer for, and none at all
- * for the ones it has: a run that finished stays finished, and the commit id
- * changes the moment anybody pushes (ADR 0037). So the first read costs about
- * one call per pull request, and every refresh after it costs one call per pull
- * request that is still building.
+ * for the ones it has: the commit id changes the moment anybody pushes (ADR
+ * 0037). A red answer is not final, because a re-run turns it green on the same
+ * commit. So the first read costs about one call per pull request, and every
+ * refresh after it costs one call per pull request still building or red.
  *
  * The calls go together rather than one after another: they are independent,
  * and a board of twenty pull requests would otherwise take twenty round trips
@@ -4858,7 +5001,7 @@ async function connectAll({ quiet = false } = {}) {
     if (!quiet) {
       // The read bar says it too, so a confirmation or a failed save keeps the line.
       if (statusPassing === null && statusOwner !== "save") setStatus("Reading GitHub...", { owner: "read" });
-      showView(state.view);
+      showView(state.view, undefined, { prove: false });
       renderLoading();
     }
     startReadBar();
@@ -4900,8 +5043,12 @@ async function connectAll({ quiet = false } = {}) {
     // Merged in the order of the list, never in the order the answers came, so
     // the same two tokens always resolve a shared item the same way.
     const readers = [];
+    const lastAnswers = new Map();
     for (const [index, entry] of asked.entries()) {
-      const result = results[index];
+      // A part that failed for a passing reason keeps the last answer, so a
+      // lost connection does not empty a good board (ADR 0056).
+      const result = keepLastAnswers(results[index], state.lastAnswers.get(entry.id), entry);
+      lastAnswers.set(entry.id, result);
       if (result.login) readers.push(result.login);
       // The first token in the list that answered names the reader, as it did
       // when the tokens read one after another.
@@ -4910,7 +5057,7 @@ async function connectAll({ quiet = false } = {}) {
       // start of the read, and the reader may have renamed the token since.
       const { owners, itemCount } = result.entry;
       state.tokens = updateToken(state.tokens, entry.id, { owners, itemCount });
-      everything.push(...result.raw);
+      everything.push(...result.raw, ...result.finishedRaw);
       checks[entry.id] = result.rows;
       if (result.approval) awaitingApproval.set(entry.id, result.approval);
       waiting.push(...(result.reviews ?? []));
@@ -4918,6 +5065,7 @@ async function connectAll({ quiet = false } = {}) {
       for (const id of Object.keys(result.links ?? {})) linkReaders.set(id, entry.id);
       projects = { ...projects, ...(result.projects ?? {}) };
     }
+    state.lastAnswers = lastAnswers;
     state.readers = readers;
     state.checks = keepProvedRows(state.checks, checks);
     state.awaitingApproval = awaitingApproval;
@@ -4932,7 +5080,13 @@ async function connectAll({ quiet = false } = {}) {
     state.items = applyProjects(applyPullRequestState(normalizeWorkItems(everything), links), projects);
 
     state.loading = false;
-    state.lastReadAt = Date.now();
+    state.lastAskedAt = Date.now();
+    // Whether any token read its work. A read that reached nobody says nothing
+    // about when the board last heard from GitHub, or about its shape.
+    const heard = failedReads(state.tokens, checks).length < state.tokens.length;
+    if (heard) {
+      state.lastReadAt = Date.now();
+    }
     element("board-columns").removeAttribute("aria-busy");
     showNotice("settings-notice", "");
     renderTokenList();
@@ -4940,9 +5094,9 @@ async function connectAll({ quiet = false } = {}) {
     renderBoard();
     // Never on a quiet read: opening a view asks GitHub about every permission
     // or every note (ADR 0043, ADR 0048).
-    if (!quiet) showView(state.view);
+    if (!quiet) showView(state.view, undefined, { prove: false });
     askLinkedFields().catch(() => {});
-    saveLastCounts(storage, {
+    if (heard) saveLastCounts(storage, {
       reviews: withoutItems(state.reviews, state.items).length,
       items: state.items.length,
       repositories: availableRepositories(state.items).length,
@@ -5118,7 +5272,7 @@ function boardIsBusy() {
 function tickRefresh() {
   const due = refreshDue({
     choice: state.refreshId,
-    lastAt: state.lastReadAt,
+    lastAt: state.lastAskedAt,
     now: Date.now(),
     hidden: document.visibilityState === "hidden",
     busy: boardIsBusy(),
@@ -5169,6 +5323,8 @@ function signOut() {
   // runs no timer without a token.
   state.refreshId = DEFAULT_REFRESH;
   state.lastReadAt = null;
+  state.lastAskedAt = null;
+  state.lastAnswers = new Map();
   applyAutoRefresh();
   element("refresh").value = state.refreshId;
   state.tokens = [];
@@ -5188,20 +5344,22 @@ function signOut() {
   showView(DEFAULT_VIEW);
 }
 
-function connectPastedToken(field, name = "") {
+/** `notice` is the line on the screen the box is on: two screens have one. */
+function connectPastedToken(field, notice, name = "") {
+  showNotice(notice, "");
   const pasted = field.value.trim();
   if (pasted === "") {
-    return showNotice("add-token-notice", "The token box is empty.");
+    return showNotice(notice, "The token box is empty.");
   }
   // The same box takes a token or a whole backup. Text that was meant to be a
   // backup is never tried as a token: GitHub's answer about a bad credential
   // would hide the real problem, which is a blob that was cut short.
-  if (looksLikeBackup(pasted)) return restoreBackup(field, pasted);
+  if (looksLikeBackup(pasted)) return restoreBackup(field, notice, pasted);
 
   field.value = "";
   const grown = addToken(state.tokens, { id: newId(), token: pasted, name });
   if (grown.length === state.tokens.length) {
-    return showNotice("add-token-notice", "The board is already using that token.");
+    return showNotice(notice, "The board is already using that token.");
   }
   state.tokens = grown;
   saveTokens(storage, state.tokens);
@@ -5209,11 +5367,19 @@ function connectPastedToken(field, name = "") {
   connectAll();
 }
 
+/** Enter in a box does what the button beside it does. */
+function onEnter(box, run) {
+  box.addEventListener("keydown", (event) => {
+    // Enter also ends a word in a Japanese or Chinese keyboard.
+    if (event.key === "Enter" && !event.isComposing) run();
+  });
+}
+
 /** Put back every token from a pasted backup, skipping the ones already here. */
-function restoreBackup(field, pasted) {
+function restoreBackup(field, notice, pasted) {
   const backup = readTokenBackup(pasted);
   if (!backup.ok) {
-    return showNotice("add-token-notice", backup.message);
+    return showNotice(notice, backup.message);
   }
 
   let grown = state.tokens;
@@ -5227,7 +5393,7 @@ function restoreBackup(field, pasted) {
 
   if (added === 0) {
     const detail = `The board is already using ${backup.tokens.length === 1 ? "that token" : "every token in it"}.`;
-    return showNotice("add-token-notice", detail);
+    return showNotice(notice, detail);
   }
   state.tokens = grown;
   saveTokens(storage, state.tokens);
@@ -5381,10 +5547,15 @@ function start() {
   // A tab that was hidden caught no tick, so it catches up the moment it is
   // looked at again rather than up to a whole interval later.
   document.addEventListener("visibilitychange", () => {
-    if (document.visibilityState === "visible") tickRefresh();
+    if (document.visibilityState !== "visible") return;
+    tickRefresh();
+    renderRefreshTip();
   });
+  setInterval(renderRefreshTip, LAST_READ_WORDS_MS);
 
-  element("connect").addEventListener("click", () => connectPastedToken(element("token")));
+  const connect = () => connectPastedToken(element("token"), "setup-notice");
+  element("connect").addEventListener("click", connect);
+  onEnter(element("token"), connect);
   const openAddToken = () => {
     element("another-token").value = "";
     element("another-token-name").value = "";
@@ -5406,9 +5577,11 @@ function start() {
     deleteAllSuggested();
   });
   element("cancel-add-token").addEventListener("click", () => showView("settings"));
-  element("add-token").addEventListener("click", () =>
-    connectPastedToken(element("another-token"), element("another-token-name").value),
-  );
+  const addAnother = () =>
+    connectPastedToken(element("another-token"), "add-token-notice", element("another-token-name").value);
+  element("add-token").addEventListener("click", addAnother);
+  onEnter(element("another-token"), addAnother);
+  onEnter(element("another-token-name"), addAnother);
 
   const backup = element("copy-backup");
   backup.addEventListener("click", () => {
@@ -5448,6 +5621,7 @@ function start() {
   // given them again each time. `mouseover` bubbles, so moving onto anything
   // that is not a stacked card clears the light by itself.
   const follow = (event) => {
+    if (returningToPlace) return;
     const target = event.target instanceof Element ? event.target : null;
     const card = target?.closest(".issue[data-stack]") ?? null;
     lightStack(card?.dataset.stack ?? "");
@@ -5503,13 +5677,14 @@ function start() {
     checkEveryToken().catch(() => {});
   });
 
-  element("add-copy-action").addEventListener("click", () => {
+  const addCopyLine = () => {
     const name = element("new-copy-action-name");
     const template = element("new-copy-action-template");
     const line = template.value.trim();
     if (line === "") {
-      return showNotice("settings-notice", "A line needs something to copy. Write it in the second box.");
+      return showNotice("copy-line-notice", "A line needs something to copy. Write it in the second box.");
     }
+    showNotice("copy-line-notice", "");
     const now = new Date().toISOString();
     state.board = writeCopyAction(
       state.board,
@@ -5525,7 +5700,10 @@ function start() {
     element("new-copy-action-icon").replaceChildren(drawCopyIcon(""));
     renderCopyActions();
     name.focus();
-  });
+  };
+  element("add-copy-action").addEventListener("click", addCopyLine);
+  onEnter(element("new-copy-action-name"), addCopyLine);
+  onEnter(element("new-copy-action-template"), addCopyLine);
 
   element("view-toggle").addEventListener("click", () => showView("settings"));
   element("view-back").addEventListener("click", () => showView(state.viewBackGoesTo ?? "board"));
@@ -5591,6 +5769,9 @@ function start() {
   // through `popovertarget`; the hover has no click to dismiss it, so it can
   // open the popover itself.
   move.setAttribute("popovertarget", "card-submenu");
+  // Only opens. A pointer has already opened the list on its way to the press,
+  // so a press that toggles shut it again.
+  move.setAttribute("popovertargetaction", "show");
   move.prepend(drawIcon(MENU_ICON_PATHS.move));
   fillMenuRow(element("menu-note"), drawIcon(MENU_ICON_PATHS.note), "Add note");
   move.addEventListener("mouseenter", () => {

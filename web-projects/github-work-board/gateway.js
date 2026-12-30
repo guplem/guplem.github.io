@@ -14,7 +14,9 @@
 // one to add. `status: 0` means the request never reached GitHub at all.
 
 import { CHECKS_READ } from "./checks.js";
+import { readAnswer, readGraphAnswer } from "./gatewayAnswer.js";
 import { PERMISSIONS } from "./permissions.js";
+import { OPEN_WORK_MAX_PAGES } from "./refresh.js";
 import { childIssueIds } from "./relationships.js";
 
 const API = "https://api.github.com";
@@ -55,11 +57,12 @@ async function call(token, path, { method = "GET", body = null, need = "" } = {}
   }
 
   const payload = await response.json().catch(() => null);
-  if (!response.ok) {
-    const message = typeof payload?.message === "string" ? payload.message : response.statusText;
-    return { ok: false, status: response.status, message, need };
-  }
-  return { ok: true, data: payload };
+  return readAnswer(response, payload, need);
+}
+
+/** One GraphQL query. GraphQL says 200 even when it answers nothing (`gatewayAnswer.js`). */
+async function graph(token, query, variables, need) {
+  return readGraphAnswer(await call(token, "/graphql", { method: "POST", need, body: { query, variables } }), need);
 }
 
 /** Who the token belongs to. Also the cheapest proof that the token is valid at all. */
@@ -138,13 +141,25 @@ export function fetchPublicOrganisations(token, login) {
 
 /**
  * Every open issue assigned to the token's owner, across every repository the
- * token can read. Pull requests come back in this answer too; `issues.js`
- * drops them.
+ * token can read. Pull requests come back in this answer too, and the board
+ * keeps both (ADR 0006).
+ *
+ * It follows the pages, or the work past the first 100 items is missing and
+ * nothing says so. A page that fails fails the read: half a list looks exactly
+ * like a whole one, and the board keeps its last answer instead (ADR 0056).
  */
-export function fetchAssignedIssues(token) {
-  return call(token, "/issues?filter=assigned&state=open&sort=updated&per_page=100", {
-    need: PERMISSIONS.issuesRead,
-  });
+export async function fetchAssignedIssues(token) {
+  const all = [];
+  for (let page = 1; page <= OPEN_WORK_MAX_PAGES; page += 1) {
+    const answer = await call(token, `/issues?filter=assigned&state=open&sort=updated&per_page=100&page=${page}`, {
+      need: PERMISSIONS.issuesRead,
+    });
+    if (!answer.ok) return answer;
+    const rows = Array.isArray(answer.data) ? answer.data : [];
+    all.push(...rows);
+    if (rows.length < 100) break;
+  }
+  return { ok: true, data: all };
 }
 
 /** How many closed items one page holds, and how many pages the board will ask for. */
@@ -303,11 +318,8 @@ async function askAbout(token, ids, login) {
   const found = [];
   for (let start = 0; start < ids.length; start += RELATIONSHIP_BATCH) {
     const batch = ids.slice(start, start + RELATIONSHIP_BATCH);
-    const answer = await call(token, "/graphql", {
-      method: "POST",
-      need: PERMISSIONS.issuesRead,
-      body: { query: RELATIONSHIPS_QUERY, variables: { ids: batch, login, knowsReader: login !== null } },
-    });
+    const variables = { ids: batch, login, knowsReader: login !== null };
+    const answer = await graph(token, RELATIONSHIPS_QUERY, variables, PERMISSIONS.issuesRead);
     if (!answer.ok) return { ok: false, answer, found };
     // GraphQL answers 200 with an `errors` array when part of a query fails.
     // A partial answer is still worth keeping: the board shows what it got.
@@ -382,11 +394,8 @@ export async function fetchProjects(token, ids) {
   const nodes = [];
   const errors = [];
   for (let start = 0; start < wanted.length; start += RELATIONSHIP_BATCH) {
-    const answer = await call(token, "/graphql", {
-      method: "POST",
-      need: PERMISSIONS.projectsRead,
-      body: { query: PROJECTS_QUERY, variables: { ids: wanted.slice(start, start + RELATIONSHIP_BATCH) } },
-    });
+    const batch = wanted.slice(start, start + RELATIONSHIP_BATCH);
+    const answer = await graph(token, PROJECTS_QUERY, { ids: batch }, PERMISSIONS.projectsRead);
     if (!answer.ok) return start === 0 ? answer : { ok: true, data: { data: { nodes }, errors } };
     nodes.push(...(Array.isArray(answer.data?.data?.nodes) ? answer.data.data.nodes : []));
     if (Array.isArray(answer.data?.errors)) errors.push(...answer.data.errors);
@@ -420,11 +429,8 @@ export async function fetchItemStates(token, ids) {
   const wanted = Array.isArray(ids) ? ids.filter((id) => typeof id === "string" && id !== "") : [];
   const found = [];
   for (let start = 0; start < wanted.length; start += RELATIONSHIP_BATCH) {
-    const answer = await call(token, "/graphql", {
-      method: "POST",
-      need: PERMISSIONS.issuesRead,
-      body: { query: ITEM_STATES_QUERY, variables: { ids: wanted.slice(start, start + RELATIONSHIP_BATCH) } },
-    });
+    const batch = wanted.slice(start, start + RELATIONSHIP_BATCH);
+    const answer = await graph(token, ITEM_STATES_QUERY, { ids: batch }, PERMISSIONS.issuesRead);
     if (!answer.ok) return start === 0 ? answer : { ok: true, data: found };
     found.push(...(Array.isArray(answer.data?.data?.nodes) ? answer.data.data.nodes : []));
   }

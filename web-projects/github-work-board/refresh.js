@@ -11,6 +11,7 @@
 // |---|---|---|
 // | REST `core` | 5000 an hour | 3 calls: who you are, open work, work closed today |
 // | REST `core` | the same | 1 call, only for a token that found nothing: does it reach a private repository (ADR 0041) |
+// | REST `core` | the same | 1 call for each 100 open items after the first 100, up to `OPEN_WORK_MAX_PAGES` |
 // | REST `core` | the same | 1 call for each commit the board has no final answer about its checks yet (ADR 0037) |
 // | REST `core` | the same | 1 call for each issue that a pull request on screen closes and the board does not hold, every 5 minutes, and only in the order by a field (ADR 0055) |
 // | REST `search` | 30 a **minute** | 1 call: the pull requests waiting for your review |
@@ -19,8 +20,8 @@
 //
 // **The checks row is the only one that grows with the board.** It is one call
 // per pull request on the first read, and after that only the ones still
-// building, because a commit that finished stays finished and its id changes
-// the moment anybody pushes. `refresh.test.js` holds the worst case, which is a
+// building or red, because a commit that passed stays passed and its id changes
+// the moment anybody pushes. A red one can be re-run, so it is asked again. `refresh.test.js` holds the worst case, which is a
 // board where every pull request is building at once.
 //
 // The search budget is the tight one, because it is per minute and not per
@@ -95,6 +96,15 @@ export const GRAPHQL_BUDGET_PER_HOUR = 5000;
  * `rateLimit(dryRun: true)` answers it without a real board (ADR 0010).
  */
 export const GRAPHQL_POINTS_PER_TOKEN = 37;
+
+/**
+ * How many pages of 100 open items the board reads for one token.
+ *
+ * Only a token with more than 100 open items pays for the second page. Each
+ * page adds one batch of relationships (18 points) and one of projects (1), so
+ * three pages are what the default schedule can pay for.
+ */
+export const OPEN_WORK_MAX_PAGES = 3;
 
 const BY_ID = new Map(REFRESH_CHOICES.map((one) => [one.id, one]));
 

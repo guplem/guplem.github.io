@@ -4464,6 +4464,13 @@ button.milestone-name[aria-pressed="true"]:hover {
   display: none;
 }
 
+/* These two answer a press that failed, so until one does they take no room.
+ * They stay on the page: a screen reader reads a line it already knows. */
+:is(#setup-notice, #copy-line-notice):empty {
+  min-height: 0;
+  margin: 0;
+}
+
 /* The heading takes the focus after a move, so a screen reader hears where it
  * landed. It is not a control, so it shows no ring. */
 .settings-pane .card-title:focus {

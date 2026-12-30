@@ -14,6 +14,7 @@ guide:
 |---|---|---|
 | REST `core` | 5000 an hour | 3 calls: who you are, open work, work closed today |
 | REST `core` | the same | 1 call, only for a token that found no work: does it reach a private repository (ADR 0041) |
+| REST `core` | the same | 1 call for each 100 open items after the first 100, up to `OPEN_WORK_MAX_PAGES` |
 | REST `search` | 30 a **minute** | 1 call: the pull requests waiting for your review |
 | GraphQL | 5000 points an hour | 1 call, or 2: the links between items, then the children of any issue that has them |
 | GraphQL | the same | 1 call: the projects each item is in, at the same time as the links (ADR 0051) |

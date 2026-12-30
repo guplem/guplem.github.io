@@ -26,7 +26,9 @@ import { SETTINGS_ENTRIES, SETTINGS_SECTIONS } from "./settingsSections.js";
 
 const FOLDER = import.meta.dir;
 const sourceFiles = readdirSync(FOLDER).filter((name) => name.endsWith(".js") && !name.endsWith(".test.js"));
-const read = (name) => readFileSync(join(FOLDER, name), "utf8");
+// Git on Windows can check files out with other line endings, and a test that
+// looks for "\n" must not fail there.
+const read = (name) => readFileSync(join(FOLDER, name), "utf8").replaceAll("\r\n", "\n");
 
 /** The body of a named function in a source file, by its own braces. */
 function functionBody(source, opener) {
@@ -1523,5 +1525,91 @@ describe("an edited copy line starts from the stored line (ADR 0031)", () => {
   // put the old name back when the reader typed in the other box.
   test("no edit writes the line the row was drawn with", () => {
     expect(read("app.js")).not.toContain("{ ...action,");
+  });
+});
+
+describe("a failed read keeps the last good answer (ADR 0056)", () => {
+  const app = read("app.js");
+  const connect = functionBody(app, "async function connectAll(");
+
+  test("every token's answer goes through the module that keeps it", () => {
+    expect(connect).toContain("keepLastAnswers(");
+    expect(functionBody(app, "function signOut(")).toContain("state.lastAnswers = new Map();");
+  });
+
+  // "Refreshed just now" over a read that never reached GitHub was not true.
+  test("the time on the page moves only when GitHub answered", () => {
+    expect(connect).toMatch(/if \(heard\) \{\s*state\.lastReadAt = Date\.now\(\);/);
+    expect(connect).toContain("state.lastAskedAt = Date.now();");
+    expect(functionBody(app, "function tickRefresh(")).toContain("lastAt: state.lastAskedAt");
+  });
+
+  test("every GraphQL answer is checked for a failure that says 200", () => {
+    const gateway = read("gateway.js");
+    expect(gateway.match(/"\/graphql"/g)).toHaveLength(1);
+    expect(functionBody(gateway, "async function graph(")).toContain("readGraphAnswer(");
+  });
+});
+
+describe("a redraw takes nothing from the reader's hands", () => {
+  const app = read("app.js");
+
+  // Every list here is rebuilt whole, and the control that had the keyboard
+  // goes with it: a press on a filter sent the keyboard back to the page's top.
+  test("every list that is rebuilt gives the keyboard its place back", () => {
+    for (const name of ["renderBoard", "renderFilters", "renderTokenList", "renderAppearance", "renderCopyActions", "renderCounting", "renderCardParts", "renderThemeSwitch"]) {
+      const body = functionBody(app, `function ${name}(`);
+      expect(body).toContain("const place = markPlace();");
+      expect(body).toContain("returnToPlace(place);");
+    }
+  });
+
+  test("the open checks of a token stay open", () => {
+    expect(functionBody(app, "function renderTokenList(")).toContain("details.token-checks[open]");
+  });
+});
+
+describe("a message shows on the screen that caused it", () => {
+  const app = read("app.js");
+  const html = read("index.html");
+
+  // Both went to a line on another screen, so the press looked dead.
+  test("the welcome screen and the copy lines have a line of their own", () => {
+    expect(html.slice(html.indexOf('id="setup"'), html.indexOf('id="board"'))).toContain('id="setup-notice"');
+    const lines = html.slice(html.indexOf('data-section="copy-lines"'), html.indexOf('id="add-token-view"'));
+    expect(lines).toContain('id="copy-line-notice"');
+    expect(app).toContain('showNotice("copy-line-notice", "A line needs something');
+    expect(functionBody(app, "function connectPastedToken(")).not.toContain('"add-token-notice"');
+    expect(functionBody(app, "function restoreBackup(")).not.toContain('"add-token-notice"');
+  });
+});
+
+describe("the menu opens the columns, and a press never shuts them (ADR 0012)", () => {
+  // The pointer opens the list on its way to the press, so a press that
+  // toggles closes what the reader asked for.
+  test("the press on Move to only opens", () => {
+    expect(read("app.js")).toContain('move.setAttribute("popovertargetaction", "show");');
+  });
+});
+
+describe("a read does not prove every permission again (ADR 0005, ADR 0048)", () => {
+  // Opening Settings by its link ran the whole check three times.
+  test("the view a read opens asks nothing about the tokens", () => {
+    const connect = functionBody(read("app.js"), "async function connectAll(");
+    const calls = connect.match(/showView\([^;]*;/g);
+    expect(calls).toHaveLength(2);
+    for (const call of calls) expect(call).toContain("prove: false");
+  });
+});
+
+describe("a note is never cut off (ADR 0014)", () => {
+  const app = read("app.js");
+
+  // A hidden box measures nothing. A board drawn behind the start-up screen or
+  // behind Settings set every note to no height, and showed half a line.
+  test("the notes are measured again when the board comes into view", () => {
+    for (const name of ["renderBoard", "finishBoot", "showView"]) {
+      expect(functionBody(app, `function ${name}(`)).toContain("fitNotes();");
+    }
   });
 });

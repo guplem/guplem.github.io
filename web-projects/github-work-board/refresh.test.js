@@ -5,6 +5,7 @@ import {
   REFRESH_CHOICES,
   GRAPHQL_BUDGET_PER_HOUR,
   GRAPHQL_POINTS_PER_TOKEN,
+  OPEN_WORK_MAX_PAGES,
   SEARCH_CALLS_PER_TOKEN,
   SEARCH_BUDGET_PER_MINUTE,
   knownRefresh,
@@ -186,6 +187,15 @@ describe("what the default costs the reader (ADR 0025)", () => {
   });
 
   // The tight budget is per minute, not per hour.
+  // Open work follows its pages. Each page is one more batch of relationships
+  // (18 points) and of projects (1), and the children stay one batch.
+  test("every page of open work fits the GraphQL budget on the default schedule", () => {
+    const points = OPEN_WORK_MAX_PAGES * (18 + 1) + 18;
+    const perHour = (3600 / refreshSeconds(DEFAULT_REFRESH)) * points;
+    expect(OPEN_WORK_MAX_PAGES).toBeGreaterThan(1);
+    expect(perHour).toBeLessThan(GRAPHQL_BUDGET_PER_HOUR);
+  });
+
   test("the default leaves the per-minute search budget almost untouched", () => {
     const perMinute = (60 / refreshSeconds(DEFAULT_REFRESH)) * SEARCH_CALLS_PER_TOKEN * 3;
     expect(perMinute).toBeLessThanOrEqual(SEARCH_BUDGET_PER_MINUTE * 0.2);

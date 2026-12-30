@@ -92,10 +92,14 @@ export const MOST_ASKS = 5;
 /**
  * Whether the board has to ask GitHub about this commit again.
  *
- * A commit the board has a final answer for is not asked about twice: a run
- * that has finished stays finished, and the commit id changes the moment
- * anybody pushes. That is what keeps this feature at about one call per pull
- * request in total rather than one on every refresh (ADR 0037).
+ * A commit whose checks passed is not asked about twice, and the commit id
+ * changes the moment anybody pushes. That is what keeps this feature at about
+ * one call per pull request in total rather than one on every refresh
+ * (ADR 0037).
+ *
+ * **A red commit is asked about again.** "Re-run failed jobs" turns it green
+ * with the same commit id. While nothing changed, GitHub answers 304, which
+ * costs nothing against the rate limit (ADR 0025).
  *
  * Runs still going are asked about until they end. A commit nothing has run on
  * is asked about a few more times and then left alone: a workflow can still
@@ -106,8 +110,8 @@ export const MOST_ASKS = 5;
  */
 export function needsAsking(summary) {
   const verdict = summary?.verdict;
-  if (verdict === "passed" || verdict === "failed") return false;
-  if (verdict === "ongoing") return true;
+  if (verdict === "passed") return false;
+  if (verdict === "failed" || verdict === "ongoing") return true;
   return (summary?.asks ?? 0) < MOST_ASKS;
 }
 

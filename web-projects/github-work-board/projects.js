@@ -60,7 +60,8 @@ export function normalizeProjects(nodes) {
   return byId;
 }
 
-function isRefusal(error) {
+/** Whether one GraphQL error says the token may not read something. */
+export function isRefusal(error) {
   if (!isRecord(error)) return false;
   if (error.type === "FORBIDDEN") return true;
   return typeof error.message === "string" && /not accessible/i.test(error.message);

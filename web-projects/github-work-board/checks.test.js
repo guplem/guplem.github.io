@@ -123,9 +123,15 @@ describe("needsAsking", () => {
     expect(needsAsking({ verdict: "ongoing" })).toBe(true);
   });
 
-  test("a commit that finished is never asked about again", () => {
+  test("a commit whose checks passed is never asked about again", () => {
     expect(needsAsking({ verdict: "passed" })).toBe(false);
-    expect(needsAsking({ verdict: "failed" })).toBe(false);
+  });
+
+  // "Re-run failed jobs" turns a red run green on the same commit. Kept as a
+  // final answer, the red dot stayed, and the card sat in "Needs attention",
+  // until the page was loaded again (ADR 0037).
+  test("a commit with a red check is asked again, because a re-run keeps the commit", () => {
+    expect(needsAsking({ verdict: "failed" })).toBe(true);
   });
 
   // Nothing ran on it yet, and a workflow can still start: a pull request
