@@ -126,6 +126,7 @@ import {
 } from "./filters.js";
 import { describeFailure, describeMissingPermission } from "./githubErrors.js";
 import { READ_PARTS, isPassingFailure, keepLastAnswers } from "./lastAnswers.js";
+import { samePlace } from "./samePlace.js";
 import {
   bootStepProgress,
   bootStepWords,
@@ -565,6 +566,72 @@ function holdStatus() {
       statusPassing = null;
     }, SNACKBAR_LEAVE_MS);
   }, snackbarHoldMs(statusPassing));
+}
+
+/** What names the part of the page a control sits in, and keeps its name in a redraw. */
+const PLACE_ANCHORS = "[data-key], [data-copy-action], [id]";
+
+/** True while the board itself puts the keyboard back, so nothing lights or explains itself. */
+let returningToPlace = false;
+
+const wordsOf = (control) => control.getAttribute("aria-label") ?? control.textContent;
+
+/** Every control in `anchor` with the same shape as `control`: its tag and its first class. */
+function controlsLike(anchor, { tag, className }) {
+  return [...anchor.querySelectorAll(className === "" ? tag : `${tag}.${CSS.escape(className)}`)];
+}
+
+/**
+ * Where the keyboard is, before a list is rebuilt.
+ *
+ * Every list on this page is rebuilt whole, and the control with the focus goes
+ * with it. The next Tab then started from the top of the page, after every
+ * press on a filter and after every scheduled read.
+ */
+function markPlace() {
+  const control = document.activeElement;
+  const anchor = control === document.body ? null : control?.closest(PLACE_ANCHORS);
+  if (!anchor) return null;
+  const shape = { tag: control.localName, className: control.classList[0] ?? "" };
+  const typing = control instanceof HTMLInputElement && (control.type === "text" || control.type === "search");
+  return {
+    control,
+    anchorId: anchor.id,
+    anchorKey: anchor.dataset.key ?? "",
+    anchorLine: anchor.dataset.copyAction ?? "",
+    shape,
+    was: { label: wordsOf(control), index: controlsLike(anchor, shape).indexOf(control) },
+    ring: control.matches(":focus-visible"),
+    typed: typing ? { value: control.value, start: control.selectionStart, end: control.selectionEnd } : null,
+  };
+}
+
+/**
+ * Put the keyboard back on the same control after the redraw, with the words
+ * that were being typed. It does nothing when the control is still there, when
+ * it is gone for good, or when something else took the focus on purpose.
+ */
+function returnToPlace(place) {
+  if (place === null || place.control.isConnected) return;
+  if (document.activeElement !== null && document.activeElement !== document.body) return;
+  const anchor =
+    place.anchorId !== ""
+      ? element(place.anchorId)
+      : document.querySelector(
+          place.anchorKey !== ""
+            ? `[data-key="${CSS.escape(place.anchorKey)}"]`
+            : `[data-copy-action="${CSS.escape(place.anchorLine)}"]`,
+        );
+  if (!anchor) return;
+  const alike = controlsLike(anchor, place.shape);
+  // A control with an id is its own anchor.
+  const control = place.was.index === -1 ? anchor : alike[samePlace(alike.map(wordsOf), place.was)];
+  if (!control) return;
+  if (place.typed) control.value = place.typed.value;
+  returningToPlace = true;
+  control.focus({ preventScroll: true, focusVisible: place.ring });
+  returningToPlace = false;
+  if (place.typed) control.setSelectionRange(place.typed.start, place.typed.end);
 }
 
 /**
@@ -1569,6 +1636,7 @@ function chooseTheme(id) {
 
 /** The masthead's theme switch: the machine's setting, light, or dark (ADR 0024). */
 function renderThemeSwitch() {
+  const place = markPlace();
   const theme = readTheme(state.board);
   element("theme-switch").replaceChildren(
     ...THEMES.map((one) => {
@@ -1580,6 +1648,7 @@ function renderThemeSwitch() {
       return segment;
     }),
   );
+  returnToPlace(place);
 }
 
 /**
@@ -1727,6 +1796,7 @@ function filterListOf(menuId) {
  * can only ever empty the board is not offered.
  */
 function renderFilters() {
+  const place = markPlace();
   element("kind-filters").replaceChildren(
     ...KIND_FILTERS.map((kind) =>
       buildSegment(kind.label, state.kind === kind.id, () => {
@@ -1782,6 +1852,7 @@ function renderFilters() {
       }),
     ),
   );
+  returnToPlace(place);
 }
 
 /** One button in the filter bar. It opens the shared menu, filled for it. */
@@ -1826,8 +1897,6 @@ function fillFilterMenu() {
   const menu = filterMenus(state.items, state).find((one) => one.id === state.filterMenuId);
   const list = element("filter-menu");
   list.setAttribute("aria-label", menu ? menu.label : "Filter");
-  // A redraw after a tick keeps the words in the find box, and the focus.
-  const finding = document.activeElement?.classList.contains("filter-find") ?? false;
 
   const rows = (menu?.options ?? []).map((option) => {
     const row = document.createElement("button");
@@ -1874,7 +1943,6 @@ function fillFilterMenu() {
       narrow();
     });
     parts.push(find);
-    if (finding) queueMicrotask(() => find.focus());
   }
   parts.push(...rows);
   narrow();
@@ -1950,11 +2018,20 @@ function buildTokenRow(entry, index) {
   name.value = entry.name || suggestion;
   name.placeholder = suggestion;
   name.id = `token-name-${entry.id}`;
-  // On change, not on input: renaming must not save on every keystroke, and the
-  // row must not be rebuilt under the cursor.
-  name.addEventListener("change", () => {
+  // On change, not on input: renaming must not save on every keystroke. And on
+  // blur, because a redraw puts typed words back into a new box, and a browser
+  // reports no change for words that a script wrote.
+  let kept = name.value;
+  const keepName = () => {
+    if (name.value === kept) return;
+    kept = name.value;
     state.tokens = renameToken(state.tokens, entry.id, name.value);
     saveTokens(storage, state.tokens);
+  };
+  name.addEventListener("change", keepName);
+  name.addEventListener("blur", () => {
+    // Taken off the page by a redraw: the reader is still typing in it.
+    if (name.isConnected) keepName();
   });
   // A visible label, so the box reads as the reader's own name for the token
   // and not as something GitHub said (ADR 0007).
@@ -2047,6 +2124,7 @@ function buildTokenRow(entry, index) {
   const proved = Array.isArray(state.checks[entry.id]) ? state.checks[entry.id] : [];
   const fold = document.createElement("details");
   fold.className = "token-checks";
+  fold.dataset.token = entry.id;
   const summary = document.createElement("summary");
   summary.className = "token-checks-summary";
   summary.textContent = summariseChecks(proved);
@@ -2353,6 +2431,7 @@ function wireTooltip() {
 
   // A keyboard has no pointer to rest, so focus says it at once.
   document.addEventListener("focusin", (event) => {
+    if (returningToPlace) return;
     const target = tipTarget(event.target);
     hideTip();
     if (target) showTip(target);
@@ -3246,6 +3325,7 @@ async function askLinkedFields() {
  * "ones you noted first" moves an item the moment the first character lands.
  */
 function renderBoard() {
+  const place = markPlace();
   const writing = noteBeingWritten();
   paintTheme();
   // Every card is about to be replaced, and a tooltip about an element that no
@@ -3478,6 +3558,7 @@ function renderBoard() {
   element("clear-find").hidden = !missed;
   renderFailures(failures);
   renderApproval();
+  returnToPlace(place);
 }
 
 /**
@@ -3653,6 +3734,7 @@ function buildApprovalCallout({ entry, index, organisations }) {
  * project.
  */
 function renderCounting() {
+  const place = markPlace();
   element("counting-areas").replaceChildren(
     ...colourableAreas().map((area) => {
       const row = document.createElement("li");
@@ -3686,6 +3768,7 @@ function renderCounting() {
       return row;
     }),
   );
+  returnToPlace(place);
 }
 
 /**
@@ -3880,11 +3963,13 @@ function chooseCopyIcon(icon) {
 
 /** The lines the reader wrote, in Settings. */
 function renderCopyActions() {
+  const place = markPlace();
   const actions = readCopyActions(state.board);
   // The line a new board starts with is not one the reader wrote, so the
   // examples stay until they write their own (ADR 0031).
   element("copy-actions-empty").hidden = writtenByReader(actions).length > 0;
   element("copy-actions").replaceChildren(...actions.map(buildCopyActionRow));
+  returnToPlace(place);
 }
 
 /**
@@ -3929,6 +4014,7 @@ function renderCopyActionHelp() {
 }
 
 function renderAppearance() {
+  const place = markPlace();
   renderCounting();
   renderCardParts();
   renderCopyActions();
@@ -4000,6 +4086,7 @@ function renderAppearance() {
       return row;
     }),
   );
+  returnToPlace(place);
 }
 
 /**
@@ -4009,6 +4096,7 @@ function renderAppearance() {
  * question: is this on screen or not. Every card is drawn again at once.
  */
 function renderCardParts() {
+  const place = markPlace();
   element("card-parts").replaceChildren(
     ...CARD_PARTS.map((part) => {
       const shown = readCardPartShown(state.board, part.id);
@@ -4045,11 +4133,20 @@ function renderCardParts() {
       return row;
     }),
   );
+  returnToPlace(place);
 }
 
 function renderTokenList() {
+  const place = markPlace();
   renderAppearance();
+  // The checks a reader unfolded stay unfolded: this list is drawn again as
+  // each token answers, and on every read.
+  const open = new Set([...document.querySelectorAll("details.token-checks[open]")].map((one) => one.dataset.token));
   element("tokens").replaceChildren(...state.tokens.map((entry, index) => buildTokenRow(entry, index)));
+  for (const fold of element("tokens").querySelectorAll("details.token-checks")) {
+    if (open.has(fold.dataset.token)) fold.open = true;
+  }
+  returnToPlace(place);
 }
 
 /**
@@ -5495,6 +5592,7 @@ function start() {
   // given them again each time. `mouseover` bubbles, so moving onto anything
   // that is not a stacked card clears the light by itself.
   const follow = (event) => {
+    if (returningToPlace) return;
     const target = event.target instanceof Element ? event.target : null;
     const card = target?.closest(".issue[data-stack]") ?? null;
     lightStack(card?.dataset.stack ?? "");

@@ -1550,3 +1550,21 @@ describe("a failed read keeps the last good answer (ADR 0056)", () => {
     expect(functionBody(gateway, "async function graph(")).toContain("readGraphAnswer(");
   });
 });
+
+describe("a redraw takes nothing from the reader's hands", () => {
+  const app = read("app.js");
+
+  // Every list here is rebuilt whole, and the control that had the keyboard
+  // goes with it: a press on a filter sent the keyboard back to the page's top.
+  test("every list that is rebuilt gives the keyboard its place back", () => {
+    for (const name of ["renderBoard", "renderFilters", "renderTokenList", "renderAppearance", "renderCopyActions", "renderCounting", "renderCardParts", "renderThemeSwitch"]) {
+      const body = functionBody(app, `function ${name}(`);
+      expect(body).toContain("const place = markPlace();");
+      expect(body).toContain("returnToPlace(place);");
+    }
+  });
+
+  test("the open checks of a token stay open", () => {
+    expect(functionBody(app, "function renderTokenList(")).toContain("details.token-checks[open]");
+  });
+});

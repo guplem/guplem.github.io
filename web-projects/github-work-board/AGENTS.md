@@ -84,6 +84,7 @@ It is the short procedure for all of the above.
 | `style.css` | - | The design system: colour roles, one radius, and the five parts every screen is built from (ADR 0004) |
 | `gatewayAnswer.js` | Yes | Whether an answer from GitHub is really one: a cut-off body and a GraphQL 200 with no data are failures (ADR 0056) |
 | `lastAnswers.js` | Yes | Which failures pass on their own, and what a token's read keeps from its last one when a part fails (ADR 0056) |
+| `samePlace.js` | Yes | Which control in a rebuilt list is the one that held the keyboard |
 | `gateway.js` | No | The **only** file that calls the network |
 | `app.js` | No | The page: listens, calls the modules above, builds elements |
 | `invariants.test.js` | - | The decisions that must not be undone by accident (ADR 0003) |
@@ -222,6 +223,10 @@ Data flow, saving: a keystroke, a card moved, a colour, a part of the board or o
   `assignee=` narrows the review row by whose work each pull request is.
   `reviewer=` narrows the board by who is in the review. A link can carry both.
   Do not merge them: they answer different questions (ADR 0028).
+- **A function that rebuilds a list starts with `markPlace()` and ends with
+  `returnToPlace(place)`.** The control with the focus goes away with the old
+  list, and without the pair the keyboard falls back to the top of the page.
+  `invariants.test.js` names the functions.
 - **`requestAnimationFrame` never runs in a hidden tab, so nothing that has to
   measure the page may depend on it.** A board drawn in a background tab would
   keep its measurements from before. The note boxes are sized from `renderBoard`
