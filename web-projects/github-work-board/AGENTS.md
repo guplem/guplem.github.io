@@ -260,9 +260,10 @@ Data flow, saving: a keystroke, a card moved, a colour, a part of the board or o
   the older run. `readWorkflowRuns` keeps only the newest run of each workflow
   and event, as GitHub's page does. Count every run and a green pull request
   reads "Checks failed" (ADR 0037).
-- **A commit's checks are asked about once and kept, keyed by the commit id.**
-  A run that finished stays finished, and the id changes the moment anybody
-  pushes. `needsAsking` holds that rule, and it is what keeps this from being one
+- **A commit whose checks passed is asked about once and kept, keyed by the
+  commit id.** The id changes the moment anybody pushes. A red commit is asked
+  again on every read, because "Re-run failed jobs" turns it green and keeps
+  the id. `needsAsking` holds that rule, and it is what keeps this from being one
   call per pull request on every refresh (ADR 0037).
 - **Re-measure `GRAPHQL_POINTS_PER_TOKEN` whenever the query grows a field.** It
   read 26 for a year and measured 36 on 2026-09-23, because fields were added

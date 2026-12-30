@@ -397,8 +397,8 @@ const state = {
   // last answer arrived. The schedule stays in this browser, because it decides
   // what this device spends of the reader's rate limit (ADR 0025).
   // What GitHub said about the checks on one commit, kept by commit id. A
-  // commit that has finished stays finished, so the board asks once and reads
-  // its own answer on every refresh after that (ADR 0037).
+  // commit that passed is asked about once, and the board reads its own answer
+  // on every refresh after that (ADR 0037).
   checksBySha: new Map(),
   // Settings is proving every permission on every token right now (ADR 0005).
   checking: false,
@@ -4789,10 +4789,10 @@ async function checkEveryToken() {
  * Ask GitHub how the checks are going, for every commit this answer names.
  *
  * One call for each commit the board has no final answer for, and none at all
- * for the ones it has: a run that finished stays finished, and the commit id
- * changes the moment anybody pushes (ADR 0037). So the first read costs about
- * one call per pull request, and every refresh after it costs one call per pull
- * request that is still building.
+ * for the ones it has: the commit id changes the moment anybody pushes (ADR
+ * 0037). A red answer is not final, because a re-run turns it green on the same
+ * commit. So the first read costs about one call per pull request, and every
+ * refresh after it costs one call per pull request still building or red.
  *
  * The calls go together rather than one after another: they are independent,
  * and a board of twenty pull requests would otherwise take twenty round trips

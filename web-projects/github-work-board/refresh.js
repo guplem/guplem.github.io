@@ -19,8 +19,8 @@
 //
 // **The checks row is the only one that grows with the board.** It is one call
 // per pull request on the first read, and after that only the ones still
-// building, because a commit that finished stays finished and its id changes
-// the moment anybody pushes. `refresh.test.js` holds the worst case, which is a
+// building or red, because a commit that passed stays passed and its id changes
+// the moment anybody pushes. A red one can be re-run, so it is asked again. `refresh.test.js` holds the worst case, which is a
 // board where every pull request is building at once.
 //
 // The search budget is the tight one, because it is per minute and not per

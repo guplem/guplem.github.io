@@ -51,12 +51,16 @@ a pull request with every check green read "Checks failed". The key is the
 workflow and the event, because GitHub lists a push run and a pull request run
 of one workflow as two checks.
 
-**The board asks about a commit once and keeps the answer.** A run that has
-finished stays finished, and the commit id changes the moment anybody pushes, so
-a finished answer is good for as long as it exists. Only two answers are asked
-again: runs still going, and a commit nothing has run on yet, because a workflow
-can still start on one opened a second ago. `needsAsking` in `checks.js` is that
-rule.
+**The board asks about a commit once when its checks passed, and keeps the
+answer.** The commit id changes the moment anybody pushes. Three answers are
+asked again: runs still going, a commit nothing has run on yet, because a
+workflow can still start on one opened a second ago, and a red commit.
+`needsAsking` in `checks.js` is that rule.
+
+**A red answer is not final.** GitHub's "Re-run failed jobs" turns it green and
+keeps the commit id. The board once kept red as final, so the card stayed in
+"Needs attention" until a reload. While nothing changed, GitHub answers 304,
+which costs nothing against the rate limit (ADR 0025).
 
 **"Nothing ran" is asked about five times and then left alone.** A repository
 with no workflows answers it every time, and asking again on every refresh, for
@@ -77,7 +81,8 @@ round trips before it drew anything.
   repository with one workflow and ten jobs shows one dot and "1 passed" rather
   than ten. For "can I merge this yet" that reads better, not worse.
 - **This is the one part of a refresh that grows with the board**: one call per
-  pull request on the first read, and after that only the ones still building.
+  pull request on the first read, and after that only the ones still building or
+  red.
   `refresh.test.js` holds the worst case, twenty pull requests all building on
   the 30 second schedule, at 3000 of the 5000 REST calls an hour.
 - **Every reader has to widen their token once.** The page tells them exactly
