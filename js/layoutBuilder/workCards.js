@@ -23,6 +23,9 @@ const cardImages = new Map();
  * Display filtered works in a masonry layout
  */
 export async function displayFilteredWorks() {
+  // Wait for the markdown library before the grid is cleared. A wait in the
+  // middle of the render would leave the grid empty, and let two renders mix.
+  await textUtils.loadMarkdownParser();
   const { filteredWorks } = await getFilteredWorks();
 
   const allWorksElement = uiUtils.getElement("myWorkFiltered");

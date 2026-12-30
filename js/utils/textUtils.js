@@ -1,7 +1,30 @@
-// @ts-ignore
-import { marked } from "https://esm.sh/marked@17.0.5/es2022/marked.bundle.mjs";
+import { markdownToBlockHtml } from "./textCore.js";
 
-marked.setOptions({ breaks: true });
+/** @type {Promise<(markdown: string) => string | Promise<string>> | null} */
+let _markdownParser = null;
+
+/**
+ * Load the markdown library from its CDN, once. This is a dynamic import on
+ * purpose: a static one stops every module that imports this file, the search
+ * and the filters included, when the CDN fails. The site's own converter then
+ * takes over: it covers the markdown that the data uses.
+ * @returns {Promise<(markdown: string) => string | Promise<string>>}
+ */
+export function loadMarkdownParser() {
+  // index.html preloads this exact address; change both together.
+  // @ts-ignore
+  _markdownParser ??= import("https://esm.sh/marked@17.0.5/es2022/marked.bundle.mjs").then(
+    ({ marked }) => {
+      marked.setOptions({ breaks: true });
+      return (markdown) => marked.parse(markdown);
+    },
+    (error) => {
+      console.error("Could not load the markdown library; using the built-in converter", error);
+      return markdownToBlockHtml;
+    }
+  );
+  return _markdownParser;
+}
 
 // Pure helpers live in textCore.js (CDN-free so Bun can test them); re-exported
 // here so callers keep one import surface.
@@ -47,7 +70,8 @@ let _worksDataCached = null;
 
 /**
  * Load all works by reading the project manifest and fetching each project file.
- * Returns works data in the shape { title, works }.
+ * Returns works data in the shape { title, works }. A project whose file fails
+ * is left out, so one bad file cannot stop the grid, the search and the filters.
  * @returns {Promise<{ title: string, works: any[] }>}
  */
 export async function fetchAllWorks() {
@@ -59,7 +83,15 @@ export async function fetchAllWorks() {
   const projectPromises = manifest.projects.map(
     /** @param {string} filename */ (filename) => fetchJsonData(`../data/projects/${filename}`)
   );
-  const works = await Promise.all(projectPromises);
+  const results = await Promise.allSettled(projectPromises);
+  const works = [];
+  for (const [index, result] of results.entries()) {
+    if (result.status === "fulfilled") works.push(result.value);
+    else console.error(`Left out project ${manifest.projects[index]}: its file did not load`, result.reason);
+  }
+  if (works.length === 0) {
+    throw new Error("No project file could be loaded");
+  }
 
   _worksDataCached = { title: manifest.title, works };
   return _worksDataCached;
@@ -89,7 +121,8 @@ export async function markdownToHtml(markdown, tagsToSubstitute = new Map()) {
     return _markdownFormattedAsHtmlCache.get(cacheKey);
   }
 
-  let htmlString = await marked.parse(markdown);
+  const parse = await loadMarkdownParser();
+  let htmlString = await parse(markdown);
 
   // Replace tags using native DOMParser (e.g. <p> -> <h1>)
   for (const [tagToReplace, substituteTag] of tagsToSubstitute) {

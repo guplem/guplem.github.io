@@ -29,7 +29,7 @@ This is the simplest approach that supports hosting multiple independent sub-pro
 
 **Negative:**
 - No tree-shaking, minification, or bundle optimization.
-- CDN dependencies (`esm.sh`) are a runtime single point of failure. If the CDN is down, markdown rendering breaks.
+- CDN dependencies (`esm.sh`) can fail at runtime. The main page then converts the markdown with its own small converter (ADR 0005).
 - No TypeScript, no JSX, no CSS preprocessing.
 - Cannot use npm packages that require a bundler or Node.js APIs.
 

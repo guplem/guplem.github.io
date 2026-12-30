@@ -152,7 +152,7 @@ All JS uses ES6 modules (`type="module"` with `defer`). Key modules:
 
 ## Key Patterns and Gotchas
 
-**External CDN dependency:** `marked` is imported via `esm.sh` CDN -- no local node_modules. Network failure breaks markdown rendering.
+**External CDN dependency:** `marked` is imported via `esm.sh` CDN -- no local node_modules. `textUtils.loadMarkdownParser()` imports it dynamically and falls back to `markdownToBlockHtml()` in `textCore.js`, so a CDN failure stops nothing on the main page. Never import it statically.
 
 **Self-hosted font:** the Inter font is self-hosted at `resources/fonts/InterVariable.woff2` (not Google Fonts). A blog post may add a second self-hosted font (`resources/fonts/PlusJakartaSans-Latin.woff2`, with its licence next to it) but still loads Inter. Every HTML page that uses the site font must include both a `<link rel="preload" ... as="font" ... crossorigin>` for it and a link to `css/global/fonts.css`. `scripts/fontSelfHosted.test.js` enforces this.
 

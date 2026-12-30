@@ -25,6 +25,7 @@ This directory handles all dynamic content rendering: fetching JSON data, buildi
 ## Key Patterns
 
 - **Circular dependency avoidance:** `workFilters.js` uses dynamic `import("./workCards.js")` to call `displayFilteredWorks()`, avoiding a circular import between filters and cards.
+- **One failed file stops nothing:** `fetchAllWorks()` leaves out a project whose file does not load. `displayFilteredWorks()` waits for `loadMarkdownParser()` before it clears the grid; keep that order, or a slow CDN shows an empty grid.
 - **Masonry layout:** JS-based column balancing (not CSS Grid). Columns = `floor(windowWidth / 360px)`. Cards go into the shortest column.
 - **Filter normalization:** Type/skill button matching uses `idFromText()` from `textUtils.js` to normalize strings (capitalized, no spaces/punctuation).
 - **Three-state chips (root ADR 0014):** every type and skill chip in the filter rows cycles none -> include -> exclude -> none. A skill chip on a work card only toggles none <-> include (`onClickCardSkill()` and `nextCardTagFilterState()`), because an exclude from a card hides the card under the pointer; pass `{ onCard: true }` to `paintTagFilterButton()` so its tooltip matches. The state is a value in `data-tag-filter` (absent while the chip filters nothing), never the old boolean `selected` attribute: CSS matches `[selected]` by presence, so a value in it still applies the include look. Paint a chip only through `paintTagFilterButton()`, which the filter rows and the card chips share, and repaint after every state change with `syncFilterControls()`.

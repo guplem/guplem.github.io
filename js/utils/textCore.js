@@ -218,3 +218,76 @@ export function workMatchesText(work, query) {
 
   return normalized.split(/\s+/).every((token) => haystack.includes(token));
 }
+
+/**
+ * Escape a string for safe use as HTML text or attribute content.
+ * @param {string} text
+ * @returns {string}
+ */
+export function escapeHtml(text) {
+  return text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+}
+
+/**
+ * Escape a markdown string and convert its inline markup to HTML: links
+ * become real anchors, `**` becomes <strong>, `*` becomes <em>, backticks
+ * become <code>, newlines become <br />. Used for the blocks that must look identical to the
+ * marked-rendered dynamic version (hero, web-projects cards), so the runtime
+ * can keep the static markup instead of swapping it (no animation replay).
+ * @param {string} markdown
+ * @returns {string}
+ */
+export function markdownToInlineHtml(markdown) {
+  // The capture group keeps each code span in the split result, at the odd
+  // positions. A code span is literal, so no other rule may touch its content.
+  return escapeHtml(markdown)
+    .split(/`([^`]+)`/)
+    .map((part, index) =>
+      index % 2 === 1
+        ? `<code>${part}</code>`
+        : part
+            .replace(/\[([^\]]*)\]\(([^)]*)\)/g, '<a href="$2">$1</a>')
+            .replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>")
+            .replace(/\*([^*]+)\*/g, "<em>$1</em>")
+            .replace(/\n/g, "<br />")
+    )
+    .join("");
+}
+
+/**
+ * Markdown to structured block HTML: `#`-prefixed lines become headings
+ * (level = number of `#`, clamped to 6), blank lines separate paragraphs,
+ * and single newlines inside a paragraph become <br /> (matching marked's
+ * breaks:true behavior). Inline markup goes through markdownToInlineHtml.
+ * Used for printed blocks that need real structure (about, additional
+ * sections) but are swapped, not adopted, at load. The live page uses it too,
+ * when the markdown library cannot load (textUtils.js).
+ * @param {string} markdown
+ * @returns {string}
+ */
+export function markdownToBlockHtml(markdown) {
+  const blocks = [];
+  let paragraphLines = [];
+  const flushParagraph = () => {
+    if (paragraphLines.length) {
+      blocks.push(`<p>${markdownToInlineHtml(paragraphLines.join("\n"))}</p>`);
+      paragraphLines = [];
+    }
+  };
+
+  for (const line of markdown.split("\n")) {
+    const headingMatch = line.match(/^(#+)\s*(.*)$/);
+    if (headingMatch) {
+      flushParagraph();
+      const level = Math.min(headingMatch[1].length, 6);
+      blocks.push(`<h${level}>${markdownToInlineHtml(headingMatch[2])}</h${level}>`);
+    } else if (line.trim() === "") {
+      flushParagraph();
+    } else {
+      paragraphLines.push(line);
+    }
+  }
+  flushParagraph();
+
+  return blocks.join("\n");
+}

@@ -31,12 +31,10 @@
       }
     </script>
 
-    <!-- Warm the connection to the esm.sh CDN early. `marked` is a nested module
-         import (js/utils/textUtils.js), so the browser's preload scanner cannot
-         see it in this HTML and only discovers it late, after our JS runs. This
-         preconnect does the DNS + TLS handshake ahead of time, off the render path
-         for the markdown-rendered content. See root ADR 0005. -->
-    <link rel="preconnect" href="https://esm.sh" crossorigin />
+    <!-- Fetch the markdown library early. js/utils/textUtils.js imports it from
+         code, so the browser would otherwise find it only after our JS runs.
+         The address must be the one in textUtils.js. See root ADR 0005. -->
+    <link rel="modulepreload" href="https://esm.sh/marked@17.0.5/es2022/marked.bundle.mjs" />
 
     <link rel="preload" href="resources/fonts/InterVariable.woff2" as="font" type="font/woff2" crossorigin />
     <link rel="stylesheet" href="css/global/fonts.css" />
@@ -982,7 +980,10 @@
           </div>
         </div>
         <!-- Shown by workCards.js when the filters and the search leave no project. -->
-        <p id="myWorkNoResults" class="works-empty" hidden>No project matches these filters. Try another word, or clear the filters.</p>
+        <!-- The live region stays on the page, so a screen reader announces the message when it appears. -->
+        <div role="status">
+          <p id="myWorkNoResults" class="works-empty" hidden>No project matches these filters. Try another word, or clear the filters.</p>
+        </div>
         <button id="worksExpandButton" class="works-expand-btn">Show More Projects</button>
         <!-- Navigation affordances, like the top nav links: site chrome, not
              portfolio content, so they stay in the HTML and not in
@@ -1035,7 +1036,7 @@
 
     <script type="module" src="js/planetSimulation/simulation.js" defer></script>
     <script type="module" src="js/layoutBuilder/dataFiller.js" defer></script>
-    <!-- onerror: when a module of this script cannot load (the marked CDN is down), nothing can open the collapsed works grid, so show it whole. -->
+    <!-- onerror: when a module of this script cannot load (a network failure), nothing can open the collapsed works grid, so show it whole. -->
     <script type="module" src="js/layoutBuilder/structure.js" defer onerror="document.getElementById('myWorkGridWrapper').dataset.collapsed = 'false'"></script>
     <script type="module" src="js/customScroll.js" defer></script>
   </body>
