@@ -1591,3 +1591,13 @@ describe("the menu opens the columns, and a press never shuts them (ADR 0012)", 
     expect(read("app.js")).toContain('move.setAttribute("popovertargetaction", "show");');
   });
 });
+
+describe("a read does not prove every permission again (ADR 0005, ADR 0048)", () => {
+  // Opening Settings by its link ran the whole check three times.
+  test("the view a read opens asks nothing about the tokens", () => {
+    const connect = functionBody(read("app.js"), "async function connectAll(");
+    const calls = connect.match(/showView\([^;]*;/g);
+    expect(calls).toHaveLength(2);
+    for (const call of calls) expect(call).toContain("prove: false");
+  });
+});

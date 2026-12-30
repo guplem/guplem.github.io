@@ -4226,8 +4226,10 @@ function finishBoot() {
  *
  * @param section the section to open in Settings; left out, Settings opens on
  *   the section the reader was last on, or the one a sub-screen was opened from
+ * @param options `prove: false` opens the tokens section without trying every
+ *   permission again, for a read that only draws the open screen once more
  */
-function showView(view, section) {
+function showView(view, section, { prove = true } = {}) {
   // The board has decided something, so the start-up screen has nothing left
   // to say.
   finishBoot();
@@ -4236,7 +4238,7 @@ function showView(view, section) {
   if (view === "settings") state.section = readSection(section ?? cameFrom ?? state.section);
   const connected = state.tokens.length > 0;
   state.view = connected ? view : DEFAULT_VIEW;
-  if (state.view === "settings") showSettingsSection(state.section);
+  if (state.view === "settings") showSettingsSection(state.section, { prove });
 
   // The way back depends on where you are. Adding a token was opened from
   // Settings, so "back" from there means Settings (ADR 0018). The cleanup is
@@ -4275,7 +4277,7 @@ function showView(view, section) {
  * cloud storage panel asks its repository again (root ADR 0016). A reader who
  * comes to change a colour spends no call at all.
  */
-function showSettingsSection(section) {
+function showSettingsSection(section, { prove = true } = {}) {
   state.section = readSection(section);
   for (const pane of document.querySelectorAll(".settings-pane")) {
     pane.hidden = pane.dataset.section !== state.section;
@@ -4286,7 +4288,7 @@ function showSettingsSection(section) {
     }
     else link.removeAttribute("aria-current");
   }
-  if (state.section === "tokens") checkEveryToken().catch(() => {});
+  if (state.section === "tokens" && prove) checkEveryToken().catch(() => {});
   if (state.section === "storage") cloudPanel?.refresh();
 }
 
@@ -4986,7 +4988,7 @@ async function connectAll({ quiet = false } = {}) {
     if (!quiet) {
       // The read bar says it too, so a confirmation or a failed save keeps the line.
       if (statusPassing === null && statusOwner !== "save") setStatus("Reading GitHub...", { owner: "read" });
-      showView(state.view);
+      showView(state.view, undefined, { prove: false });
       renderLoading();
     }
     startReadBar();
@@ -5079,7 +5081,7 @@ async function connectAll({ quiet = false } = {}) {
     renderBoard();
     // Never on a quiet read: opening a view asks GitHub about every permission
     // or every note (ADR 0043, ADR 0048).
-    if (!quiet) showView(state.view);
+    if (!quiet) showView(state.view, undefined, { prove: false });
     askLinkedFields().catch(() => {});
     if (heard) saveLastCounts(storage, {
       reviews: withoutItems(state.reviews, state.items).length,
