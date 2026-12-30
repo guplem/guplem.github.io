@@ -47,7 +47,7 @@
       </div>
       <!-- Hidden by default: the grid below already carries the static
            fallback cards, so crawlers and no-JS visitors never see a stuck
-           "Loading" line. app.js unhides it only to report an error. -->
+           "Loading" line. app.js unhides it only when the grid has no cards to show. -->
       <p id="status" class="status" hidden>Loading projects…</p>
       <!-- The GENERATED block is the crawler-facing static fallback, written
            by `bun scripts/generateSeoBlocks.js` from the data/ JSON (root
@@ -177,7 +177,7 @@
 <div class="project-body">
 <h3 class="project-title"><a class="project-title-link" href="unit-converter/">Unit Converter</a></h3>
 <div class="project-date">2026</div>
-<div class="project-teaser"><p><em>Unit Converter</em> is a <strong>one-box web tool</strong>. Type `100 km`, `5'10&quot;`, `1 1/2 cup` or `100 USD` and every unit it can be appears at once, so there is no category to pick and no second dropdown.</p></div>
+<div class="project-teaser"><p><em>Unit Converter</em> is a <strong>one-box web tool</strong>. Type <code>100 km</code>, <code>5'10&quot;</code>, <code>1 1/2 cup</code> or <code>100 USD</code> and every unit it can be appears at once, so there is no category to pick and no second dropdown.</p></div>
 <div class="project-skills"><span class="project-skill">Vibe Coded</span><span class="project-skill">UI/UX</span><span class="project-skill">Architecture</span><span class="project-skill">API Integration</span></div>
 </div>
 </article>
@@ -300,7 +300,11 @@
 </article>
 <!-- END GENERATED:WEB-PROJECTS -->
       </div>
-      <p id="noResults" class="status" hidden>No projects match your search.</p>
+      <!-- The live region stays on the page, so a screen reader announces the
+           message when app.js unhides it. -->
+      <div role="status">
+        <p id="noResults" class="status" hidden>No projects match your search.</p>
+      </div>
     </main>
 
     <footer class="page-footer">

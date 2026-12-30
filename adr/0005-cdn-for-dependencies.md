@@ -27,6 +27,6 @@ The markdown library was specifically chosen for performance. `marked` was selec
 - The blog (ADR 0015) reuses the same self-hosted font on every post, so a crawler reading a post pays no third-party font request either. A post may add a second font, such as Plus Jakarta Sans in `blog/tu-primer-agente/`, only when it is self-hosted in `resources/fonts/` with its licence next to it.
 
 **Negative:**
-- Runtime dependency on the `esm.sh` CDN for `marked`. If `esm.sh` goes down, markdown rendering fails silently (descriptions render as raw markdown text). The self-hosted font has no such risk.
+- Runtime dependency on the `esm.sh` CDN for `marked`. If `esm.sh` goes down, markdown rendering fails silently (descriptions render as raw markdown text). The Playground page (`web-projects/app.js`) imports `marked` dynamically, so there the static cards and the search keep working. The self-hosted font has no such risk.
 - No offline development without browser cache (applies to `marked`; the self-hosted font works offline).
 - Version upgrades require finding and updating URL strings in source code rather than running `npm update`.

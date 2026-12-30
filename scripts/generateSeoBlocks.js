@@ -29,19 +29,28 @@ export function escapeHtml(text) {
 
 /**
  * Escape a markdown string and convert its inline markup to HTML: links
- * become real anchors, `**` becomes <strong>, `*` becomes <em>, newlines
- * become <br />. Used for the blocks that must look identical to the
+ * become real anchors, `**` becomes <strong>, `*` becomes <em>, backticks
+ * become <code>, newlines become <br />. Used for the blocks that must look identical to the
  * marked-rendered dynamic version (hero, web-projects cards), so the runtime
  * can keep the static markup instead of swapping it (no animation replay).
  * @param {string} markdown
  * @returns {string}
  */
 export function markdownToInlineHtml(markdown) {
+  // The capture group keeps each code span in the split result, at the odd
+  // positions. A code span is literal, so no other rule may touch its content.
   return escapeHtml(markdown)
-    .replace(/\[([^\]]*)\]\(([^)]*)\)/g, '<a href="$2">$1</a>')
-    .replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>")
-    .replace(/\*([^*]+)\*/g, "<em>$1</em>")
-    .replace(/\n/g, "<br />");
+    .split(/`([^`]+)`/)
+    .map((part, index) =>
+      index % 2 === 1
+        ? `<code>${part}</code>`
+        : part
+            .replace(/\[([^\]]*)\]\(([^)]*)\)/g, '<a href="$2">$1</a>')
+            .replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>")
+            .replace(/\*([^*]+)\*/g, "<em>$1</em>")
+            .replace(/\n/g, "<br />")
+    )
+    .join("");
 }
 
 /**
