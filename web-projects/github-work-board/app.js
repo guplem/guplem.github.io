@@ -5329,20 +5329,22 @@ function signOut() {
   showView(DEFAULT_VIEW);
 }
 
-function connectPastedToken(field, name = "") {
+/** `notice` is the line on the screen the box is on: two screens have one. */
+function connectPastedToken(field, notice, name = "") {
+  showNotice(notice, "");
   const pasted = field.value.trim();
   if (pasted === "") {
-    return showNotice("add-token-notice", "The token box is empty.");
+    return showNotice(notice, "The token box is empty.");
   }
   // The same box takes a token or a whole backup. Text that was meant to be a
   // backup is never tried as a token: GitHub's answer about a bad credential
   // would hide the real problem, which is a blob that was cut short.
-  if (looksLikeBackup(pasted)) return restoreBackup(field, pasted);
+  if (looksLikeBackup(pasted)) return restoreBackup(field, notice, pasted);
 
   field.value = "";
   const grown = addToken(state.tokens, { id: newId(), token: pasted, name });
   if (grown.length === state.tokens.length) {
-    return showNotice("add-token-notice", "The board is already using that token.");
+    return showNotice(notice, "The board is already using that token.");
   }
   state.tokens = grown;
   saveTokens(storage, state.tokens);
@@ -5350,11 +5352,19 @@ function connectPastedToken(field, name = "") {
   connectAll();
 }
 
+/** Enter in a box does what the button beside it does. */
+function onEnter(box, run) {
+  box.addEventListener("keydown", (event) => {
+    // Enter also ends a word in a Japanese or Chinese keyboard.
+    if (event.key === "Enter" && !event.isComposing) run();
+  });
+}
+
 /** Put back every token from a pasted backup, skipping the ones already here. */
-function restoreBackup(field, pasted) {
+function restoreBackup(field, notice, pasted) {
   const backup = readTokenBackup(pasted);
   if (!backup.ok) {
-    return showNotice("add-token-notice", backup.message);
+    return showNotice(notice, backup.message);
   }
 
   let grown = state.tokens;
@@ -5368,7 +5378,7 @@ function restoreBackup(field, pasted) {
 
   if (added === 0) {
     const detail = `The board is already using ${backup.tokens.length === 1 ? "that token" : "every token in it"}.`;
-    return showNotice("add-token-notice", detail);
+    return showNotice(notice, detail);
   }
   state.tokens = grown;
   saveTokens(storage, state.tokens);
@@ -5528,7 +5538,9 @@ function start() {
   });
   setInterval(renderRefreshTip, LAST_READ_WORDS_MS);
 
-  element("connect").addEventListener("click", () => connectPastedToken(element("token")));
+  const connect = () => connectPastedToken(element("token"), "setup-notice");
+  element("connect").addEventListener("click", connect);
+  onEnter(element("token"), connect);
   const openAddToken = () => {
     element("another-token").value = "";
     element("another-token-name").value = "";
@@ -5550,9 +5562,11 @@ function start() {
     deleteAllSuggested();
   });
   element("cancel-add-token").addEventListener("click", () => showView("settings"));
-  element("add-token").addEventListener("click", () =>
-    connectPastedToken(element("another-token"), element("another-token-name").value),
-  );
+  const addAnother = () =>
+    connectPastedToken(element("another-token"), "add-token-notice", element("another-token-name").value);
+  element("add-token").addEventListener("click", addAnother);
+  onEnter(element("another-token"), addAnother);
+  onEnter(element("another-token-name"), addAnother);
 
   const backup = element("copy-backup");
   backup.addEventListener("click", () => {
@@ -5648,13 +5662,14 @@ function start() {
     checkEveryToken().catch(() => {});
   });
 
-  element("add-copy-action").addEventListener("click", () => {
+  const addCopyLine = () => {
     const name = element("new-copy-action-name");
     const template = element("new-copy-action-template");
     const line = template.value.trim();
     if (line === "") {
-      return showNotice("settings-notice", "A line needs something to copy. Write it in the second box.");
+      return showNotice("copy-line-notice", "A line needs something to copy. Write it in the second box.");
     }
+    showNotice("copy-line-notice", "");
     const now = new Date().toISOString();
     state.board = writeCopyAction(
       state.board,
@@ -5670,7 +5685,10 @@ function start() {
     element("new-copy-action-icon").replaceChildren(drawCopyIcon(""));
     renderCopyActions();
     name.focus();
-  });
+  };
+  element("add-copy-action").addEventListener("click", addCopyLine);
+  onEnter(element("new-copy-action-name"), addCopyLine);
+  onEnter(element("new-copy-action-template"), addCopyLine);
 
   element("view-toggle").addEventListener("click", () => showView("settings"));
   element("view-back").addEventListener("click", () => showView(state.viewBackGoesTo ?? "board"));

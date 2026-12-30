@@ -1568,3 +1568,18 @@ describe("a redraw takes nothing from the reader's hands", () => {
     expect(functionBody(app, "function renderTokenList(")).toContain("details.token-checks[open]");
   });
 });
+
+describe("a message shows on the screen that caused it", () => {
+  const app = read("app.js");
+  const html = read("index.html");
+
+  // Both went to a line on another screen, so the press looked dead.
+  test("the welcome screen and the copy lines have a line of their own", () => {
+    expect(html.slice(html.indexOf('id="setup"'), html.indexOf('id="board"'))).toContain('id="setup-notice"');
+    const lines = html.slice(html.indexOf('data-section="copy-lines"'), html.indexOf('id="add-token-view"'));
+    expect(lines).toContain('id="copy-line-notice"');
+    expect(app).toContain('showNotice("copy-line-notice", "A line needs something');
+    expect(functionBody(app, "function connectPastedToken(")).not.toContain('"add-token-notice"');
+    expect(functionBody(app, "function restoreBackup(")).not.toContain('"add-token-notice"');
+  });
+});
