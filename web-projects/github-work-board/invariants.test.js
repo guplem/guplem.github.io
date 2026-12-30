@@ -1583,3 +1583,11 @@ describe("a message shows on the screen that caused it", () => {
     expect(functionBody(app, "function restoreBackup(")).not.toContain('"add-token-notice"');
   });
 });
+
+describe("the menu opens the columns, and a press never shuts them (ADR 0012)", () => {
+  // The pointer opens the list on its way to the press, so a press that
+  // toggles closes what the reader asked for.
+  test("the press on Move to only opens", () => {
+    expect(read("app.js")).toContain('move.setAttribute("popovertargetaction", "show");');
+  });
+});

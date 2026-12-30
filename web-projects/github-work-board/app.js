@@ -5754,6 +5754,9 @@ function start() {
   // through `popovertarget`; the hover has no click to dismiss it, so it can
   // open the popover itself.
   move.setAttribute("popovertarget", "card-submenu");
+  // Only opens. A pointer has already opened the list on its way to the press,
+  // so a press that toggles shut it again.
+  move.setAttribute("popovertargetaction", "show");
   move.prepend(drawIcon(MENU_ICON_PATHS.move));
   fillMenuRow(element("menu-note"), drawIcon(MENU_ICON_PATHS.note), "Add note");
   move.addEventListener("mouseenter", () => {
