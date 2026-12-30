@@ -26,7 +26,9 @@ import { SETTINGS_ENTRIES, SETTINGS_SECTIONS } from "./settingsSections.js";
 
 const FOLDER = import.meta.dir;
 const sourceFiles = readdirSync(FOLDER).filter((name) => name.endsWith(".js") && !name.endsWith(".test.js"));
-const read = (name) => readFileSync(join(FOLDER, name), "utf8");
+// Git on Windows can check files out with other line endings, and a test that
+// looks for "\n" must not fail there.
+const read = (name) => readFileSync(join(FOLDER, name), "utf8").replaceAll("\r\n", "\n");
 
 /** The body of a named function in a source file, by its own braces. */
 function functionBody(source, opener) {
