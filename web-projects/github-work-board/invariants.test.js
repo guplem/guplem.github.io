@@ -581,6 +581,7 @@ describe("a sort order named in a link keeps its name (ADR 0006)", () => {
     expect(SORT_OPTIONS.map((option) => option.id).sort()).toEqual([
       "created-asc",
       "created-desc",
+      "field",
       "label",
       "noted-first",
       "repository",
@@ -589,6 +590,31 @@ describe("a sort order named in a link keeps its name (ADR 0006)", () => {
       "updated-asc",
       "updated-desc",
     ]);
+  });
+});
+
+// The grouping by a field is laid over the finished smart order. Run it earlier
+// and a later pass breaks the groups apart; leave it off one list and the review
+// row drifts away from the columns, as it did twice before (ADR 0016, ADR 0055).
+describe("the order by a field runs last, on both lists (ADR 0055)", () => {
+  const source = read("app.js");
+
+  test("the columns and the review row are both grouped, after the smart passes", () => {
+    expect(source).toMatch(/groupByField\(smart, /);
+    expect(source).toMatch(/groupItemsByField\(smartRow, /);
+  });
+
+  // The extra calls are the price of this one order, so no other order pays it.
+  test("the linked issues are asked about only in this order (ADR 0025)", () => {
+    expect(source).toMatch(/async function askLinkedFields\(\) \{\s*if \(state\.sortId !== "field"\) return;/);
+  });
+
+  test("the name of each parameter in the link is permanent", () => {
+    expect(readStateFromSearch("?sort=field&by=Effort&reversed=1")).toMatchObject({
+      sortId: "field",
+      sortField: "Effort",
+      sortReversed: true,
+    });
   });
 });
 
@@ -665,7 +691,7 @@ describe("only the smart order moves a card the reader pushed down (ADR 0026)", 
   const source = read("app.js");
 
   test("the sink runs behind the same guard as the stack pass (ADR 0016)", () => {
-    const guarded = /state\.sortId === "smart"[\s\S]{0,240}sinkLowPriority/;
+    const guarded = /usesSmartOrder\(state\.sortId\)[\s\S]{0,240}sinkLowPriority/;
     expect(source).toMatch(guarded);
   });
 
@@ -755,7 +781,7 @@ describe("off is not whatever the default happens to be (ADR 0025)", () => {
 describe("the review row is ordered by the same rules as a column (ADR 0016, ADR 0026)", () => {
   test("the smart order runs the stack pass on the row, not only on the board", () => {
     const source = read("app.js");
-    expect(source).toMatch(/sortId === "smart"[\s\S]{0,160}orderItemsForMerging/);
+    expect(source).toMatch(/usesSmartOrder\(state\.sortId\)[\s\S]{0,160}orderItemsForMerging/);
   });
 
   // The row drifted away from the columns once already, one pass at a time.

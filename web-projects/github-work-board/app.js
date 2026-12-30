@@ -16,6 +16,8 @@ import {
   DOCUMENT_PATH,
   PROJECT,
   RECORD_MAPS,
+  readFieldOrder,
+  writeFieldOrder,
   readAreaShown,
   readCardPartShown,
   writeCardPartShown,
@@ -85,6 +87,7 @@ import {
   fetchRelationships,
   fetchReviewRequests,
   fetchFirstRepository,
+  fetchIssue,
   fetchPrivateRepository,
   fetchPublicOrganisations,
   fetchViewer,
@@ -214,7 +217,7 @@ import {
   parentSection,
   readSection,
 } from "./settingsSections.js";
-import { availableFieldFilters, fieldFilterKey, fieldText, isFilterableField } from "./fields.js";
+import { availableFieldFilters, fieldFilterKey, fieldText, isFilterableField, readFieldValues } from "./fields.js";
 import { MILESTONE_PATHS, milestoneFilterTip, milestoneLinkTip, milestoneProgress } from "./milestones.js";
 import {
   PROJECT_PATHS,
@@ -249,7 +252,18 @@ import {
 } from "./priority.js";
 import { countBoard, describeBreakdown, describeExcluded, tabTitle } from "./counting.js";
 import { readSearch, searchGroups, searchItems } from "./boardSearch.js";
-import { DEFAULT_SORT_ID, SORT_OPTIONS, describeSort, reviewSortId, sortWorkItems } from "./sorting.js";
+import { DEFAULT_SORT_ID, SORT_OPTIONS, describeSort, reviewSortId, sortWorkItems, usesSmartOrder } from "./sorting.js";
+import {
+  chosenField,
+  describeFieldOrder,
+  fieldsBehind,
+  groupByField,
+  groupItemsByField,
+  linkedIssuesToAsk,
+  moveValue,
+  orderValues,
+  sortableFields,
+} from "./fieldSort.js";
 import { DEFAULT_VIEW, buildSearch, readStateFromSearch } from "./urlState.js";
 import {
   applyCheckSummaries,
@@ -364,6 +378,17 @@ const state = {
   warningRead: false,
   onWarningAccepted: null,
   sortId: DEFAULT_SORT_ID,
+  // The two halves of the order "By field", both in the link: which field, ""
+  // for the first choice, and whether it is turned round (ADR 0055).
+  sortField: "",
+  sortReversed: false,
+  // The fields of the issues that pull requests here close and that are not the
+  // reader's own, as `{ fields, askedAt }` by node id. GitHub's data, so it
+  // lasts for this visit and is never saved.
+  linkedFields: new Map(),
+  // Which token read each item's links, so an issue it links to is asked about
+  // with a token that can see it (ADR 0010).
+  linkReaders: new Map(),
   // Which days the last column is about, and whether its picker is open. The
   // range travels in the link; the open picker lasts for this visit (ADR 0034).
   doneRange: DEFAULT_RANGE,
@@ -2998,6 +3023,207 @@ function blockersByKey(items) {
   return found;
 }
 
+/** The fields of every issue the board knows, by node id: its own work first, then the linked ones. */
+function issueFields() {
+  const found = new Map([...state.linkedFields].map(([id, one]) => [id, one.fields]));
+  for (const item of state.items) if (item.kind === "issue") found.set(item.key, item.fields ?? []);
+  return found;
+}
+
+/**
+ * The order by a field as the board applies it, or null in any other order:
+ * the field, its values in the order they read, and whose fields a card reads
+ * (ADR 0055).
+ */
+function fieldOrder() {
+  if (state.sortId !== "field") return null;
+  const byId = issueFields();
+  const fields = sortableFields([...byId.values()]);
+  const name = chosenField(fields, state.sortField);
+  const field = fields.find((one) => one.name === name) ?? null;
+  const values = orderValues(field, readFieldOrder(state.board, name));
+  if (state.sortReversed) values.reverse();
+  return { fields, field, name, values, fieldsOf: (item) => fieldsBehind(item, state.links, byId) };
+}
+
+/** The two controls beside the order, which only the order by a field has. */
+function renderSortField(order) {
+  const press = element("sort-field");
+  const reverse = element("sort-reverse");
+  press.hidden = order === null;
+  reverse.hidden = order === null;
+  if (order === null) {
+    explain(element("sort"), describeSort(state.sortId));
+    return;
+  }
+  // On the order only. The press opens a menu right under itself, and it keeps
+  // the focus, so a tooltip of its own would lie over that menu.
+  explain(element("sort"), describeFieldOrder(order.name, order.values));
+  element("sort-field-name").textContent = order.name || "No fields";
+  press.setAttribute("aria-label", order.name === "" ? "Sort by a field" : `Sorted by ${order.name}. Change it`);
+  reverse.setAttribute("aria-pressed", state.sortReversed ? "true" : "false");
+  explain(reverse, state.sortReversed ? "Reversed. Press to turn it back" : "Reverse the order");
+}
+
+/** Save what the order menu changed in the link, and draw both again. */
+function afterSortChange() {
+  rememberUrl();
+  renderBoard();
+  if (element("sort-menu").matches(":popover-open")) fillSortMenu();
+}
+
+/** One arrow that moves a value up or down the list, as the list reads now. */
+function buildValueMove(order, value, step) {
+  const press = document.createElement("button");
+  press.type = "button";
+  press.className = "button button-outline icon-only";
+  press.dataset.step = String(step);
+  const index = order.values.indexOf(value);
+  press.disabled = index + step < 0 || index + step >= order.values.length;
+  press.setAttribute("aria-label", `Move ${value} ${step < 0 ? "up" : "down"}`);
+  press.append(drawIcon(step < 0 ? MOVE_PATHS.up : MOVE_PATHS.down));
+  press.addEventListener("click", () => {
+    const moved = moveValue(order.values, value, step);
+    // The menu shows the order as it reads; the file holds it the right way round.
+    if (state.sortReversed) moved.reverse();
+    state.board = writeFieldOrder(state.board, order.name, moved, new Date().toISOString());
+    scheduleSave();
+    afterSortChange();
+    // The keyboard stays on the value, so several presses move it several places.
+    const row = [...element("sort-menu").querySelectorAll(".sort-value")].find((one) => one.dataset.value === value);
+    const same = row?.querySelector(`[data-step="${step}"]`);
+    (same && !same.disabled ? same : row?.querySelector(`[data-step="${-step}"]`))?.focus();
+  });
+  return press;
+}
+
+/** The order menu: every field there is, then the values of the one in force. */
+function fillSortMenu() {
+  const order = fieldOrder();
+  if (order === null) return;
+  const heading = (text) => {
+    const line = document.createElement("p");
+    line.className = "menu-heading";
+    line.textContent = text;
+    return line;
+  };
+  const note = (text) => {
+    const line = document.createElement("p");
+    line.className = "menu-note";
+    line.textContent = text;
+    return line;
+  };
+
+  if (order.fields.length === 0 && order.name === "") {
+    element("sort-menu").replaceChildren(note("No issue on this board has a field set on GitHub."));
+    return;
+  }
+
+  // A field in the link that no work carries now is still offered, as chosen.
+  const names = order.fields.map((one) => one.name);
+  if (!names.includes(order.name)) names.push(order.name);
+  const fields = names.map((name) => {
+    const row = document.createElement("button");
+    row.type = "button";
+    row.className = "menu-item filter-option";
+    row.setAttribute("role", "radio");
+    row.setAttribute("aria-checked", name === order.name ? "true" : "false");
+    row.dataset.field = name;
+    const box = document.createElement("span");
+    box.className = "filter-box";
+    box.append(drawIcon(["m5 12 5 5 9-10"], "icon filter-tick"));
+    const label = document.createElement("span");
+    label.className = "menu-label";
+    label.textContent = name;
+    row.append(box, label);
+    row.addEventListener("click", () => {
+      state.sortField = name;
+      afterSortChange();
+      [...element("sort-menu").querySelectorAll("[data-field]")].find((one) => one.dataset.field === name)?.focus();
+    });
+    return row;
+  });
+  const choice = document.createElement("div");
+  choice.setAttribute("role", "radiogroup");
+  choice.setAttribute("aria-label", "Field");
+  choice.append(...fields);
+
+  const parts = [heading("Field"), choice, buildMenuSeparator()];
+  if (order.field?.byHand ?? order.values.length > 0) {
+    parts.push(
+      heading(`Order of ${order.name}`),
+      ...order.values.map((value) => {
+        const row = document.createElement("div");
+        row.className = "sort-value";
+        row.dataset.value = value;
+        const label = document.createElement("span");
+        label.className = "menu-label";
+        label.textContent = value;
+        row.append(label, buildValueMove(order, value, -1), buildValueMove(order, value, 1));
+        return row;
+      }),
+    );
+  } else if (order.field) {
+    parts.push(note(state.sortReversed ? "The highest value reads first." : "The lowest value reads first."));
+  }
+
+  const foot = document.createElement("div");
+  foot.className = "filter-foot";
+  const last = document.createElement("span");
+  last.textContent = `Work with no ${order.name} goes last`;
+  foot.append(last);
+  if (readFieldOrder(state.board, order.name).length > 0) {
+    const reset = document.createElement("button");
+    reset.type = "button";
+    reset.className = "filter-menu-clear";
+    reset.textContent = "Reset";
+    explain(reset, "Go back to the order the board starts with");
+    reset.addEventListener("click", () => {
+      state.board = writeFieldOrder(state.board, order.name, [], new Date().toISOString());
+      scheduleSave();
+      afterSortChange();
+      element("sort-menu").querySelector('[aria-checked="true"]')?.focus();
+    });
+    foot.append(reset);
+  }
+  parts.push(foot);
+  element("sort-menu").replaceChildren(...parts);
+}
+
+/**
+ * Ask GitHub for the fields of the issues that pull requests here close and
+ * that the board does not hold, then draw again if an answer changed anything.
+ *
+ * Only the order by a field needs them, so no other order spends the calls. The
+ * board is already on screen by then: a slow answer must not hold it back
+ * (ADR 0055).
+ */
+async function askLinkedFields() {
+  if (state.sortId !== "field") return;
+  const turn = readTurn;
+  const now = Date.now();
+  const onBoard = new Set(state.items.filter((item) => item.kind === "issue").map((item) => item.key));
+  const asked = linkedIssuesToAsk([...state.items, ...state.reviews], state.links, onBoard, state.linkedFields, now);
+  // Marked before the answers are in, so a second press does not ask twice.
+  for (const { id } of asked) state.linkedFields.set(id, { fields: state.linkedFields.get(id)?.fields ?? [], askedAt: now });
+  let changed = false;
+  await Promise.all(
+    asked.map(async ({ id, from, repository, number }) => {
+      const reader = state.tokens.find((entry) => entry.id === state.linkReaders.get(from));
+      if (!reader) return;
+      const answer = await fetchIssue(reader.token, repository, number);
+      // A failed call keeps what the board knew: that card reads last, or where it was.
+      if (!answer.ok || !state.linkedFields.has(id)) return;
+      const fields = readFieldValues(answer.data?.issue_field_values);
+      if (JSON.stringify(fields) === JSON.stringify(state.linkedFields.get(id).fields)) return;
+      state.linkedFields.set(id, { fields, askedAt: now });
+      changed = true;
+    }),
+  );
+  // A newer read draws the board itself, with these answers in it.
+  if (changed && turn === readTurn && state.sortId === "field") renderBoard();
+}
+
 /**
  * Put the list on the screen in the chosen order.
  *
@@ -3045,8 +3271,8 @@ function renderBoard() {
   // order among themselves (ADR 0044), and then a card they pushed down stays
   // down (ADR 0026).
   const plainItems = plain.map((group) => group.item);
-  const grouped =
-    state.sortId === "smart"
+  const smart =
+    usesSmartOrder(state.sortId)
       ? sinkLowPriority(
           raiseHighPriority(
             sinkBlocked(
@@ -3061,6 +3287,10 @@ function renderBoard() {
           priorityKeys(plainItems, LOW),
         )
       : plain;
+  // Last, so no smart pass can break the groups apart again. The smart order
+  // holds inside each value, on the board and in the row alike (ADR 0055).
+  const byField = fieldOrder();
+  const grouped = byField ? groupByField(smart, byField) : smart;
 
   // The row above the columns. It follows the chosen order, and with no choice
   // made it puts the longest-waiting first (ADR 0013).
@@ -3082,8 +3312,8 @@ function renderBoard() {
   // The row is flat and a column holds groups. Between the two, the row alone
   // raises the reviews the reader already started, so half-done work is
   // finished before new work is opened (ADR 0042).
-  const waiting =
-    state.sortId === "smart"
+  const smartRow =
+    usesSmartOrder(state.sortId)
       ? sinkLowPriorityItems(
           raiseHighPriorityItems(
             raiseReviewedBeforeItems(orderItemsForMerging(queued), reviewedBeforeKeys(queued)),
@@ -3092,6 +3322,8 @@ function renderBoard() {
           priorityKeys(queued, LOW),
         )
       : queued;
+  const waiting = byField ? groupItemsByField(smartRow, byField) : smartRow;
+  renderSortField(byField);
 
   // The light names the stack the card's badge names, so it is worked out list
   // by list, exactly like the badges. Worked out over the whole screen, one
@@ -4637,6 +4869,7 @@ async function connectAll({ quiet = false } = {}) {
     const waiting = [];
     let links = {};
     let projects = {};
+    const linkReaders = new Map();
     const asked = state.tokens;
     const tokenCount = asked.length;
     // The steps each token has finished, in list order, for the bar and the
@@ -4682,12 +4915,14 @@ async function connectAll({ quiet = false } = {}) {
       if (result.approval) awaitingApproval.set(entry.id, result.approval);
       waiting.push(...(result.reviews ?? []));
       links = { ...links, ...(result.links ?? {}) };
+      for (const id of Object.keys(result.links ?? {})) linkReaders.set(id, entry.id);
       projects = { ...projects, ...(result.projects ?? {}) };
     }
     state.readers = readers;
     state.checks = keepProvedRows(state.checks, checks);
     state.awaitingApproval = awaitingApproval;
     state.links = links;
+    state.linkReaders = linkReaders;
     // Through the same step as the board's own items: a review card needs the
     // branch names to know it is one of a stack (ADR 0020).
     state.reviews = applyProjects(applyPullRequestState(uniqueByKey(waiting), links), projects);
@@ -4706,6 +4941,7 @@ async function connectAll({ quiet = false } = {}) {
     // Never on a quiet read: opening a view asks GitHub about every permission
     // or every note (ADR 0043, ADR 0048).
     if (!quiet) showView(state.view);
+    askLinkedFields().catch(() => {});
     saveLastCounts(storage, {
       reviews: withoutItems(state.reviews, state.items).length,
       items: state.items.length,
@@ -4873,6 +5109,7 @@ function renderRefreshTip() {
 function boardIsBusy() {
   if (state.loading || store?.busy) return true;
   if (element("card-menu")?.matches(":popover-open")) return true;
+  if (element("sort-menu")?.matches(":popover-open")) return true;
   const focused = document.activeElement;
   return focused instanceof HTMLTextAreaElement || focused instanceof HTMLInputElement;
 }
@@ -4939,6 +5176,8 @@ function signOut() {
   state.items = [];
   state.reviews = [];
   state.links = {};
+  state.linkReaders = new Map();
+  state.linkedFields = new Map();
   state.login = null;
   state.readers = [];
   element("token").value = "";
@@ -5003,6 +5242,8 @@ function start() {
 
   const asked = readStateFromSearch(location.search);
   state.sortId = asked.sortId;
+  state.sortField = asked.sortField;
+  state.sortReversed = asked.sortReversed;
   state.view = asked.view;
   state.section = asked.section;
   state.kind = asked.kind;
@@ -5033,9 +5274,29 @@ function start() {
   explain(sortField, describeSort(state.sortId));
   sortField.addEventListener("change", () => {
     state.sortId = sortField.value;
-    explain(sortField, describeSort(state.sortId));
     rememberUrl();
     renderBoard();
+    askLinkedFields().catch(() => {});
+  });
+  // Until the board is drawn, the controls show what the link asked for.
+  const sortPress = element("sort-field");
+  sortPress.append(buildChevronDown());
+  sortPress.hidden = state.sortId !== "field";
+  element("sort-reverse").hidden = state.sortId !== "field";
+  element("sort-reverse").setAttribute("aria-pressed", state.sortReversed ? "true" : "false");
+  element("sort-field-name").textContent = state.sortField || "Field";
+  element("sort-reverse").addEventListener("click", () => {
+    state.sortReversed = !state.sortReversed;
+    afterSortChange();
+  });
+  const sortMenu = element("sort-menu");
+  sortMenu.addEventListener("beforetoggle", (event) => {
+    if (event.newState === "open") fillSortMenu();
+  });
+  sortMenu.addEventListener("toggle", (event) => {
+    const open = event.newState === "open";
+    sortPress.setAttribute("aria-expanded", open ? "true" : "false");
+    if (open) placeMenu(sortMenu, sortPress, { fromLeft: true });
   });
 
   // Every key redraws the board at once, so the other cards go the moment the
@@ -5222,6 +5483,8 @@ function start() {
     if (refreshNow.disabled || state.loading || state.tokens.length === 0) return;
     state.refreshResting = true;
     renderRefreshBusy();
+    // A press asks about everything again, however fresh (ADR 0055).
+    for (const one of state.linkedFields.values()) one.askedAt = 0;
     try {
       // Both, not either: the answer has to be in, and the button has to have
       // been down long enough for the press to have read as one.

@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { DEFAULT_SORT_ID, SORT_OPTIONS, describeSort, readSortId, reviewSortId, sortWorkItems } from "./sorting.js";
+import { DEFAULT_SORT_ID, SORT_OPTIONS, describeSort, readSortId, reviewSortId, sortWorkItems, usesSmartOrder } from "./sorting.js";
 
 const item = (over) => ({
   key: "k",
@@ -177,5 +177,23 @@ describe("sortWorkItems", () => {
   test("survives being handed something that is not a list", () => {
     expect(sortWorkItems(null, "title")).toEqual([]);
     expect(sortWorkItems(undefined, "title")).toEqual([]);
+  });
+});
+
+// The order by a field is the smart order with groups laid over it (ADR 0055),
+// so both have to start from the same comparison and take the same passes.
+describe("the order by a field is built on the smart order (ADR 0055)", () => {
+  const items = [
+    { key: "b", updatedAt: "2026-02-01T00:00:00Z" },
+    { key: "a", updatedAt: "2026-01-01T00:00:00Z" },
+  ];
+
+  test("both take the smart passes, and no other order does", () => {
+    expect(SORT_OPTIONS.map((one) => one.id).filter(usesSmartOrder)).toEqual(["smart", "field"]);
+  });
+
+  test("it compares like the smart order, on the board and in the review row", () => {
+    expect(sortWorkItems(items, "field")).toEqual(sortWorkItems(items, "smart"));
+    expect(reviewSortId("field")).toBe(reviewSortId("smart"));
   });
 });

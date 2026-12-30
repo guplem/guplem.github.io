@@ -41,11 +41,12 @@ It is the short procedure for all of the above.
 
 | File | Pure? | Responsibility |
 |---|---|---|
-| `boardDocument.js` | Yes | What each record means to the board: one note, column, colour, shown or hidden part of the board or of a card, theme, priority, counting choice, copy action or note kept out of the cleanup at a time, over the shared envelope (`../cloud-storage/envelope.js`) |
+| `boardDocument.js` | Yes | What each record means to the board: one note, column, colour, shown or hidden part of the board or of a card, theme, priority, counting choice, copy action order of a field's values or note kept out of the cleanup at a time, over the shared envelope (`../cloud-storage/envelope.js`) |
 | `cleanup.js` | Yes | The suggested cleanup: which notes sit on closed or merged work, from GitHub's answer about each item, and emptying the ones the reader lets go (ADR 0043) |
 | `legacyStorage.js` | Yes | The one-time hand-over of the board's old data repository and its writing token to cloud storage (root ADR 0016) |
 | `workItems.js` | Yes | GitHub's answer into the items the board shows, issues and pull requests alike, where a piece of work stands (`workState`: open, draft, merged or closed for a pull request; open, completed or not planned for an issue), and the icon GitHub draws for each kind in each state (`WORK_ICONS`, `workIcon`). The icon's shape says a draft, so a card has no "Draft" pill |
 | `sorting.js` | Yes | The orders the list can be put in, all of them total (ADR 0006) |
+| `fieldSort.js` | Yes | The order by an issue field: the fields on offer, the order of their values, whose fields a pull request reads, the groups laid over the smart order, and which linked issues to ask about (ADR 0055) |
 | `appearance.js` | Yes | The colours a column can be painted, light or dark, and how many shown columns share the window (ADR 0024) |
 | `refresh.js` | Yes | How often the board asks GitHub again, and when a tick is due (ADR 0025) |
 | `doneRange.js` | Yes | Which days the last column is about: the presets, every midnight boundary in the reader's clock, the words in its heading, and the written form a link carries (ADR 0034) |
@@ -85,8 +86,8 @@ It is the short procedure for all of the above.
 | `app.js` | No | The page: listens, calls the modules above, builds elements |
 | `invariants.test.js` | - | The decisions that must not be undone by accident (ADR 0003) |
 
-Data flow, reading: `app.js` → `gateway.fetchAssignedIssues` (open work) and `gateway.fetchFinishedWork` (closed inside the chosen range, following its pages, ADR 0017 and ADR 0034) → `workItems.normalizeWorkItems` and `workItems.finishedBetween` → `gateway.fetchRelationships` (which asks a second time about the children it just heard of) and, at the same time, `gateway.fetchProjects` → `projects.readProjectsAnswer` → `projects.applyProjects` (ADR 0051) → `filters.filterBoardItems` (`filters.filterWorkItems` without the kind, `filters.filterByPerson` for reviewers, `relationships.withLinkedWork`, then the kind, ADR 0054) → `sorting.sortWorkItems` → `relationships.groupByLinkedIssue` → `stacks.orderStacksForMerging`, `priority.raiseBlockingWork`, `priority.raiseNeedsAttention`, `priority.sinkBlocked`, `priority.raiseHighPriority` and `priority.sinkLowPriority` (smart order only, in that order) → `columns.groupIntoColumns` (also reorders "Done" newest first) → the parts the reader hid are dropped (ADR 0024) → `boardSearch.searchGroups` (only while the find box holds text, and then `filters.filterBoardItems` is skipped, ADR 0038) → elements.
-Data flow, the review row: `gateway.fetchReviewRequests` → `workItems.uniqueByKey` → `relationships.applyPullRequestState` → `projects.applyProjects` → `filters.filterByPerson` (assignees) → `filters.filterReviewDrafts` → `filters.filterReviewApprovals` → `sorting.sortWorkItems` with `reviewSortId` → `stacks.orderItemsForMerging` → `priority.raiseReviewedBeforeItems` → `priority.raiseHighPriorityItems` → `priority.sinkLowPriorityItems` (the last four only in the smart order) → `stacks.stackPositions` for the badge → `boardSearch.searchItems` (only while the find box holds text; the assignee filter and the draft and approval switches are skipped then) → cards.
+Data flow, reading: `app.js` → `gateway.fetchAssignedIssues` (open work) and `gateway.fetchFinishedWork` (closed inside the chosen range, following its pages, ADR 0017 and ADR 0034) → `workItems.normalizeWorkItems` and `workItems.finishedBetween` → `gateway.fetchRelationships` (which asks a second time about the children it just heard of) and, at the same time, `gateway.fetchProjects` → `projects.readProjectsAnswer` → `projects.applyProjects` (ADR 0051) → `filters.filterBoardItems` (`filters.filterWorkItems` without the kind, `filters.filterByPerson` for reviewers, `relationships.withLinkedWork`, then the kind, ADR 0054) → `sorting.sortWorkItems` → `relationships.groupByLinkedIssue` → `stacks.orderStacksForMerging`, `priority.raiseBlockingWork`, `priority.raiseNeedsAttention`, `priority.sinkBlocked`, `priority.raiseHighPriority` and `priority.sinkLowPriority` (smart order and the order by a field, in that order) → `fieldSort.groupByField` (order by a field only, ADR 0055) → `columns.groupIntoColumns` (also reorders "Done" newest first) → the parts the reader hid are dropped (ADR 0024) → `boardSearch.searchGroups` (only while the find box holds text, and then `filters.filterBoardItems` is skipped, ADR 0038) → elements.
+Data flow, the review row: `gateway.fetchReviewRequests` → `workItems.uniqueByKey` → `relationships.applyPullRequestState` → `projects.applyProjects` → `filters.filterByPerson` (assignees) → `filters.filterReviewDrafts` → `filters.filterReviewApprovals` → `sorting.sortWorkItems` with `reviewSortId` → `stacks.orderItemsForMerging` → `priority.raiseReviewedBeforeItems` → `priority.raiseHighPriorityItems` → `priority.sinkLowPriorityItems` (the last four only in the smart order and the order by a field) → `fieldSort.groupItemsByField` (order by a field only) → `stacks.stackPositions` for the badge → `boardSearch.searchItems` (only while the find box holds text; the assignee filter and the draft and approval switches are skipped then) → cards.
 Data flow, asking again: a 5 second tick, or a tab coming back into view → `refresh.refreshDue` → `connectAll({ quiet: true })`, which is the same read with no placeholders and no "Reading GitHub..." status line (ADR 0025). The read bar still shows (ADR 0039).
 Data flow, the cleanup: opening `?view=cleanup` or pressing "Check again" → `cleanup.cleanupCandidates` → `gateway.fetchItemStates` for every token at once → `cleanup.readItemStates` (token-list order) → `cleanup.cleanupSuggestions` → rows. Delete → `cleanup.deleteNotes`; Keep → `boardDocument.writeNoteSuggested` (ADR 0043).
 Data flow, saving: a keystroke, a card moved, a colour, a part of the board or of a card shown or hidden, the theme, a priority mark, a counting choice or a line the reader copies → the matching `boardDocument.write*` → `store.write(state.board)`, which mirrors the document at once and, after a rest, merges and saves it through the shared cloud storage (`../cloud-storage/cloudStore.js`, root ADR 0016).
@@ -337,6 +338,20 @@ Data flow, saving: a keystroke, a card moved, a colour, a part of the board or o
   order" cannot be written as a pairwise comparison, so `app.js` names
   `smart` once, beside the grouping, and `sorting.js` names it again. A new
   order needing the same treatment has to be added in both places (ADR 0016).
+- **`usesSmartOrder` guards the smart passes, never `sortId === "smart"`.** The
+  order by a field runs the same passes and then groups the result, so a guard
+  on the id alone gives it a plain date order inside each value. The grouping
+  runs last on both lists; `invariants.test.js` pins that (ADR 0055).
+- **The order by a field can split a stack.** Two pull requests of one stack that
+  close issues with different values land in different groups. The reader asked
+  for the groups, so do not "fix" it: the badge still says the merge order
+  (ADR 0055).
+- **An issue that a pull request closes is often not on the board.** The review
+  row is other people's work. `askLinkedFields` reads those issues one call
+  each, only in the order by a field, kept for five minutes (ADR 0055).
+- **GitHub sends the option on an issue, never the order of the options.** The
+  board starts from the usual words of a scale and saves the reader's order in
+  `fieldOrders`, keyed by the field's name (ADR 0055).
 - **The stack pass runs on groups, not on items.** A pull request travels
   inside the card of the issue it closes, so the card is what moves. Reorder
   the items and `groupByLinkedIssue` throws the work away.
@@ -871,6 +886,7 @@ Check `performance.getEntriesByType("resource")` for a `transferSize` of 0, and
 | [0052](adr/0052-the-blocking-filter-reads-githubs-links.md) | The blocking filter reads GitHub's links, and "Not blocked" hides what nobody can start |
 | [0053](adr/0053-approved-work-is-read-from-the-latest-verdicts.md) | Approved work is read from the latest verdicts, and the review row can hide it |
 | [0054](adr/0054-an-issue-and-its-pull-request-pass-the-filters-together.md) | An issue and its pull request pass the filters together |
+| [0055](adr/0055-the-board-sorts-by-an-issue-field-over-the-smart-order.md) | The board sorts by an issue field, in groups laid over the smart order |
 
 ## What is not built yet
 
@@ -879,5 +895,5 @@ private notes, sorting, the filters and the settings screen are built.
 Still to come, roughly in this order: dragging a card instead of choosing its
 column from a dropdown, custom tags, and a "what's next" queue, which the
 blocked marking and the columns now make answerable. Every new view state goes in the address bar
-beside `view`, `section`, `sort`, `kind`, `owner`, `repo`, `label`, `milestone`, `project`, `field`, `blocking`, `assignee`, `reviewer`, `reviews` and `approved`, and the tokens never do.
+beside `view`, `section`, `sort`, `by`, `reversed`, `kind`, `owner`, `repo`, `label`, `milestone`, `project`, `field`, `blocking`, `assignee`, `reviewer`, `reviews` and `approved`, and the tokens never do.
 The find box is the one exception, on purpose (ADR 0038).
