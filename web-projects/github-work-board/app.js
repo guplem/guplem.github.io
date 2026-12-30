@@ -4377,7 +4377,9 @@ function jumpToSetting(entry) {
   openSettingsSection(entry.section, { focus: false });
   const row = document.querySelector(`[data-setting="${entry.id}"]`);
   if (!row) return;
-  row.scrollIntoView({ block: "center", behavior: "smooth" });
+  // A `behavior` given here wins over the reader's own setting, so ask for it.
+  const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  row.scrollIntoView({ block: "center", behavior: still ? "auto" : "smooth" });
   row.classList.remove("setting-lit");
   // A reflow between the two, so the light runs again on a second jump.
   void row.offsetWidth;
