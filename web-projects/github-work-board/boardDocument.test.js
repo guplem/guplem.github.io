@@ -3,6 +3,8 @@ import { defaultColour } from "./appearance.js";
 import {
   DOCUMENT_PATH,
   RECORD_MAPS,
+  readFieldOrder,
+  writeFieldOrder,
   SCHEMA_VERSION,
   emptyDocument,
   migrate,
@@ -566,5 +568,32 @@ describe("whether a part of every card is shown", () => {
     const before = emptyDocument(now);
     writeCardPartShown(before, "labels", false, now);
     expect(readCardPartShown(before, "labels")).toBe(true);
+  });
+});
+
+describe("the order of a field's values (ADR 0055)", () => {
+  const now = "2026-12-30T10:00:00.000Z";
+
+  test("it is kept for each field by its name, and the document handed in is not changed", () => {
+    const before = emptyDocument(now);
+    const doc = writeFieldOrder(before, "Priority", ["High", "Low"], now);
+    expect(readFieldOrder(doc, "Priority")).toEqual(["High", "Low"]);
+    expect(readFieldOrder(doc, "Impact")).toEqual([]);
+    expect(readFieldOrder(before, "Priority")).toEqual([]);
+    expect(RECORD_MAPS).toContain("fieldOrders");
+  });
+
+  // Like a cleared note: the other device has to tell "reset just now" from
+  // "never set" (ADR 0002).
+  test("a reset keeps the record, empty", () => {
+    const doc = writeFieldOrder(writeFieldOrder(null, "Priority", ["Low"], now), "Priority", [], now);
+    expect(readFieldOrder(doc, "Priority")).toEqual([]);
+    expect(doc.fieldOrders.Priority.updatedAt).toBe(now);
+  });
+
+  test("an unreadable record reads as none", () => {
+    expect(readFieldOrder({ fieldOrders: { Priority: { values: "High" } } }, "Priority")).toEqual([]);
+    expect(readFieldOrder({ fieldOrders: { Priority: { values: ["High", 3, ""] } } }, "Priority")).toEqual(["High"]);
+    expect(readFieldOrder(null, "Priority")).toEqual([]);
   });
 });

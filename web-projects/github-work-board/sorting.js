@@ -21,6 +21,9 @@ export const DEFAULT_SORT_ID = "smart";
 
 export const SORT_OPTIONS = [
   { id: "smart", label: "Smart order" },
+  // The smart order, gathered by the value of one issue field (`fieldSort.js`,
+  // ADR 0055). Which field, and which way round, travel beside the id.
+  { id: "field", label: "By field" },
   { id: "updated-desc", label: "Recently updated" },
   { id: "updated-asc", label: "Least recently updated" },
   { id: "created-desc", label: "Newest first" },
@@ -32,6 +35,14 @@ export const SORT_OPTIONS = [
 ];
 
 const KNOWN = new Set(SORT_OPTIONS.map((option) => option.id));
+
+/**
+ * Whether the board runs the smart passes for this order: the smart order
+ * itself, and the order by a field, which is laid over it (ADR 0055).
+ */
+export function usesSmartOrder(id) {
+  return id === "smart" || id === "field";
+}
 
 // Everything the smart order does, in the order the board applies it. The
 // name stays short and the list goes in the tooltip, because no name of one
@@ -70,7 +81,7 @@ export function reviewSortId(sortId) {
   // Smart is a comparator plus a pass (ADR 0016). This is the comparator half,
   // which is the same one `updated-asc` uses. The pass runs on the row in
   // `app.js`, so the row reads its stacks bottom first too.
-  return chosen === DEFAULT_SORT_ID || chosen === "smart" ? "updated-asc" : chosen;
+  return chosen === DEFAULT_SORT_ID || usesSmartOrder(chosen) ? "updated-asc" : chosen;
 }
 
 /** One of the orders above, whatever was asked for. */
@@ -100,6 +111,7 @@ function comparatorFor(sortId, hasNote) {
     // that keeps each stack in merge order, which no pairwise comparison can
     // express (ADR 0016).
     case "smart":
+    case "field":
     case "updated-asc":
       return (a, b) => byDate(moment(a.updatedAt), moment(b.updatedAt), false);
     case "created-desc":

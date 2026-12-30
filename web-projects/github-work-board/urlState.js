@@ -27,6 +27,10 @@ import { DEFAULT_SECTION, readSection } from "./settingsSections.js";
 import { DEFAULT_SORT_ID, readSortId } from "./sorting.js";
 
 const SORT_PARAM = "sort";
+// Which issue field the order "field" reads, by its name, and whether it is
+// turned round. Written only while that order is in force (ADR 0055).
+const SORT_FIELD_PARAM = "by";
+const SORT_REVERSED_PARAM = "reversed";
 const VIEW_PARAM = "view";
 const KIND_PARAM = "kind";
 // The owner half of a repository: an account or an organization (ADR 0009).
@@ -84,6 +88,8 @@ export function readStateFromSearch(search) {
   const params = new URLSearchParams(typeof search === "string" ? search : "");
   return {
     sortId: readSortId(params.get(SORT_PARAM)),
+    sortField: params.get(SORT_FIELD_PARAM) ?? "",
+    sortReversed: params.get(SORT_REVERSED_PARAM) === "1",
     view: readView(params.get(VIEW_PARAM)),
     kind: readKind(params.get(KIND_PARAM)),
     owners: readList(params, OWNER_PARAM),
@@ -105,6 +111,8 @@ export function readStateFromSearch(search) {
 /** The search string for a view, or an empty string when nothing needs saying. */
 export function buildSearch({
   sortId,
+  sortField,
+  sortReversed,
   view,
   kind,
   owners,
@@ -131,6 +139,10 @@ export function buildSearch({
     params.append(SECTION_PARAM, readSection(section));
   }
   if (chosenSort !== DEFAULT_SORT_ID) params.append(SORT_PARAM, chosenSort);
+  if (chosenSort === "field") {
+    if (typeof sortField === "string" && sortField !== "") params.append(SORT_FIELD_PARAM, sortField);
+    if (sortReversed === true) params.append(SORT_REVERSED_PARAM, "1");
+  }
   if (chosenKind !== DEFAULT_KIND) params.append(KIND_PARAM, chosenKind);
   for (const name of Array.isArray(owners) ? owners : []) {
     if (typeof name === "string" && name !== "") params.append(OWNER_PARAM, name);

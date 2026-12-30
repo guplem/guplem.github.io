@@ -329,6 +329,7 @@ Reference a project ADR with its project so the number is unambiguous (path, or 
 | [github-work-board 0052](web-projects/github-work-board/adr/0052-the-blocking-filter-reads-githubs-links.md) | The blocking filter reads GitHub's links, and "Not blocked" hides what nobody can start |
 | [github-work-board 0053](web-projects/github-work-board/adr/0053-approved-work-is-read-from-the-latest-verdicts.md) | Approved work is read from the latest verdicts, and the review row can hide it |
 | [github-work-board 0054](web-projects/github-work-board/adr/0054-an-issue-and-its-pull-request-pass-the-filters-together.md) | An issue and its pull request pass the filters together |
+| [github-work-board 0055](web-projects/github-work-board/adr/0055-the-board-sorts-by-an-issue-field-over-the-smart-order.md) | The board sorts by an issue field, in groups laid over the smart order |
 | [wildfire-watch 0001](web-projects/wildfire-watch/adr/0001-demo-data-behind-the-real-data-shapes.md) | Keep a demo mode on invented data, in the same shapes as the live data |
 | [wildfire-watch 0002](web-projects/wildfire-watch/adr/0002-copy-the-fire-files-with-a-scheduled-action.md) | Copy the fire files with a scheduled GitHub Action, and read the copy |
 | [wildfire-watch 0003](web-projects/wildfire-watch/adr/0003-live-mode-reads-keyless-sources-and-names-each-one.md) | The live mode reads only keyless sources, and each layer names its source |

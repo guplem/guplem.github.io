@@ -12,6 +12,7 @@
 // | REST `core` | 5000 an hour | 3 calls: who you are, open work, work closed today |
 // | REST `core` | the same | 1 call, only for a token that found nothing: does it reach a private repository (ADR 0041) |
 // | REST `core` | the same | 1 call for each commit the board has no final answer about its checks yet (ADR 0037) |
+// | REST `core` | the same | 1 call for each issue that a pull request on screen closes and the board does not hold, every 5 minutes, and only in the order by a field (ADR 0055) |
 // | REST `search` | 30 a **minute** | 1 call: the pull requests waiting for your review |
 // | GraphQL | 5000 points an hour | 1 or 2 calls: the links between items, then the children of any issue that has them |
 // | GraphQL | the same | 1 call: the projects each item is in, at the same time as the links (ADR 0051) |

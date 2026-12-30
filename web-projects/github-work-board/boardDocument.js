@@ -40,6 +40,7 @@ export const RECORD_MAPS = [
   "copyActions",
   "cleanup",
   "cardParts",
+  "fieldOrders",
 ];
 
 const shape = defineDocument(RECORD_MAPS);
@@ -224,6 +225,31 @@ export function writeCardPartShown(document, partId, shown, now) {
     ...base,
     updatedAt: now,
     cardParts: { ...base.cardParts, [partId]: { shown: shown === true, updatedAt: now } },
+  };
+}
+
+/**
+ * The order the reader put one field's values in, or an empty list when they
+ * never did (ADR 0055). Keyed by the field's name, which is how a filter names
+ * a field too (ADR 0047).
+ */
+export function readFieldOrder(document, fieldName) {
+  const record = isPlainObject(document) && isPlainObject(document.fieldOrders) ? document.fieldOrders[fieldName] : null;
+  const values = isPlainObject(record) && Array.isArray(record.values) ? record.values : [];
+  return values.filter((value) => typeof value === "string" && value !== "");
+}
+
+/**
+ * The same document with one field's values put in order. The document handed
+ * in is not changed, and an empty list goes back to the first order while it
+ * keeps the record.
+ */
+export function writeFieldOrder(document, fieldName, values, now) {
+  const base = migrate(document, now);
+  return {
+    ...base,
+    updatedAt: now,
+    fieldOrders: { ...base.fieldOrders, [fieldName]: { values: [...values], updatedAt: now } },
   };
 }
 

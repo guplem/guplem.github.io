@@ -59,11 +59,10 @@ widen ("Effort 3 or 5"). Two fields narrow ("Effort 3 and Priority P1"). A
 chosen value travels in the link as `field=Effort: 3`, one parameter each, so
 its shape is permanent, like a label name.
 
-**No range filter and no sort by a field, for now.** A range needs two inputs
-per number field and a new link shape. A sort by a field needs a sort id per
-field name, and sort ids are permanent (ADR 0006). Both are real work for a
-case that the chips mostly answer: an effort has few values. They can come
-later on top of the same `fields` list.
+**No range filter, for now.** A range needs two inputs per number field and a
+new link shape, for a case that the chips mostly answer: an effort has few
+values. The sort by a field is built, on top of the same `fields` list
+(ADR 0055).
 
 **The reader chooses which parts of a card are drawn.** Settings has a list
 "What each card shows", with one switch per part: labels, milestone, fields,

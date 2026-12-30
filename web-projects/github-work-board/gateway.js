@@ -91,6 +91,19 @@ export function fetchWorkflowRuns(token, repository, sha = "") {
 }
 
 /**
+ * One issue by its number, for the fields it carries.
+ *
+ * Asked only while the board is sorted by a field, about an issue that a pull
+ * request on screen closes and that is not the reader's own (ADR 0055). REST
+ * and not the relationship query: the answer has the shape `fields.js` reads
+ * already, and every reader would pay for the query on every refresh.
+ */
+export function fetchIssue(token, repository, number) {
+  const where = String(repository).split("/").map(encodeURIComponent).join("/");
+  return call(token, `/repos/${where}/issues/${Number(number)}`, { need: PERMISSIONS.issuesRead });
+}
+
+/**
  * One repository this token can reach, whichever GitHub names first.
  *
  * Settings needs somewhere to try a repository permission, and a token that has

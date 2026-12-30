@@ -64,7 +64,8 @@ next reader is misled. `normalizeIssues` became `normalizeWorkItems`.
 
 **The order never reaches the saved document.** It is a view, not data: two
 people are never involved, and a shared link carries it already. Adding it to
-`board.json` would mean a save on every dropdown change.
+`board.json` would mean a save on every dropdown change. The order of the values
+inside a field is data and not a view, so that one is saved (ADR 0055).
 
 **Rejected: a sort that lives in `localStorage`.** It survives a reload, and it
 cannot be shared or sent to yourself. Root ADR 0006 already settled this for

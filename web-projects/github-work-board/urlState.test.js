@@ -7,6 +7,8 @@ import { DEFAULT_VIEW, VIEWS, buildSearch, readStateFromSearch } from "./urlStat
 
 const DEFAULTS = {
   sortId: DEFAULT_SORT_ID,
+  sortField: "",
+  sortReversed: false,
   view: DEFAULT_VIEW,
   kind: DEFAULT_KIND,
   owners: [],
@@ -171,7 +173,9 @@ describe("buildSearch", () => {
 
   test("round-trips a filtered board", () => {
     const state = {
-      sortId: "title",
+      sortId: "field",
+      sortField: "Priority",
+      sortReversed: true,
       view: "board",
       kind: "issue",
       owners: ["acme"],
@@ -286,5 +290,27 @@ describe("the review row's approval choice", () => {
   test("the default is left out of the link", () => {
     expect(buildSearch({ ...DEFAULTS, reviewApprovals: "all" })).toBe("");
     expect(readStateFromSearch("?approved=whatever").reviewApprovals).toBe("all");
+  });
+});
+
+describe("the order by a field, in the link (ADR 0055)", () => {
+  test("the field and the way round travel, and come back", () => {
+    const search = buildSearch({ sortId: "field", sortField: "Target date", sortReversed: true });
+    expect(search).toBe("?sort=field&by=Target+date&reversed=1");
+    expect(readStateFromSearch(search)).toEqual({
+      ...DEFAULTS,
+      sortId: "field",
+      sortField: "Target date",
+      sortReversed: true,
+    });
+  });
+
+  test("neither is written while another order is in force", () => {
+    expect(buildSearch({ sortId: "title", sortField: "Priority", sortReversed: true })).toBe("?sort=title");
+  });
+
+  test("the first choice needs no words, and rubbish reads as not reversed", () => {
+    expect(buildSearch({ sortId: "field" })).toBe("?sort=field");
+    expect(readStateFromSearch("?sort=field&reversed=maybe").sortReversed).toBe(false);
   });
 });
