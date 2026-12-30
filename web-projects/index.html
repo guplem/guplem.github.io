@@ -47,7 +47,7 @@
       </div>
       <!-- Hidden by default: the grid below already carries the static
            fallback cards, so crawlers and no-JS visitors never see a stuck
-           "Loading" line. app.js unhides it only to report an error. -->
+           "Loading" line. app.js unhides it only when the grid has no cards to show. -->
       <p id="status" class="status" hidden>Loading projects…</p>
       <!-- The GENERATED block is the crawler-facing static fallback, written
            by `bun scripts/generateSeoBlocks.js` from the data/ JSON (root
@@ -300,7 +300,11 @@
 </article>
 <!-- END GENERATED:WEB-PROJECTS -->
       </div>
-      <p id="noResults" class="status" hidden>No projects match your search.</p>
+      <!-- The live region stays on the page, so a screen reader announces the
+           message when app.js unhides it. -->
+      <div role="status">
+        <p id="noResults" class="status" hidden>No projects match your search.</p>
+      </div>
     </main>
 
     <footer class="page-footer">

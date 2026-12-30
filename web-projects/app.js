@@ -5,10 +5,18 @@
 // simple card grid. The list stays in sync automatically: adding a project
 // whose link points into web-projects/ makes it appear here with no edits.
 
-import { marked } from "https://esm.sh/marked@17.0.5/es2022/marked.bundle.mjs";
 import { selectWebProjects, projectMatchesQuery, hasSearchText, shouldPinSearchToTop, entranceDelayMs } from "./discovery.js";
 
-marked.setOptions({ breaks: true });
+/**
+ * Load the markdown library from its CDN. This is a dynamic import on purpose:
+ * a static one would stop this whole file, search included, when the CDN fails.
+ * @returns {Promise<{ parse: (markdown: string) => string | Promise<string> }>}
+ */
+async function loadMarked() {
+  const { marked } = await import("https://esm.sh/marked@17.0.5/es2022/marked.bundle.mjs");
+  marked.setOptions({ breaks: true });
+  return marked;
+}
 
 // Relative to this page (web-projects/index.html), "../data/projects/" resolves
 // to the data folder at the site root.
@@ -46,9 +54,10 @@ async function loadAllWorks() {
  * and run `bun scripts/generateSeoBlocks.js` in the same change.
  * @param {import("./discovery.js").WebProjectCard} project
  * @param {number} index - for the staggered entrance animation
+ * @param {Awaited<ReturnType<typeof loadMarked>>} marked
  * @returns {Promise<HTMLElement>}
  */
-async function createProjectCard(project, index) {
+async function createProjectCard(project, index, marked) {
   const card = document.createElement("article");
   card.className = "project-card";
   card.style.animationDelay = `${entranceDelayMs(index)}ms`;
@@ -117,7 +126,7 @@ async function render() {
   if (!grid || !status) return;
 
   try {
-    const works = await loadAllWorks();
+    const [works, marked] = await Promise.all([loadAllWorks(), loadMarked()]);
     const projects = selectWebProjects(works);
 
     if (projects.length === 0) {
@@ -127,7 +136,7 @@ async function render() {
     }
 
     const fragment = document.createDocumentFragment();
-    const cards = await Promise.all(projects.map((project, index) => createProjectCard(project, index)));
+    const cards = await Promise.all(projects.map((project, index) => createProjectCard(project, index, marked)));
     for (const card of cards) fragment.appendChild(card);
 
     // The static SEO fallback cards (see scripts/generateSeoBlocks.js) mirror
@@ -139,25 +148,59 @@ async function render() {
     // elements, DOM-built fragments do not.
     const withoutWhitespace = (text) => (text || "").replace(/\s+/g, "");
     const staticCards = Array.from(grid.children);
-    let entries;
-    if (staticCards.length === projects.length && withoutWhitespace(grid.textContent) === withoutWhitespace(fragment.textContent)) {
-      entries = projects.map((project, index) => ({ project, element: staticCards[index] }));
-    } else {
+    const canAdopt = staticCards.length === projects.length && withoutWhitespace(grid.textContent) === withoutWhitespace(fragment.textContent);
+    if (!canAdopt) {
       if (staticCards.length > 0) {
         console.warn("Static SEO fallback cards do not match the dynamic render; swapping (entrance animation replays). Run `bun scripts/generateSeoBlocks.js`, or sync buildWebProjectsIndexHtml() with createProjectCard().");
       }
       grid.innerHTML = "";
       grid.appendChild(fragment);
-      entries = projects.map((project, index) => ({ project, element: cards[index] }));
+      // The new cards know nothing of a query typed while the data loaded.
+      applySearch();
     }
     status.hidden = true;
-
-    setupSearch(entries);
   } catch (error) {
     console.error(error);
+    // The static cards still show the whole list, so an error line above them
+    // would be wrong.
+    if (grid.children.length > 0) return;
     status.hidden = false;
     status.textContent = "Could not load the project list. Please try again later.";
   }
+}
+
+/**
+ * The searchable part of a card, read from the card itself. The search box thus
+ * works on the static fallback cards too, before the data arrives or when it
+ * never does, and it matches exactly the words that the visitor sees.
+ * @param {Element} card
+ * @returns {{ title: string, teaser: string, skills: string[] }}
+ */
+function searchableCard(card) {
+  return {
+    title: card.querySelector(".project-title")?.textContent ?? "",
+    teaser: card.querySelector(".project-teaser")?.textContent ?? "",
+    skills: Array.from(card.querySelectorAll(".project-skill"), (tag) => tag.textContent ?? ""),
+  };
+}
+
+/** Show the cards that match the text in the search box, and hide the rest. */
+function applySearch() {
+  const input = document.getElementById("search");
+  const grid = document.getElementById("projectsGrid");
+  const noResults = document.getElementById("noResults");
+  if (!input || !grid) return;
+
+  const query = input.value;
+  let visibleCount = 0;
+  for (const card of grid.children) {
+    const matches = projectMatchesQuery(searchableCard(card), query);
+    card.hidden = !matches;
+    if (matches) visibleCount += 1;
+  }
+  // An empty grid is a load problem, which the status line reports.
+  if (noResults) noResults.hidden = visibleCount > 0 || grid.children.length === 0;
+  document.body.classList.toggle("searching", hasSearchText(query));
 }
 
 /**
@@ -167,36 +210,27 @@ async function render() {
  * character, so the visitor sees only the box and the filtered results. The
  * "searching" class on <body> gives the page the extra height that this scroll
  * needs when few cards remain (see style.css).
- *
- * @param {Array<{ project: import("./discovery.js").WebProjectCard, element: HTMLElement }>} entries
  */
-function setupSearch(entries) {
+function setupSearch() {
   const input = document.getElementById("search");
-  const noResults = document.getElementById("noResults");
   const searchBox = document.querySelector(".search");
   if (!input) return;
 
-  // Some browsers restore the typed text on reload, so read the starting value
-  // instead of assuming an empty box.
+  // The box can hold text already: the visitor typed before this script ran,
+  // or the browser restored the text on reload.
   let previousQuery = input.value;
+  if (hasSearchText(previousQuery)) applySearch();
 
   input.addEventListener("input", () => {
     // A card that the search hides gets display: none, and showing it again
     // would replay its entrance. The first keystroke ends the entrance for
     // good: search is keyboard input, and it gets no motion.
     document.getElementById("projectsGrid")?.classList.add("entrance-done");
-    const query = input.value;
-    let visibleCount = 0;
-    for (const { project, element } of entries) {
-      const matches = projectMatchesQuery(project, query);
-      element.hidden = !matches;
-      if (matches) visibleCount += 1;
-    }
-    if (noResults) noResults.hidden = visibleCount > 0;
-    document.body.classList.toggle("searching", hasSearchText(query));
+    applySearch();
 
     // Filter and set the class first, then scroll: the browser can only scroll
     // to the top of the box after the page has its final height.
+    const query = input.value;
     if (searchBox && shouldPinSearchToTop(previousQuery, query)) {
       const reduceMotion = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
       searchBox.scrollIntoView({ behavior: reduceMotion ? "auto" : "smooth", block: "start" });
@@ -205,4 +239,7 @@ function setupSearch(entries) {
   });
 }
 
+// Wire the search first: the static cards are on the page already, and the
+// data can take seconds on a slow connection.
+setupSearch();
 render();
