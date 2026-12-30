@@ -33,6 +33,7 @@ The shared module every web-project uses to keep data in one private GitHub repo
 - **Keep the shape.** One file calls the network. One file names `localStorage`. Nothing imports from outside this folder, and nothing from a CDN. The token never goes near `URLSearchParams`, and never into a document or an export file.
 - **A new GitHub call that needs new access is one edit**: an entry in `REQUIRED_PERMISSIONS`. Never write a permission into HTML.
 - **Additive only.** `schemaVersion` only goes up. `migrate` keeps what it does not understand. A field is added, never renamed or removed. A record is removed by marking it, never by deleting its key.
+- **A finished save merges, it never replaces.** The person can type while the save is in flight. `openStore` merges the saved document into the one on screen, or those words disappear from the screen and from the next save. `cloudStore.test.js` pins this with a fake GitHub.
 - **Say the truth about where the data is.** "This device only" is a state, not a fault. Never claim a save reached the cloud until the write answered.
 - **A change here reaches every adopting page.** Run `bun test .` from the repo root, not only in this folder, and open one adopting page in the browser before you ship.
 
