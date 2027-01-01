@@ -1,0 +1,14 @@
+{
+  "about": "The Triunity Studios opening. One list of beats moves the sound and the picture. [beat, note], and 60 is middle C.",
+  "lead": 0.5,
+  "step": 0.16,
+  "eye": [0, 69],
+  "pieces": [[1, 74], [2, 76], [4, 69], [5, 74], [6, 78]],
+  "blink": [8, 9],
+  "name": [[12, 78], [13, 81], [14, 83], [16, 81]],
+  "end": [[18, 76], [20, 74]],
+  "bass": [[0, 50], [4, 47], [8, 55], [12, 55], [16, 57], [20, 50]],
+  "chord": [57, 62, 66, 69],
+  "blinkSounds": false,
+  "answerSounds": false
+}

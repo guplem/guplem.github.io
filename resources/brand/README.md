@@ -18,3 +18,8 @@ Two WebP copies exist for places that cannot use SVG. Export them again when a m
 - `resources/images/miscellany/Triunity-Studios.webp` (3000 px wide) from the full logo. It keeps old links to that address alive.
 
 The logo and the tab icon from before 2027 are `Triunity-Studios-Old.webp` and `webicon-Old.webp`, next to those copies.
+
+Two folders hold the rest of the brand work:
+
+- `intro/`: the animated opening of the logo with its melody, and how to play it or make it again.
+- `sources/`: the scripts that drew the logo.

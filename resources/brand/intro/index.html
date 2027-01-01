@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Triunity Studios opening</title>
+<style>
+body{margin:0;background:#141422;color:#fff;font:16px system-ui,sans-serif}
+canvas{display:block;width:100%;height:100svh;cursor:pointer}
+p{position:fixed;bottom:16px;left:0;right:0;text-align:center;margin:0;opacity:.7}
+</style>
+</head>
+<body>
+<canvas id="stage" role="img" aria-label="The logo of Triunity Studios appears piece by piece"></canvas>
+<p id="hint">Click to play</p>
+<script type="module">
+import { mirada, draw, long } from './intro.js';
+import { seconds } from './score.js';
+const scene = mirada(seconds(await (await fetch('./score.json')).json()));
+const stage = document.getElementById('stage'), hint = document.getElementById('hint'), sound = new Audio('./melody.wav');
+let plays = false;
+function show() {
+  const wide = stage.clientWidth * devicePixelRatio | 0, high = stage.clientHeight * devicePixelRatio | 0;
+  if (stage.width !== wide || stage.height !== high) { stage.width = wide; stage.height = high; }
+  draw(stage.getContext('2d'), scene, plays ? Math.min(sound.currentTime, long(scene)) : scene.settled + .6, wide, high);
+  requestAnimationFrame(show);
+}
+stage.onclick = () => { sound.currentTime = 0; sound.play(); plays = true; hint.hidden = true; };
+sound.onended = () => { plays = false; hint.hidden = false; };
+show();
+</script>
+</body>
+</html>

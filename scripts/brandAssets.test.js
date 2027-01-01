@@ -21,6 +21,23 @@ describe("the vector masters of the logo", () => {
   }
 });
 
+describe("the animated opening", () => {
+  const intro = join(repoRoot, "resources/brand/intro");
+
+  it("gives each part of the logo its own note, in order", async () => {
+    const { seconds } = await import(join(intro, "score.js"));
+    const times = seconds(JSON.parse(readFileSync(join(intro, "score.json"), "utf8")));
+    const all = [times.eye, ...times.pieces, ...times.blink, ...times.name, ...times.end];
+    expect(all).toHaveLength(14);
+    expect(all).toEqual([...all].sort((a, b) => a - b));
+    expect(times.end[1]).toBeCloseTo(3.7, 6);
+  });
+
+  it("keeps the melody with no compression", () => {
+    expect(readFileSync(join(intro, "melody.wav")).subarray(0, 4).toString()).toBe("RIFF");
+  });
+});
+
 describe("the tab icon of each page exists", () => {
   const rootPages = readdirSync(repoRoot).filter((file) => file.endsWith(".html"));
   const blogPages = readdirSync(join(repoRoot, "blog"), { withFileTypes: true })
