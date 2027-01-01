@@ -49,8 +49,12 @@
   box-shadow: var(--shadow-md);
   background-color: #c2dde6;
   justify-self: center;
-  width: 220px;
+  box-sizing: border-box;
+  width: 300px;
+  max-width: 100%;
   height: auto;
+  /* The logo file has no margin of its own. */
+  padding: var(--sp-xl) var(--sp-lg);
 }
 
 @media (min-width: 768px) {
