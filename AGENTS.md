@@ -92,6 +92,7 @@ When adding new content, ask: "Would a human need this to get started?" (README)
 | `web-projects/akwaaba-monsters/AGENTS.md` | akwaaba-monsters: the engine/content line, the permanent-identifier rule, how to add an area |
 | `web-projects/akwaaba-monsters/ROADMAP.md` | akwaaba-monsters: what the first area left out, and where each missing piece plugs in |
 | `web-projects/terrain-print/AGENTS.md` | terrain-print: module map, the data-source and calibration rules, the watertight-mesh rule, the tile-grid and Leaflet gotchas |
+| `resources/brand/README.md` | The SVG masters of the Triunity Studios logo, when to use each one, and the two WebP copies to export again after a change |
 | `adr/*.md`, `web-projects/*/adr/*.md` | Architecture Decision Records: why behind key choices (root = main-site/cross-cutting; per-project = project-specific) |
 | `README.md` (root) | Human-facing: what the site is, how to run locally, project list |
 | `web-projects/*/README.md` | Human-facing: per-project features, how to run |
